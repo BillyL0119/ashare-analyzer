@@ -28,7 +28,7 @@ export default function StockRating({ d, lang }) {
 
   const submit = (e) => {
     e.preventDefault()
-    const found = findStocks(d.ranking, q)
+    const found = findStocks(d.ranking, q, d.unrated || [])
     setAsked(q.trim())
     setRow(found.length === 1 ? found[0] : null)
     setChoices(found.length > 1 ? found : [])
@@ -38,7 +38,7 @@ export default function StockRating({ d, lang }) {
     navigate(`/stock/us/${encodeURIComponent(r.ticker)}`)
   }
 
-  const level = row ? levelOf(row, size) : null
+  const level = row && !row.unrated ? levelOf(row, size) : null
   const lv = level ? R.level[level] : null
   const weak = row ? Object.entries(row.factors || {}).filter(([, v]) => v != null && v <= 15)
     .sort((a, b) => a[1] - b[1]).slice(0, 3).map(([f]) => WEAK[zh ? 'zh' : 'en'][f]).filter(Boolean) : []
@@ -73,7 +73,23 @@ export default function StockRating({ d, lang }) {
 
       {asked && !row && choices.length === 0 && <p className="qr-none">{R.none(asked)}</p>}
 
-      {row && (
+      {row?.unrated && (
+        <div className="qr-result" aria-live="polite">
+          <div className="qr-top">
+            <div>
+              <p className="qr-name"><b>{zh && row.name_zh ? row.name_zh : row.name}</b> <span>{row.ticker} · {zh ? SECTOR_ZH[row.sector] || row.sector : row.sector}</span></p>
+              {row.mcap_bn != null && <p className="qd-sub">{R.mcap(row.mcap_bn)}</p>}
+            </div>
+            <span className="qr-level is-C">{R.unratedLabel}</span>
+          </div>
+          <p className="qr-line">{row.factors_known === 0 && row.first_price_date && Date.parse(d.as_of) - Date.parse(row.first_price_date) < 400 * 86400000
+            ? R.newListing(row.first_price_date, row.factors_needed) : R.partial(row.factors_known, row.factors_needed)}</p>
+          <div className="qd-tags qr-tags"><button type="button" className="qr-open" onClick={() => open(row)}>{R.open} →</button></div>
+          <p className="qd-foot">{R.foot}</p>
+        </div>
+      )}
+
+      {row && !row.unrated && (
         <div className="qr-result" aria-live="polite">
           <div className="qr-top">
             <div>

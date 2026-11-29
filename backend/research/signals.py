@@ -185,6 +185,20 @@ def build():
                         "days_to_cover": r(days_cover[j], 1)},
         })
 
+    # large caps the model cannot score (e.g. a new listing with no quarterly report as a public company yet: the
+    # factors use as-reported filings only), so the desk can say why instead of "not found"
+    unrated = []
+    for j in np.where(large & ~np.isfinite(score))[0]:
+        sec = P.sec.iloc[j]
+        have = [f for f in chosen if np.isfinite(latest["signed"][f][j])]
+        unrated.append({"ticker": str(P.tickers[j]), "name": str(sec["name"]).title() if isinstance(sec["name"], str) else None,
+                        "sector": str(labels[codes[j]]), "mcap_bn": r(latest["mc"][j] / 1e9, 1),
+                        "first_price_date": str(sec["firstpricedate"])[:10] if isinstance(sec["firstpricedate"], str) else None,
+                        "factors_known": len(have), "factors_needed": len(chosen)})
+    zh_unrated = chinese_names([u["ticker"] for u in unrated])
+    for u in unrated:
+        u["name_zh"] = zh_unrated.get(u["ticker"]) or None
+
     lv, dates = np.array(trend["levels"]), trend["dates"]
     hist = []
     for k in range(len(lv)):
@@ -220,6 +234,7 @@ def build():
                   # since 2026-11-25 the desk follows the split version (research/trend_split.py)
                   "split": split},
         "ranking": rows,
+        "unrated": unrated,
         "factors": factor_rec,
         "portfolio": report,
         "validation": validation(),

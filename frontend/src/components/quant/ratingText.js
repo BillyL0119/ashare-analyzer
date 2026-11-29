@@ -17,15 +17,17 @@ export const WEAK = {
 const norm = (s) => String(s || '').toUpperCase().replace(/[\s.\-/]/g, '')
 
 // Exact ticker first, then names (Chinese or English) that start with / contain the query
-export function findStocks(ranking, query) {
+// unrated: large caps the model cannot score yet (signals.unrated), searchable so the card can say why
+export function findStocks(ranking, query, unrated = []) {
   const q = query.trim()
   if (!q) return []
+  const pool = [...ranking, ...unrated.map((u) => ({ ...u, unrated: true }))]
   const nq = norm(q)
-  const exact = ranking.find((r) => norm(r.ticker) === nq)
+  const exact = pool.find((r) => norm(r.ticker) === nq)
   if (exact) return [exact]
   const lq = q.toLowerCase()
   const starts = [], contains = []
-  for (const r of ranking) {
+  for (const r of pool) {
     const names = [r.name_zh || '', (r.name || '').toLowerCase()]
     if (names.some((n) => n && n.startsWith(lq))) starts.push(r)
     else if (names.some((n) => n && lq.length >= 2 && n.includes(lq))) contains.push(r)
@@ -50,7 +52,11 @@ export const RT = {
       C: { label: 'C · 模型不选', line: (r, n) => `排名第 ${r} / ${n}，在中间。照规则不会买；如果已经持有，下次季度检查会换掉。` },
       D: { label: 'D · 模型回避', line: (r, n) => `排名第 ${r} / ${n}，在最后 30%。照规则不会买。` },
     },
-    none: (q) => `没找到“${q}”。评级只覆盖美国市值最大的约 1000 家上市公司；还没上市的公司（比如 Anthropic、OpenAI、SpaceX）没有股票可买，也就没有评级。ETF、小公司、外国公司在美国挂牌的股票（ADR，比如阿里巴巴、台积电），或者代码打错，都会找不到。`,
+    unratedLabel: '暂时不能评级',
+    newListing: (date, n) => `${date} 才上市，还没有以上市公司身份公布过季度财报。模型的 ${n} 个指标全部来自正式财报，所以现在没法打分；等第一份财报出来后，每周更新时会自动出现评级。`,
+    partial: (k, n) => `模型至少要一半的指标才能打分，这只目前只有 ${k} / ${n} 个指标有数据，所以暂时不评。`,
+    mcap: (b) => `市值约 ${b >= 1000 ? `${(b / 1000).toFixed(2)} 万亿` : `${Math.round(b * 10)} 亿`}美元`,
+    none: (q) => `没找到“${q}”。评级只覆盖美国市值最大的约 1000 家上市公司；还没上市的公司没有股票可买，也就没有评级。ETF、小公司、外国公司在美国挂牌的股票（ADR，比如阿里巴巴、台积电），或者代码打错，都会找不到。`,
     score: (s) => `综合分 ${s} / 100`,
     horizonTitle: '这是长线评级，不能用来做短线',
     long: (h) => `照这套规则，历史上一只股票被选中后，中位数拿了 ${h.median_months} 个月；${h.share_12_months_or_more}% 拿了一年以上，只有 ${h.share_3_months_or_less}% 不到 3 个月就换掉。规则每 3 个月才检查一次。`,
@@ -77,7 +83,11 @@ export const RT = {
       C: { label: 'C · not picked', line: (r, n) => `Rank ${r} of ${n}, in the middle. The rule does not buy it, and replaces it at the next quarterly review if held.` },
       D: { label: 'D · the rule avoids it', line: (r, n) => `Rank ${r} of ${n}, in the bottom 30%. The rule does not buy it.` },
     },
-    none: (q) => `No match for “${q}”. Ratings cover only the ~1000 largest listed US companies; companies that are not public yet (such as Anthropic, OpenAI or SpaceX) have no shares to buy, so no rating. ETFs, small companies, foreign companies’ US listings (ADRs such as BABA or TSM), or a typo will not be found.`,
+    unratedLabel: 'Not rated yet',
+    newListing: (date, n) => `Listed only on ${date} and has not published a quarterly report as a public company yet. All ${n} of the model’s measures come from those filings, so it cannot be scored now; a rating appears in the weekly update after its first report.`,
+    partial: (k, n) => `The model needs at least half of its measures to score a stock; only ${k} of ${n} are available for this one, so it is not rated yet.`,
+    mcap: (b) => `Market value about $${b >= 1000 ? `${(b / 1000).toFixed(2)} trillion` : `${Math.round(b)} billion`}`,
+    none: (q) => `No match for “${q}”. Ratings cover only the ~1000 largest listed US companies; companies that are not public yet have no shares to buy, so no rating. ETFs, small companies, foreign companies’ US listings (ADRs such as BABA or TSM), or a typo will not be found.`,
     score: (s) => `Combined score ${s} / 100`,
     horizonTitle: 'A long-term rating, not for short-term trading',
     long: (h) => `Under this rule a picked stock was held for a median of ${h.median_months} months; ${h.share_12_months_or_more}% stayed a year or more and only ${h.share_3_months_or_less}% were replaced within 3 months. The rule looks again only every 3 months.`,
