@@ -5,6 +5,7 @@ import useLangStore from '../../store/langStore'
 import { setUIOverride } from '../../utils/device'
 import { T, SECTOR_ZH, reasons, risks } from '../../components/quant/simpleText'
 import SplitTrend from '../../components/quant/SplitTrend'
+import StockRating from '../../components/quant/StockRating'
 import { splitSummary } from '../../components/quant/splitText'
 import '../../components/factors/factors.css'
 import '../../components/quant/quant.css'
@@ -87,6 +88,8 @@ export default function Quant() {
   return (
     <div className="m-stack mq">
       {header}
+
+      <StockRating d={d} lang={zh ? 'zh' : 'en'} />
 
       <div className="m-sec"><span>{L.title}</span></div>
       <div className="m-card mq-points">

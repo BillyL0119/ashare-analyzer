@@ -11,6 +11,7 @@ import '../factors/factors.css'
 import './quant.css'
 import SimpleView from './SimpleView'
 import SplitTrend from './SplitTrend'
+import StockRating from './StockRating'
 
 const MODE_KEY = 'bfs_quant_mode'
 const readMode = () => { try { return localStorage.getItem(MODE_KEY) || 'simple' } catch { return 'simple' } }
@@ -550,6 +551,8 @@ export default function QuantDesk({ lang, onOpenAuth }) {
         <button type="button" aria-pressed={mode === 'simple'} onClick={() => setMode('simple')}>{L.modeSimple}</button>
         <button type="button" aria-pressed={mode === 'pro'} onClick={() => setMode('pro')}>{L.modePro}</button>
       </div>
+
+      <StockRating d={d} lang={lang} />
 
       {mode === 'simple' ? <SimpleView d={d} lang={lang} /> : (<>
       <section className="qp-card" aria-label={L.trendTitle}>

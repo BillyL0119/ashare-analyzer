@@ -1,0 +1,97 @@
+// Single-stock rating on the quant desk (StockRating.jsx, desktop and phone). The level is the desk's own rule:
+//   A  ranks 1-50              the rule buys it at a quarterly review
+//   B  rest of the top 30%     the rule keeps it if already held, does not buy it new
+//   C  30% .. 70%              the rule does not pick it
+//   D  bottom 30%              the rule avoids it
+// The evidence beside it comes from research/rating_study.py (signals.json → rating). It reports what the rule
+// says; it is not advice and promises nothing.
+
+export const WEAK = {
+  zh: { earnings_yield: '相对利润贵', sales_yield: '相对销售额贵', fcf_yield: '相对现金流贵', ebitda_ev: '相对经营利润贵',
+    gross_profit: '资产赚钱效率低', roe: '给股东赚钱少', share_issuance: '在增发股票、稀释股东' },
+  en: { earnings_yield: 'expensive for its profits', sales_yield: 'expensive for its sales', fcf_yield: 'expensive for its cash flow',
+    ebitda_ev: 'expensive for its operating profit', gross_profit: 'earns little on its assets', roe: 'low return for shareholders',
+    share_issuance: 'issuing new shares' },
+}
+
+const norm = (s) => String(s || '').toUpperCase().replace(/[\s.\-/]/g, '')
+
+// Exact ticker first, then names (Chinese or English) that start with / contain the query
+export function findStocks(ranking, query) {
+  const q = query.trim()
+  if (!q) return []
+  const nq = norm(q)
+  const exact = ranking.find((r) => norm(r.ticker) === nq)
+  if (exact) return [exact]
+  const lq = q.toLowerCase()
+  const starts = [], contains = []
+  for (const r of ranking) {
+    const names = [r.name_zh || '', (r.name || '').toLowerCase()]
+    if (names.some((n) => n && n.startsWith(lq))) starts.push(r)
+    else if (names.some((n) => n && lq.length >= 2 && n.includes(lq))) contains.push(r)
+  }
+  return [...starts, ...contains].slice(0, 6)
+}
+
+export function levelOf(row, size) {
+  if (row.top) return 'A'
+  if (row.keep) return 'B'
+  return row.rank > size * 0.7 ? 'D' : 'C'
+}
+
+export const RT = {
+  zh: {
+    title: '单只股票评级',
+    sub: '输入美股代码或公司名。评级来自量化台的选股规则（每 3 个月检查一次），只覆盖美国市值最大的约 1000 家公司。',
+    placeholder: '例如 AAPL、苹果、Microsoft', go: '评级', pick: '你要找的是哪一只？',
+    level: {
+      A: { label: 'A · 模型会买', line: (r, n) => `排名第 ${r} / ${n}，在前 50 名。照规则，季度检查时会把它买进 50 只等权组合（每只约占 2%）。` },
+      B: { label: 'B · 拿着可以，不新买', line: (r, n, k) => `排名第 ${r} / ${n}，在前 30%（前 ${k} 名）里，但不在前 50。照规则：已经持有就继续拿，没有就不新买。` },
+      C: { label: 'C · 模型不选', line: (r, n) => `排名第 ${r} / ${n}，在中间。照规则不会买；如果已经持有，下次季度检查会换掉。` },
+      D: { label: 'D · 模型回避', line: (r, n) => `排名第 ${r} / ${n}，在最后 30%。照规则不会买。` },
+    },
+    none: (q) => `没找到“${q}”。评级只覆盖美国市值最大的约 1000 家普通股；ETF、小公司、外国公司在美国挂牌的股票（ADR，比如阿里巴巴、台积电），或者代码打错，都会找不到。`,
+    score: (s) => `综合分 ${s} / 100`,
+    horizonTitle: '这是长线评级，不能用来做短线',
+    long: (h) => `照这套规则，历史上一只股票被选中后，中位数拿了 ${h.median_months} 个月；${h.share_12_months_or_more}% 拿了一年以上，只有 ${h.share_3_months_or_less}% 不到 3 个月就换掉。规则每 3 个月才检查一次。`,
+    short: (dev, hold) => `几天到一个月：不适用。历史上前 50 名的股票一个月后跑赢指数的比例只有 ${dev}%（2005–2020）和 ${hold}%（2020 年后），跟抛硬币差不多。量化台没有短线信号，测过的短线指标（短期反转、动量、财报后的反应）都没用。`,
+    evTitle: (L) => `${L} 档股票过去的表现（对比市值加权的大盘，类似标普 500）`,
+    evCols: ['持有多久', '跑赢大盘的比例', '平均比大盘多赚（少赚）'],
+    evSub: ['2005–2020', '2020 年后'],
+    hz: { 1: '1 个月（短线）', 3: '3 个月', 6: '6 个月', 12: '12 个月（长线）' },
+    ladderTitle: '四档对比：持有 12 个月，平均比大盘多赚（少赚）', ladderCols: ['档', '2005–2020', '2020 年后'],
+    you: '这只',
+    evNote: '跑赢比例大多不到 50%，因为大盘被少数超大公司拉高，大多数单只股票本来就跑不赢指数。更该看四档之间的差别：2020 年后，从 A 到 D 一档比一档差，D 档明显落后；2005–2020 年四档几乎没有差别。所以这个评级更适合用来避开 D 档，不能证明 A 档的股票一定会跑赢。',
+    good: '分数高在', weak: '分数低在', risk: '要注意',
+    market: '大盘那一层',
+    open: '看行情',
+    foot: '这是模型规则算出来的结果，不是投资建议，也不保证赚钱。单只股票的结果接近一半对一半；规则的优势（如果有）只在一篮子 50 只、拿一年以上时才看得出来。',
+  },
+  en: {
+    title: 'Rate one stock',
+    sub: 'Type a US ticker or company name. The rating comes from the desk’s stock rule (checked every 3 months) and covers only the ~1000 largest US companies.',
+    placeholder: 'e.g. AAPL, Apple, Microsoft', go: 'Rate', pick: 'Which one did you mean?',
+    level: {
+      A: { label: 'A · the rule buys it', line: (r, n) => `Rank ${r} of ${n}, in the top 50. At a quarterly review the rule buys it into the equal-weight 50-stock basket (about 2% each).` },
+      B: { label: 'B · keep, do not add', line: (r, n, k) => `Rank ${r} of ${n}: in the top 30% (top ${k}) but not the top 50. The rule keeps it if already held and does not buy it new.` },
+      C: { label: 'C · not picked', line: (r, n) => `Rank ${r} of ${n}, in the middle. The rule does not buy it, and replaces it at the next quarterly review if held.` },
+      D: { label: 'D · the rule avoids it', line: (r, n) => `Rank ${r} of ${n}, in the bottom 30%. The rule does not buy it.` },
+    },
+    none: (q) => `No match for “${q}”. Ratings cover only the ~1000 largest US common stocks; ETFs, small companies, foreign companies’ US listings (ADRs such as BABA or TSM), or a typo will not be found.`,
+    score: (s) => `Combined score ${s} / 100`,
+    horizonTitle: 'A long-term rating, not for short-term trading',
+    long: (h) => `Under this rule a picked stock was held for a median of ${h.median_months} months; ${h.share_12_months_or_more}% stayed a year or more and only ${h.share_3_months_or_less}% were replaced within 3 months. The rule looks again only every 3 months.`,
+    short: (dev, hold) => `Days to a month: does not apply. Top-50 stocks beat the index over the next month only ${dev}% of the time (2005–2020) and ${hold}% (since 2020), about a coin flip. The desk has no short-term signal; the short-term measures tested (reversal, momentum, reaction after earnings) did not work.`,
+    evTitle: (L) => `How level ${L} stocks did (against the cap-weighted market, like the S&P 500)`,
+    evCols: ['Held for', 'Share that beat the market', 'Average gain (loss) vs the market'],
+    evSub: ['2005–2020', 'since 2020'],
+    hz: { 1: '1 month (short term)', 3: '3 months', 6: '6 months', 12: '12 months (long term)' },
+    ladderTitle: 'All four levels: held 12 months, average gain (loss) vs the market', ladderCols: ['Level', '2005–2020', 'since 2020'],
+    you: 'this stock',
+    evNote: 'Most shares are under 50% because a few giant companies pulled the index up; most single stocks trail it. Compare the four levels instead: since 2020 each level did worse than the one above, and D clearly lagged; in 2005–2020 the levels barely differed. So the rating is more useful for steering clear of level D than as proof that an A stock will beat the market.',
+    good: 'Scores well on', weak: 'Scores poorly on', risk: 'Watch out',
+    market: 'The market layer',
+    open: 'Quote',
+    foot: 'This is what the model’s rule computes. It is not investment advice and promises no gain. For one stock the outcome is close to a coin flip; the rule’s edge, if any, shows only across a basket of 50 held for a year or more.',
+  },
+}

@@ -9,6 +9,9 @@ What goes in (derived numbers only, never raw Sharadar rows; the page is admin-o
                on all data so far, IC-weighted, ranked within sector), with each factor's percentile and a few
                plain metrics (P/E, FCF yield, ROE, share change) to read the score against
   credibility  walk-forward results of every construction step, year by year, and each chosen factor's record
+  rating       research/rating_study.py: how often stocks of each level (A top 50, B rest of the top 30%, C middle,
+               D bottom 30%) beat the index over 1/3/6/12 months, and how long rule E held its stocks; fixed numbers
+               for the single-stock lookup on the desk
 """
 import json
 import os
@@ -162,7 +165,7 @@ def build():
     days_cover = sm["days_to_cover"][-1]
     as_of_str = f"{str(latest['date'])[:4]}-{str(latest['date'])[4:6]}-{str(latest['date'])[6:]}"
     short_date = latest_short_settlement(as_of_str)
-    names_zh = chinese_names([str(P.tickers[j]) for j in order[:150]])
+    names_zh = chinese_names([str(P.tickers[j]) for j in order])
     rows = []
     for rank, j in enumerate(order, 1):
         ey = raw["earnings_yield"][j]
@@ -220,6 +223,7 @@ def build():
         "factors": factor_rec,
         "portfolio": report,
         "validation": validation(),
+        "rating": load_report("rating_study.json"),
         "live": live,
         "short_interest": {"settlement_date": short_date, "high_pct": SHORT_HIGH_PCT,
                            "source": "FINRA equity short interest (public), counted 14 days after settlement"},

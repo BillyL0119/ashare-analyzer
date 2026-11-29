@@ -95,3 +95,45 @@
   .qd-split-table td:nth-child(3) { text-align: right; }
   .qd-split-table td:last-child { grid-column: 1 / -1; font-size: 13px; }
 }
+
+/* ── Single-stock rating (StockRating.jsx) ─────────────────────────────── */
+.qr-form { display: flex; gap: 8px; margin-top: 4px; max-width: 520px; }
+.qr-form input { flex: 1; min-width: 0; padding: 8px 12px; font: inherit; font-size: 14px; color: var(--text-primary);
+  background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: 8px; }
+.qr-form input:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+.qr-form .qd-btn:disabled { opacity: 0.5; cursor: default; }
+.qr-choices { margin-top: 12px; }
+.qr-choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.qr-choice-row .qd-btn-quiet { margin-top: 8px; }
+.qr-none { margin: 12px 0 0; font-size: 14px; color: var(--text-secondary); max-width: 80ch; }
+.qr-result { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-primary); display: flex; flex-direction: column; gap: 12px; }
+.qr-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.qr-name { margin: 0; font-size: 18px; color: var(--text-primary); }
+.qr-name span { font-size: 13px; color: var(--text-muted); font-weight: 400; }
+.qr-level { font-size: 14px; font-weight: 600; padding: 4px 12px; border-radius: 8px; border: 1px solid currentColor; white-space: nowrap; }
+.qr-level.is-A { color: var(--green-bright); }
+.qr-level.is-B { color: var(--accent-blue); }
+.qr-level.is-C { color: var(--text-secondary); }
+.qr-level.is-D { color: var(--red-bright); }
+.qr-line { margin: 0; font-size: 15px; line-height: 1.6; color: var(--text-primary); max-width: 80ch; }
+.qr-tags { padding-left: 0; align-items: center; }
+.qr-open { margin-left: auto; font: inherit; font-size: 13px; color: var(--accent-blue); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+.qr-open:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+.qr-horizon { border: 1px solid var(--border-primary); border-radius: 10px; padding: 12px 14px; }
+.qr-horizon h4, .qr-h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.qr-horizon ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.qr-horizon li { display: flex; gap: 10px; font-size: 14px; line-height: 1.6; color: var(--text-secondary); max-width: 90ch; }
+.qr-hz { flex: none; height: 20px; line-height: 18px; margin-top: 2px; padding: 0 8px; font-size: 12px; border-radius: 999px; border: 1px solid currentColor; }
+.qr-hz.long { color: var(--green-bright); }
+.qr-hz.short { color: var(--red-bright); }
+.qr-table td, .qr-table th { text-align: right; font-variant-numeric: tabular-nums; }
+.qr-table td:first-child, .qr-table th:first-child { text-align: left; }
+.qr-table th[scope="colgroup"] { text-align: center; }
+.qr-table td.up { color: var(--green-bright); }
+.qr-table td.down { color: var(--red-bright); }
+.qr-market { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text-secondary); max-width: 90ch; }
+.qr-market b { color: var(--text-primary); font-weight: 600; margin-right: 6px; }
+.qr-card .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.qr-table { max-width: 680px; }
+.qr-ladder { max-width: 520px; }
+.qr-ladder tr.is-you td { font-weight: 600; background: var(--bg-tertiary); }
