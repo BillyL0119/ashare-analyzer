@@ -152,7 +152,7 @@ export default function WelcomeModal({ onLangSelect }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 9999,
-      background: 'rgba(4,14,32,0.78)',
+      background: 'rgba(10,17,29,0.78)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       <div style={{
