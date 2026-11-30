@@ -18,11 +18,11 @@ export function getChartTheme() {
     typeof document !== 'undefined' &&
     document.documentElement.getAttribute('data-theme') === 'light'
   return {
-    bg:         isLight ? '#ffffff'              : '#0a1a36',
-    gridBg:     isLight ? '#f6f9fd'              : '#0f2447',
+    bg:         isLight ? '#ffffff'              : '#071329',
+    gridBg:     isLight ? '#f6f9fd'              : '#0b1c39',
     text:       isLight ? '#3a4f76'              : '#a9b9d6',
-    border:     isLight ? '#d9e2f0'              : '#1f3b69',
-    tooltipBg:  isLight ? 'rgba(255,255,255,0.97)' : 'rgba(7,23,48,0.96)',
+    border:     isLight ? '#d9e2f0'              : '#172f57',
+    tooltipBg:  isLight ? 'rgba(255,255,255,0.97)' : 'rgba(4,14,32,0.96)',
     tooltipText:isLight ? '#0a1f44'              : '#e6eefb',
     up:      riseColor(market),
     down:    fallColor(market),

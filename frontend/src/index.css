@@ -1,6 +1,6 @@
 /* Best Friend Stock: site-wide tokens.
    Direction (Nov 2026, "navy and white"): navy and white are the two main colours.
-   - Dark theme (default): navy surfaces (page #0a1a36, cards #0f2447) with white text.
+   - Dark theme (default): navy surfaces (page #071329, cards #0b1c39) with white text.
    - Light theme: white cards with navy text on a faintly blue page; the header bar stays navy.
    - Product: a free site where students learn investing and economics with real market data,
      paper trading and exam-style economics tools.
@@ -15,29 +15,29 @@
 :root,
 :root[data-theme="dark"],
 :root[data-theme="light"] [data-bfs-chrome] {
-  --bg-primary:      #0a1a36;
-  --bg-secondary:    #0f2447;
-  --bg-tertiary:     #153059;
-  --bg-hover:        #1b3a6a;
-  --border-primary:  #1f3b69;
-  --border-glow:     #2f5088;   /* the stronger hairline (hover, focus rows); the name is historical */
+  --bg-primary:      #071329;
+  --bg-secondary:    #0b1c39;
+  --bg-tertiary:     #10264a;
+  --bg-hover:        #15305a;
+  --border-primary:  #172f57;
+  --border-glow:     #244270;   /* the stronger hairline (hover, focus rows); the name is historical */
   --text-primary:    #ffffff;
   --text-secondary:  #c4d0e6;
   --text-muted:      #92a6ca;
-  --card-bg:         #0f2447;
-  --nav-bg:          #071730;
-  --nav-bg-dim:      #071730;
-  --map-ocean:       #0c2040;
-  --map-sphere:      #0a1a36;
-  --map-border:      #2f5088;
-  --map-graticule:   #132b52;
-  --map-land:        #1a3763;
-  --skeleton-base:   #153059;
-  --skeleton-shine:  #1f3b69;
-  --chart-bg:        #0f2447;
+  --card-bg:         #0b1c39;
+  --nav-bg:          #040e20;
+  --nav-bg-dim:      #040e20;
+  --map-ocean:       #091a36;
+  --map-sphere:      #071329;
+  --map-border:      #244270;
+  --map-graticule:   #0f2447;
+  --map-land:        #152f58;
+  --skeleton-base:   #10264a;
+  --skeleton-shine:  #172f57;
+  --chart-bg:        #0b1c39;
   --chart-text:      #c4d0e6;
-  --chart-border:    #1f3b69;
-  --chart-tooltip:   rgba(7,23,48,0.97);
+  --chart-border:    #172f57;
+  --chart-tooltip:   rgba(4,14,32,0.97);
 
   /* ── accent / signal colours */
   --accent-blue:   #8ab7ff;               /* accent as text, links, selection */
@@ -106,8 +106,8 @@ body {
   --text-secondary:  #3a4f76;
   --text-muted:      #566b92;
   --card-bg:         #ffffff;
-  --nav-bg:          #071730;
-  --nav-bg-dim:      #071730;
+  --nav-bg:          #040e20;
+  --nav-bg-dim:      #040e20;
   --map-ocean:       #e3ebf7;
   --map-sphere:      #d6e1f1;
   --map-border:      #9fb2d1;

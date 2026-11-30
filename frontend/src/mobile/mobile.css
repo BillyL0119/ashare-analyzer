@@ -1,6 +1,6 @@
 /* App-style phone UI. Tokens mirror the iOS app's design system (DS). Scoped under .m-app. */
 .m-app {
-  --bg: #0a1a36; --surface: #0f2447; --surface-hi: #153059;
+  --bg: #071329; --surface: #0b1c39; --surface-hi: #10264a;
   --stroke: rgba(255,255,255,.10); --text: #FFFFFF; --text-2: #C4D0E6; --text-3: #92A6CA;
   --accent: #4f86f7; --accent-2: #4f86f7; --shadow: none;
   --cn-up: #E5484D; --cn-down: #4CC38A;
