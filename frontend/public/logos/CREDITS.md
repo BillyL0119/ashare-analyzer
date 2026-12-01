@@ -184,10 +184,11 @@ Uploaded by Grmike at en.wikipedia |
 | DASH | [DoorDash Logo.svg](https://commons.wikimedia.org/wiki/File:DoorDash_Logo.svg) | Public domain | DoorDash |
 | DB | [Deutsche Bank logo without wordmark.svg](https://commons.wikimedia.org/wiki/File:Deutsche_Bank_logo_without_wordmark.svg) | Public domain | Deutsche Bank AG |
 | DD (word mark) | [DuPont logo.svg](https://commons.wikimedia.org/wiki/File:DuPont_logo.svg) | Public domain | Benstown |
+| DDOG | [Datadog Logo.png](https://commons.wikimedia.org/wiki/File:Datadog_Logo.png) | CC BY 4.0 | Datadog |
 | DDS | [Dillard's Logo.svg](https://commons.wikimedia.org/wiki/File:Dillard%27s_Logo.svg) | Public domain | Unknown authorUnknown author |
 | DE (word mark) | [John Deere text only.png](https://commons.wikimedia.org/wiki/File:John_Deere_text_only.png) | Public domain | John Deere |
 | DECK | [Deckers Brands logo.png](https://commons.wikimedia.org/wiki/File:Deckers_Brands_logo.png) | Public domain | Deckers Brands |
-| DELL (word mark) | [Dell Technologies logo.svg](https://commons.wikimedia.org/wiki/File:Dell_Technologies_logo.svg) | Public domain | ™/®Dell Technologies |
+| DELL | [Dell Logo.svg](https://commons.wikimedia.org/wiki/File:Dell_Logo.svg) | Public domain | Dell |
 | DEO | [Diageo - logo (United Kingdom, 1997).svg](https://commons.wikimedia.org/wiki/File:Diageo_-_logo_(United_Kingdom,_1997).svg) | Public domain | Original:  Wolff Olins[1]
 The original uploader was Gr1st at English Wikipedia. |
 | DG | [Logo DG Pinch Yellow.png](https://commons.wikimedia.org/wiki/File:Logo_DG_Pinch_Yellow.png) | Public domain | Unknown authorUnknown author |
@@ -292,7 +293,7 @@ The original uploader was Alex43223 at English Wikipedia.18 June 20 |
 | HMC (word mark) | [Honda logo.svg](https://commons.wikimedia.org/wiki/File:Honda_logo.svg) | Public domain | TTTNIS |
 | HOMB | [Home BancShares logo.png](https://commons.wikimedia.org/wiki/File:Home_BancShares_logo.png) | Public domain | Home BancShares |
 | HON (word mark) | [Logo honeywell.svg](https://commons.wikimedia.org/wiki/File:Logo_honeywell.svg) | Public domain | Unknown authorUnknown author |
-| HOOD | [Robinhood (company) logo.svg](https://commons.wikimedia.org/wiki/File:Robinhood_(company)_logo.svg) | Public domain | — |
+| HOOD | [Robinhood Logo.png](https://commons.wikimedia.org/wiki/File:Robinhood_Logo.png) | Public domain | Robinhood |
 | HPE (word mark) | [Hewlett Packard Enterprise logo 2025 expanded.svg](https://commons.wikimedia.org/wiki/File:Hewlett_Packard_Enterprise_logo_2025_expanded.svg) | Public domain | Hewlett Packard Enterprise Company |
 | HPQ | [HP logo 2025.svg](https://commons.wikimedia.org/wiki/File:HP_logo_2025.svg) | Public domain | HP Inc. |
 | HRB | [H&R Block icon.svg](https://commons.wikimedia.org/wiki/File:H%26R_Block_icon.svg) | Public domain | H&amp;R Block |
@@ -344,6 +345,7 @@ The original uploader was Alex43223 at English Wikipedia.18 June 20 |
 | L | [Loews-Corporation-Logo.svg](https://commons.wikimedia.org/wiki/File:Loews-Corporation-Logo.svg) | Public domain | Unknown authorUnknown author |
 | LAD (word mark) | [Lithia Motors logo.svg](https://commons.wikimedia.org/wiki/File:Lithia_Motors_logo.svg) | Public domain | Lithia Motors |
 | LAMR (word mark) | [Lamar Advertising Company logo.svg](https://commons.wikimedia.org/wiki/File:Lamar_Advertising_Company_logo.svg) | Public domain | Lamar Advertising Company |
+| LCID | [The Lucid "L" Icon.png](https://commons.wikimedia.org/wiki/File:The_Lucid_%22L%22_Icon.png) | CC BY-SA 4.0 | Drewfortier |
 | LDOS (word mark) | [Leidos logo 2023.svg](https://commons.wikimedia.org/wiki/File:Leidos_logo_2023.svg) | Public domain | Leidos |
 | LECO | [Lincoln Electric logo.svg](https://commons.wikimedia.org/wiki/File:Lincoln_Electric_logo.svg) | Public domain | Lincoln Electric Holdings, Inc. |
 | LEN (word mark) | [Lennar Corporation logo.png](https://commons.wikimedia.org/wiki/File:Lennar_Corporation_logo.png) | Public domain | Lennar Corporation |
@@ -376,6 +378,7 @@ L |
 | MCHP | [Microchip-Logo.svg](https://commons.wikimedia.org/wiki/File:Microchip-Logo.svg) | Public domain | Unknown authorUnknown author |
 | MCK (word mark) | [Mck logo pos col rgb.svg](https://commons.wikimedia.org/wiki/File:Mck_logo_pos_col_rgb.svg) | CC BY-SA 4.0 | Roggit |
 | MCO (word mark) | [Moody's new logo.png](https://commons.wikimedia.org/wiki/File:Moody%27s_new_logo.png) | Public domain | Unknown authorUnknown author |
+| MDB | [Mongodb-icon.svg](https://commons.wikimedia.org/wiki/File:Mongodb-icon.svg) | CC BY-SA 4.0 | vscode-icons |
 | MDLZ (word mark) | [Mondelez International.svg](https://commons.wikimedia.org/wiki/File:Mondelez_International.svg) | Public domain | Mondelez International |
 | MDT (word mark) | [Medtronic logo.svg](https://commons.wikimedia.org/wiki/File:Medtronic_logo.svg) | Public domain | Unknown authorUnknown author |
 | MET | [MetLife logo.svg](https://commons.wikimedia.org/wiki/File:MetLife_logo.svg) | Public domain | MetLife |
@@ -442,7 +445,7 @@ Vectorization:  UnknownUnknown |
 | OMC | [Omnicom.svg](https://commons.wikimedia.org/wiki/File:Omnicom.svg) | Public domain | Omnicom Group Inc. |
 | OMF | [OneMain logo.png](https://commons.wikimedia.org/wiki/File:OneMain_logo.png) | Public domain | OneMain Financial |
 | ONB | [Old National Bank.svg](https://commons.wikimedia.org/wiki/File:Old_National_Bank.svg) | Public domain | Old National Bank |
-| ORCL (word mark) | [Oracle logo.svg](https://commons.wikimedia.org/wiki/File:Oracle_logo.svg) | Public domain | Oracle Corporation |
+| ORCL | [Oracle Corporation logo.svg](https://commons.wikimedia.org/wiki/File:Oracle_Corporation_logo.svg) | Public domain | Oracle Corporation |
 | ORLY (word mark) | [O'Reilly Auto Parts Logo.svg](https://commons.wikimedia.org/wiki/File:O%27Reilly_Auto_Parts_Logo.svg) | Public domain | Original: O'Reilly Auto Parts Vector:  Grmike |
 | OSCR (word mark) | [Oscar Health logo.svg](https://commons.wikimedia.org/wiki/File:Oscar_Health_logo.svg) | Public domain | Oscar Health |
 | OSK | [Oshkosh Corporation 2019 Logo.svg](https://commons.wikimedia.org/wiki/File:Oshkosh_Corporation_2019_Logo.svg) | Public domain | Oshkosh Corporation |
@@ -486,10 +489,12 @@ The original uploader was KarimKoueider at English Wikiped |
 | PSN | [Parsons Corporation logo.png](https://commons.wikimedia.org/wiki/File:Parsons_Corporation_logo.png) | CC BY-SA 4.0 | Parsons Corporation |
 | PSX | [Phillips 66 logo.svg](https://commons.wikimedia.org/wiki/File:Phillips_66_logo.svg) | Public domain | Phillips 66 Company |
 | PWR | [QScolorjpg.jpg](https://commons.wikimedia.org/wiki/File:QScolorjpg.jpg) | CC BY-SA 3.0 | Quanta Services |
+| PYPL | [PayPal-Logo-2022kinmm.png](https://commons.wikimedia.org/wiki/File:PayPal-Logo-2022kinmm.png) | CC0 | Sigma007007 |
 | Q | [Qnity Electronics logo.jpg](https://commons.wikimedia.org/wiki/File:Qnity_Electronics_logo.jpg) | Public domain | Qnity Electronics, Inc. |
 | QCOM (word mark) | [Qualcomm-Logo.svg](https://commons.wikimedia.org/wiki/File:Qualcomm-Logo.svg) | Public domain | Original:  Qualcomm |
 | QLYS | [Logo-Qualys.svg](https://commons.wikimedia.org/wiki/File:Logo-Qualys.svg) | Public domain | Qualys |
 | QSR | [Restaurant Brands International logo.svg](https://commons.wikimedia.org/wiki/File:Restaurant_Brands_International_logo.svg) | Public domain | Unknown authorUnknown author |
+| RBLX | [Roblox 2022 Logo.png](https://commons.wikimedia.org/wiki/File:Roblox_2022_Logo.png) | CC BY 4.0 | Roblox Corporation |
 | RBRK | [Rubrik Logo.svg](https://commons.wikimedia.org/wiki/File:Rubrik_Logo.svg) | Public domain | Rubrik |
 | REG | [Regency Centers Corporation logo.svg](https://commons.wikimedia.org/wiki/File:Regency_Centers_Corporation_logo.svg) | Public domain | Regency Centers Corporation |
 | REGN (word mark) | [Regeneron logo.svg](https://commons.wikimedia.org/wiki/File:Regeneron_logo.svg) | Public domain | Unknown authorUnknown author |
@@ -597,6 +602,7 @@ The original uploader was KarimKoueider at English Wikiped |
 | TRU (word mark) | [TU Logo.png](https://commons.wikimedia.org/wiki/File:TU_Logo.png) | Public domain | Avenue Studio |
 | TSCO (word mark) | [TractorSupplyCompanylogo.svg](https://commons.wikimedia.org/wiki/File:TractorSupplyCompanylogo.svg) | Public domain | Tractor Supply Company |
 | TSLA | [Tesla T symbol.svg](https://commons.wikimedia.org/wiki/File:Tesla_T_symbol.svg) | Public domain | Tesla (logo), Fry1989 eh? (vectorization) |
+| TSM | [Tsmc-text.svg](https://commons.wikimedia.org/wiki/File:Tsmc-text.svg) | Public domain | Tsmc |
 | TSN | [Tyson Foods corporate logo (2024).svg](https://commons.wikimedia.org/wiki/File:Tyson_Foods_corporate_logo_(2024).svg) | Public domain | ™/®Tyson Foods, Inc. |
 | TTC | [Logo TORO Ltd.jpg](https://commons.wikimedia.org/wiki/File:Logo_TORO_Ltd.jpg) | CC BY-SA 4.0 | Toro |
 | TTD | [The Trade Desk.svg](https://commons.wikimedia.org/wiki/File:The_Trade_Desk.svg) | Public domain | The Trade Desk |
@@ -637,3 +643,331 @@ The original uploader was KarimKoueider at English Wikiped |
 | VMI | [Valmont.svg](https://commons.wikimedia.org/wiki/File:Valmont.svg) | Public domain | Valmont |
 | VMRK | [Equity Residential logo.svg](https://commons.wikimedia.org/wiki/File:Equity_Residential_logo.svg) | Public domain | Unknown authorUnknown author |
 | VNO | [Vornado Realty Trust logo.png](https://commons.wikimedia.org/wiki/File:Vornado_Realty_Trust_logo.png) | Public domain | Vornado Realty Trust |
+| VZ | [Verizon 2024 (symbol).svg](https://commons.wikimedia.org/wiki/File:Verizon_2024_(symbol).svg) | Public domain | Verizon Communications, Turner Duckworth |
+| XOM | [XOM square.svg](https://commons.wikimedia.org/wiki/File:XOM_square.svg) | Public domain | ExxonMobil |
+| ABBV | [website icon](https://www.abbvie.com/favicon.ico) | company's own icon, www.abbvie.com | — |
+| ACGL | [website icon](https://www.archgroup.com/wp-content/uploads/2020/11/cropped-Arch-site-icon-512-180x180.jpg) | company's own icon, www.archcapgroup.com | — |
+| ACM | [website icon](https://aecom.com/wp-content/uploads/2024/10/cropped-favicon-32x32-1-300x300.png) | company's own icon, aecom.com | — |
+| ACN | [website icon](https://www.accenture.com/favicon.ico) | company's own icon, www.accenture.com | — |
+| AIT | [website icon](https://www.applied.com/_ui/desktop/theme-catalyst/images/favicon.ico) | company's own icon, www.applied.com | — |
+| AJG | [website icon](https://www.ajg.com/assetbundles/GSC.Site.Gallagher.2/img/favicon/apple-touch-icon.png) | company's own icon, www.ajg.com | — |
+| ALAB | [website icon](https://cdn-ilbiebf.nitrocdn.com/zfxDwMjWOWPcIOKjYKAOufVUoYnIWMTB/assets/images/optimized/rev-8d27473/www.asteralabs.com/wp-content/uploads/2024/09/cropped-favicon-new-180x180.png) | company's own icon, www.asteralabs.com | — |
+| ALKS | [website icon](https://www.alkermes.com/favicon.ico) | company's own icon, www.alkermes.com | — |
+| AMCR | [website icon](https://www.amcor.com/apple-touch-icon.png) | company's own icon, www.amcor.com | — |
+| AMD | [website icon](https://www.amd.com/favicon.ico) | company's own icon, www.amd.com | — |
+| AMG | [website icon](https://media.amg.com/wp-content/uploads/2023/04/12020948/cropped-ms-icon-310x310-1-180x180.png) | company's own icon, www.amg.com | — |
+| AMGN | [website icon](https://www.amgen.com/favicon.ico) | company's own icon, www.amgen.com | — |
+| AMH | [website icon](https://www.amh.com/favicon.ico) | company's own icon, www.americanhomes4rent.com | — |
+| ANET | [website icon](https://www.arista.com/favicon.ico) | company's own icon, www.arista.com | — |
+| ANF | [website icon](https://www.abercrombie.com/favicon.ico) | company's own icon, www.abercrombie.com | — |
+| ANT | [website icon](https://www.anthropic.com/images/icons/apple-touch-icon.png) | company's own icon, www.anthropic.com | — |
+| APD | [website icon](https://www.airproducts.com:443/favicon.ico) | company's own icon, airproducts.com | — |
+| APPF | [website icon](https://www.appfolio.com/_nuxt/icons/icon_512x512.4826b9.png) | company's own icon, www.appfolioinc.com | — |
+| APTV | [website icon](https://www.aptiv.com/apple-touch-icon.png) | company's own icon, www.aptiv.com | — |
+| AR | [website icon](https://d1io3yog0oux5.cloudfront.net/_075d94b95165b639c9c665308567e3e1/anteroresources/files/theme/images/favicons/apple-touch-icon.png) | company's own icon, www.anteroresources.com | — |
+| ARGX | [website icon](https://argenx.com/favicon.ico) | company's own icon, www.argenx.com | — |
+| ARMK | [website icon](https://www.aramark.com/apple-touch-icon.png?v=1) | company's own icon, www.aramark.com | — |
+| ARW | [website icon](https://www.arrow.com/favicon.ico) | company's own icon, www.arrow.com | — |
+| ARWR | [website icon](https://arrowheadpharma.com/apple-touch-icon.png) | company's own icon, arrowheadpharma.com | — |
+| ATI | [website icon](https://atimaterials.com/_catalogs/masterpage/Styles/images/favicon.ico) | company's own icon, www.atimetals.com | — |
+| AXS | [website icon](https://www.axiscapital.com/favicon.ico) | company's own icon, www.axiscapital.com | — |
+| AXSM | [website icon](https://cdn.prod.website-files.com/6ad8e2b1618b0d1a7a0d1c8a/6aebf8686a2dae34abd309de_favicon-96.png) | company's own icon, axsome.com | — |
+| AXTA | [website icon](https://www.axalta.com/etc/designs/axbase/clientlibs/images/favicon/apple-touch-icon-152x152-precomposed.png) | company's own icon, www.axaltacs.com | — |
+| AZN | [website icon](https://www.astrazeneca.com/etc/designs/az/img/favicons/icon-apple-touch-icon.png) | company's own icon, www.astrazeneca.com | — |
+| AZO | [website icon](https://www.autozone.com/apple-touch-icon.png) | company's own icon, www.autozone.com | — |
+| BA | [website icon](https://www.boeing.com/favicon.ico) | company's own icon, www.boeing.com | — |
+| BAC | [website icon](https://www.bankofamerica.com/homepage/spa-assets/images/assets-images-global-favicon-apple-touch-icon-CSX889b28c.png) | company's own icon, www.bankofamerica.com | — |
+| BAH | [website icon](https://www.boozallen.com/etc/designs/boozallen/favicons/apple-touch-icon.png) | company's own icon, www.boozallen.com | — |
+| BAX | [website icon](https://www.baxter.com/themes/custom/cosmos/favicon/apple-touch-icon.png) | company's own icon, www.baxter.com | — |
+| BBIO | [website icon](https://bridgebio.com/apple-touch-icon.png) | company's own icon, bridgebio.com | — |
+| BCS | [website icon](https://home.barclays/content/dam/icons/favicons/barclays/apple-touch-icon-180x180.png) | company's own icon, home.barclays | — |
+| BF.B | [website icon](https://www.brown-forman.com/themes/custom/bf/assets/favicon/apple-touch-icon.png) | company's own icon, www.brown-forman.com | — |
+| BIIB | [website icon](https://www.biogen.com/content/dam/corporate/international/global/en-US/www/apple-touch-icon-180x180.png) | company's own icon, www.biogen.com | — |
+| BLCO | [website icon](https://www.bausch.com/Assets/Bausch-DTC/css/images/favicon.png) | company's own icon, www.bausch.com | — |
+| BLK | [website icon](https://www.blackrock.com/favicon.ico) | company's own icon, www.blackrock.com | — |
+| BMNR | [website icon](https://www.bitminetech.io/bitmine/apple-touch-icon.png) | company's own icon, www.bitminetech.io | — |
+| BNS | [website icon](https://www.scotiabank.com/content/dam/scotiabank/enterprise/images/logos/favicon.ico) | company's own icon, www.scotiabank.com | — |
+| BR | [website icon](https://www.broadridge.com/_Static-Assets/images/favicon.ico) | company's own icon, www.broadridge.com | — |
+| BRO | [website icon](https://us.bbrown.com/hubfs/favicon.ico) | company's own icon, www.bbinsurance.com | — |
+| BRX | [website icon](https://www.brixmor.com/favicon.ico) | company's own icon, www.brixmor.com | — |
+| BUD | [website icon](https://www.ab-inbev.com/favicon.png) | company's own icon, www.ab-inbev.com | — |
+| BURL | [website icon](https://www.burlington.com/apple-icon.png?apple-icon.42q8ww2fgirae.png) | company's own icon, www.burlington.com | — |
+| BWA | [website icon](https://www.borgwarner.com/Assets/Icons/Favicon/apple-touch-icon.png) | company's own icon, www.BorgWarner.com | — |
+| BXP | [website icon](https://www.bxp.com/wp-content/uploads/2021/04/cropped-BXP_Favicon-180x180.png) | company's own icon, www.bxp.com | — |
+| CART | [website icon](https://d2guulkeunn7d8.cloudfront.net/assets/Icon-60@3x-73f80604373da67ef3fadbc54f4548b1.png) | company's own icon, instacart.com | — |
+| CAVA | [website icon](https://cava.com/favicon.ico) | company's own icon, cava.com | — |
+| CBSH | [website icon](https://www.commercebank.com/favicon.ico) | company's own icon, www.commercebank.com | — |
+| CDE | [website icon](https://s201.q4cdn.com/254090064/files/favicon.ico) | company's own icon, www.coeur.com | — |
+| CEG | [website icon](https://www.constellation.com/apple-touch-icon.png) | company's own icon, www.constellation.com | — |
+| CGNX | [website icon](https://www.cognex.com/apple-touch-icon.png) | company's own icon, www.cognex.com | — |
+| CHDN | [website icon](https://www.churchilldownsincorporated.com/wp-content/themes/berg-theme-child/assets/images/favicon/apple-touch-icon.png) | company's own icon, www.churchilldownsincorporated.com | — |
+| CIEN | [website icon](https://www.ciena.com/__data/assets/image/0023/137453/Ciena_180X180.png) | company's own icon, www.ciena.com | — |
+| CLF | [website icon](https://www.clevelandcliffs.com/_assets/_d9c4a22944f3e10dbf7537bd2e25203d/clevelandcliffs/files/theme/images/favicons/apple-touch-icon.png) | company's own icon, www.clevelandcliffs.com | — |
+| CM | [website icon](https://www.cibc.com/content/dam/global-assets/logos/partner-logos/apple/apple-touch-icon-120x120.png) | company's own icon, www.cibc.com | — |
+| CMG | [website icon](https://www.chipotle.com/etc.clientlibs/cmgaemacs/clientlibs/clientlib-base/resources/apple-touch-icon-180x180.png) | company's own icon, chipotle.com | — |
+| CNM | [website icon](https://coreandmain.com/favicons/apple-touch-icon.png) | company's own icon, coreandmain.com | — |
+| COIN | [website icon](https://www.coinbase.com/assets/sw-cache/a_BIaaMV9S.png) | company's own icon, www.coinbase.com | — |
+| COKE | [website icon](https://www.cokeconsolidated.com/wp-content/uploads/2021/11/favicon.png) | company's own icon, www.cokeconsolidated.com | — |
+| COP | [website icon](https://www.conocophillips.com/favicons/apple-touch-icon.png) | company's own icon, www.conocophillips.com | — |
+| COR | [website icon](https://www.cencora.com/-/media/assets/corporate/global/icons/cencora_favicon.png) | company's own icon, www.cencora.com | — |
+| COST | [website icon](https://www.costco.com/apple-touch-icon.png) | company's own icon, www.costco.com | — |
+| CPAY | [website icon](https://www.corpay.com/favicon.ico) | company's own icon, www.corpay.com | — |
+| CPB | [website icon](https://www.campbells.com/wp-content/uploads/2024/05/cropped-Campbells-RW-Favicom-512x512-1-180x180.webp) | company's own icon, www.campbells.com | — |
+| CPRT | [website icon](https://www.copart.com/images/favicons/apple-touch-icon.png) | company's own icon, www.copart.com | — |
+| CRBG | [website icon](https://www.corebridgefinancial.com/apple-touch-icon.png) | company's own icon, www.corebridgefinancial.com | — |
+| CRWD | [website icon](https://www.crowdstrike.com/etc.clientlibs/crowdstrike/clientlibs/crowdstrike-common/resources/favicon.ico) | company's own icon, www.crowdstrike.com | — |
+| CUBE | [website icon](https://www.cubesmart.com/apple-touch-icon.png) | company's own icon, www.cubesmart.com | — |
+| CVNA | [website icon](https://assets.fastly.carvana.io/icons/apple/apple-touch-icon.png) | company's own icon, www.carvana.com | — |
+| CWST | [website icon](https://www.casella.com/favicon.ico) | company's own icon, www.casella.com | — |
+| CZR | [website icon](https://www.caesars.com/content/dam/favicons/caesars/caesars_gold/favicon.ico) | company's own icon, www.caesars.com | — |
+| DCI | [website icon](https://www.donaldson.com/favicon.ico) | company's own icon, www.donaldson.com | — |
+| DIS | [website icon](https://thewaltdisneycompany.com/app/uploads/2026/01/icon-512x512-1.png) | company's own icon, thewaltdisneycompany.com | — |
+| DKNG | [website icon](https://www.draftkings.com/apple-touch-icon.png) | company's own icon, www.draftkings.com | — |
+| DKS | [website icon](https://www.dickssportinggoods.com/favicon.ico) | company's own icon, www.dickssportinggoods.com | — |
+| DOCU | [website icon](https://www.docusign.com/assets/images/apple-touch-icon-180x180.png) | company's own icon, www.docusign.com | — |
+| DPZ | [website icon](https://cache.dominos.com/nolo/ca/en/6_166_25/assets/build/market/CA/_en/images/img/favicon180.png) | company's own icon, www.dominos.com | — |
+| DRI | [website icon](https://www.darden.com/wp-content/uploads/2026/08/darden-site-icon.png?quality=80&w=180) | company's own icon, www.darden.com | — |
+| DT | [website icon](https://dt-cdn.net/images/apple-touch-icon-180x180-180-80738a22c0.png) | company's own icon, www.dynatrace.com | — |
+| DUOL | [website icon](https://d35aaqx5ub95lt.cloudfront.net/images/duolingo-touch-icon2.png) | company's own icon, www.duolingo.com | — |
+| DXCM | [website icon](https://dexcom.a.bigcontent.io/v1/static/apple-touch-icon) | company's own icon, dexcom.com | — |
+| ECHO | [website icon](https://www.echostar.com/content/dam/echostar/favicon/favicon.png) | company's own icon, www.echostar.com | — |
+| EFX | [website icon](https://assets.equifax.com/global/images/icons/apple-touch-icon-57x57.png) | company's own icon, www.equifax.com | — |
+| EG | [website icon](https://www.everestglobal.com/images/favicon/apple-touch-icon.png) | company's own icon, www.everestre.com | — |
+| EHC | [website icon](https://www.encompasshealth.com/favicon.ico) | company's own icon, www.encompasshealth.com | — |
+| ELF | [website icon](https://cdn.shopify.com/oxygen-v2/52705/112854/231813/5181029/assets/favicon-B-giYw5g.webp) | company's own icon, www.elfcosmetics.com | — |
+| EMN | [website icon](https://www.eastman.com/content/dam/eastman/corporate/en/home/icon/MVP_favicon.png) | company's own icon, www.eastman.com | — |
+| EMR | [website icon](https://www.emerson.com/favicon.ico) | company's own icon, www.emerson.com | — |
+| ENB | [website icon](https://www.enbridge.com/apple-touch-icon.png) | company's own icon, www.enbridge.com | — |
+| EOG | [website icon](https://www.eogresources.com/favicon.ico) | company's own icon, www.eogresources.com | — |
+| EQH | [website icon](https://equitable.com/favicon.ico) | company's own icon, www.equitable.com | — |
+| EQT | [website icon](https://cdn.prod.website-files.com/6751b0d7add5edb1f0141aef/6751c26411436aeeac615cbb_Webclip.png) | company's own icon, www.eqt.com | — |
+| ERIE | [website icon](https://www.erieinsurance.com/apple-touch-icon.png) | company's own icon, www.erieinsurance.com | — |
+| ESS | [website icon](https://www.essexapartmenthomes.com/icons/apple-logo-192x192.png) | company's own icon, www.essexapartmenthomes.com | — |
+| ESTC | [website icon](https://www.elastic.co/apple-touch-icon.png) | company's own icon, www.elastic.co | — |
+| ET | [website icon](https://www.energytransfer.com/static/img/favicons/apple-touch-icon.png) | company's own icon, www.energytransfer.com | — |
+| ETR | [website icon](https://www.entergy.com/wp-content/uploads/2024/06/FavIcon-180x180.png) | company's own icon, www.entergy.com | — |
+| ETSY | [website icon](https://www.etsy.com/apple-touch-icon.png) | company's own icon, www.etsy.com | — |
+| EVR | [website icon](https://www.evercore.com/wp-content/uploads/2026/08/cropped-Site-Icon-for-browser-tabs-180x180.png) | company's own icon, www.evercore.com | — |
+| EXE | [website icon](https://www.expandenergy.com/wp-content/uploads/2024/09/cropped-site-icon-180x180.png) | company's own icon, www.chk.com | — |
+| EXLS | [website icon](https://www.exlservice.com/themes/exl_service/apple-touch-icon.png) | company's own icon, www.exlservice.com | — |
+| FERG | [website icon](https://www.ferguson.com/favicon.ico) | company's own icon, www.ferguson.com | — |
+| FIVE | [website icon](https://www.fivebelow.com/favicon.ico) | company's own icon, www.fivebelow.com | — |
+| FIX | [website icon](https://comfortsystemsusa.com/wp-content/themes/BackBone/apple-touch-icon.png) | company's own icon, comfortsystemsusa.com | — |
+| FNB | [website icon](https://www.fnb-online.com/Assets/Images/favicon.png?v=49f3e04005b97845fba16277d328931b9af538b9c4a005d36fd9a2b87495d9cc) | company's own icon, www.fnb-online.com | — |
+| FNF | [website icon](https://www.fnf.com/FNF/media/media/favicon.ico) | company's own icon, www.fnf.com | — |
+| FROG | [website icon](https://speedmedia2.jfrog.com/08612fe1-9391-4cf3-ac1a-6dd49c36b276/jfrog.com/wp-content/uploads/2024/09/JFrog-Logo.png) | company's own icon, jfrog.com | — |
+| FRT | [website icon](https://www.federalrealty.com/wp-content/uploads/2024/06/cropped-FRT_Favicon-180x180.png?x89406) | company's own icon, www.federalrealty.com | — |
+| FTNT | [website icon](https://www.fortinet.com/content/dam/fortinet/images/favicon/apple-touch-icon.png) | company's own icon, www.fortinet.com | — |
+| GATX | [website icon](https://www.gatx.com/wp-content/themes/gatx/assets/images/favicon/gatx/apple-icon-180x180.png) | company's own icon, www.gatx.com | — |
+| GD | [website icon](https://www.gd.com/apple-icon.png?apple-icon.0t7nx2deh6pnz.png) | company's own icon, www.gd.com | — |
+| GEN | [website icon](https://www.gendigital.com/assets/GenDigital/images/gen_fav.png) | company's own icon, www.gendigital.com | — |
+| GILD | [website icon](https://www.gilead.com/-/media/gileadcorpredesign/images/favicon_180.png) | company's own icon, www.gilead.com | — |
+| GLPI | [website icon](https://www.glpropinc.com/apple-touch-icon.png) | company's own icon, www.glpropinc.com | — |
+| GME | [website icon](https://www.gamestop.com/on/demandware.static/Sites-gamestop-us-Site/-/default/dw93eb4223/images/favicons/favicon-196x196.png) | company's own icon, www.gamestop.com | — |
+| GMED | [website icon](https://www.globusmedical.com/wp-content/uploads/2019/02/cropped-globus_favicon-1-180x180.png) | company's own icon, www.globusmedical.com | — |
+| GNRC | [website icon](https://www.generac.com/apple-touch-icon.png) | company's own icon, www.generac.com | — |
+| GRMN | [website icon](https://share-assets.fe.garmin.com/apple-touch-icon.png) | company's own icon, www.garmin.com | — |
+| GSK | [website icon](https://www.gsk.com/nuxtassets/img/favicons/apple-touch-icon-152x152.png) | company's own icon, www.gsk.com | — |
+| GTES | [website icon](https://www.gates.com/etc.clientlibs/gates/clientlibs/clientlib-base/resources/images/apple-icon-180x180.png) | company's own icon, www.gates.com | — |
+| GWRE | [website icon](https://www.guidewire.com/favicon/apple-touch-icon.png) | company's own icon, www.guidewire.com | — |
+| GXO | [website icon](https://gxo.com/wp-content/uploads/2024/07/cropped-favicon-180x180.png) | company's own icon, gxo.com | — |
+| HAL | [website icon](https://www.halliburton.com/content/dam/halliburton/assets/icons/favicon.ico) | company's own icon, www.halliburton.com | — |
+| HALO | [website icon](https://halozyme.com/wp-content/uploads/favicon-wordmark-300x300.png) | company's own icon, www.halozyme.com | — |
+| HEI | [website icon](https://heico.com/wp-content/uploads/2022/09/cropped-favicon-heico-180x180.png) | company's own icon, heico.com | — |
+| HIG | [website icon](https://www.thehartford.com/.resources/thehartford/webresources/images/logo_180x180.png) | company's own icon, www.thehartford.com | — |
+| HLI | [website icon](https://hl.com/favicon.ico) | company's own icon, www.hl.com | — |
+| HMC | [website icon](https://global.honda/honda-touch-icon.png) | company's own icon, global.honda | — |
+| HON | [website icon](https://www.honeywell.com/etc.clientlibs/honeywell/clientlibs/clientlib-common/resources/icons/favicon_HON_48.png) | company's own icon, www.honeywell.com | — |
+| HSBC | [website icon](https://www.hsbc.com/apple-touch-icon-precomposed.png) | company's own icon, hsbc.com | — |
+| HSIC | [website icon](https://www.henryschein.com/App_Themes/Harmony/images/ico/apple-touch-icon-180x180.png) | company's own icon, www.henryschein.com | — |
+| HUBS | [website icon](https://www.hubspot.com/hubfs/HubSpot_Logos/HubSpot-Inversed-Favicon.png) | company's own icon, www.hubspot.com | — |
+| HUT | [website icon](https://www.hut8.com/apple-touch-icon.png) | company's own icon, www.hut8.com | — |
+| IBM | [website icon](https://www.ibm.com/content/dam/adobe-cms/default-images/apple-touch-icon-180x180.png) | company's own icon, www.ibm.com | — |
+| IBN | [website icon](https://www.icici.bank.in/favicon.ico) | company's own icon, www.icici.bank.in | — |
+| IDXX | [website icon](https://www.idexx.com/static/favicon/idexxcom/apple-touch-icon.da9ef6b0be65.png) | company's own icon, www.idexx.com | — |
+| IEX | [website icon](https://cdn.prod.website-files.com/6a13f2dbffddfbc9cbcbfb77/6a22dbb0c542ced3b25adb93_favicon_idexcorp_com_32x32.png) | company's own icon, www.idexcorp.com | — |
+| IMVT | [website icon](https://d1io3yog0oux5.cloudfront.net/_41b3b74370fa18144b37a0db7929c2c5/immunovant/files/theme/images/favicons/apple-touch-icon.png) | company's own icon, www.immunovant.com | — |
+| ING | [website icon](https://ing.com/webfiles/1796134002805/images/favicon.ico) | company's own icon, ing.com | — |
+| INVH | [website icon](https://www.invitationhomes.com/ih-icon-128.png) | company's own icon, www.invitationhomes.com | — |
+| IVZ | [website icon](https://www.invesco.com/etc.clientlibs/invesco/clientlibs/main/resources/images/apple-touch-icon.png) | company's own icon, www.invesco.com | — |
+| J | [website icon](https://www.jacobs.com/themes/custom/jacobs/favicon.ico) | company's own icon, www.jacobs.com | — |
+| JBHT | [website icon](https://www.jbhunt.com/etc.clientlibs/jbhunt/clientlibs/clientlib-site/resources/apple-touch-icon-180x180.png) | company's own icon, www.jbhunt.com | — |
+| JBTM | [website icon](https://jbtmarel.com/apple-touch-icon.png) | company's own icon, jbtmarel.com | — |
+| JCI | [website icon](https://www.johnsoncontrols.com/-/media/project/jci-global/johnson-controls/us-region/united-states-johnson-controls/favicon/jci-logo-128x128.png) | company's own icon, www.johnsoncontrols.com | — |
+| JD | [website icon](https://storage.360buyimg.com/retail-mall/mall-common-component/favicon.ico) | company's own icon, jd.com | — |
+| JKHY | [website icon](https://www.jackhenry.com/hubfs/favicon_navy%20(1)-1.ico) | company's own icon, www.jackhenry.com | — |
+| JNJ | [website icon](https://www.jnj.com/favicon.ico) | company's own icon, www.jnj.com | — |
+| JPM | [website icon](https://www.jpmorganchase.com/etc.clientlibs/cws/clientlibs/clientlib-base/resources/jpmc/images/jpmc-favicon-152.png) | company's own icon, www.jpmorganchase.com | — |
+| KDP | [website icon](https://www.keurigdrpepper.com/wp-content/themes/keurigdrpepper/img/favicons/apple-icon-180x180.png?2) | company's own icon, www.keurigdrpepper.com | — |
+| KEY | [website icon](https://www.key.com/favicon.ico) | company's own icon, www.key.com | — |
+| KEYS | [website icon](https://www.keysight.com/apple-touch-icon.png) | company's own icon, www.keysight.com | — |
+| KKR | [website icon](https://www.kkr.com/etc.clientlibs/kkr/clientlibs/clientlib-site/resources/apple-touch-icon.png) | company's own icon, www.kkr.com | — |
+| KMI | [website icon](https://www.kindermorgan.com/metadata/apple-touch-icon.png) | company's own icon, www.kindermorgan.com | — |
+| KMX | [website icon](https://www.carmax.com/favicon.ico) | company's own icon, www.carmax.com | — |
+| KO | [website icon](https://static-p58902-e658605.adobeaemcloud.com/0de0f3c7222d6628ac472f2ee57daa1b9c356ae807c93c786823452fa5edaa4f/resources/favicons/apple-touch-icon.png) | company's own icon, www.coca-colacompany.com | — |
+| KRYS | [website icon](https://www.krystalbio.com/wp-content/uploads/fbrfg/apple-touch-icon.png) | company's own icon, www.krystalbio.com | — |
+| KVYO | [website icon](https://www.klaviyo.com/icons/icon-512x512.png) | company's own icon, www.klaviyo.com | — |
+| KYMR | [website icon](https://www.kymeratx.com/wp-content/themes/kymera/img/favicon/apple-touch-icon.png) | company's own icon, www.kymeratx.com | — |
+| LDOS | [website icon](https://www.leidos.com/themes/custom/lp/apple-touch-icon.png) | company's own icon, www.leidos.com | — |
+| LEN | [website icon](https://www.lennar.com/apple-icon-180x180.png) | company's own icon, www.lennar.com | — |
+| LII | [website icon](https://www.lennox.com/application/themes/lennox/assets/favicon.ico) | company's own icon, www.lennox.com | — |
+| LITE | [website icon](https://www.lumentum.com/images/favicon/Favicon-192.png) | company's own icon, www.lumentum.com | — |
+| LMT | [website icon](https://lockheedmartin.com/apple-touch-icon.png) | company's own icon, lockheedmartin.com | — |
+| LNC | [website icon](https://www.lincolnfinancial.com/pbl-static-ui/assets/touch192.png) | company's own icon, www.lincolnfinancial.com | — |
+| LNG | [website icon](https://www.cheniere.com/_assets/_3222287694624011f76495a910d0745e/chenierecom/files/theme/images/favicons/apple-touch-icon.png) | company's own icon, www.cheniere.com | — |
+| LOGI | [website icon](https://www.logitech.com/favicon.ico) | company's own icon, www.logitech.com | — |
+| LUV | [website icon](https://www.southwest.com/apple-touch-icon-precomposed.png) | company's own icon, www.southwest.com | — |
+| LW | [website icon](https://publish-p112761-e1109289.adobeaemcloud.com/content/dam/lamb-weston/favicon/apple-touch-icon-180x180.png) | company's own icon, www.lambweston.com | — |
+| LYV | [website icon](https://assets.livenationcdn.com/uploads/ff23638e-77ee-40db-8117-d668e910939a.png) | company's own icon, www.livenationentertainment.com | — |
+| MANH | [website icon](https://www.manh.com/apple-touch-icon.png) | company's own icon, www.manh.com | — |
+| MAS | [website icon](https://masco.com/wp-content/uploads/2019/11/apple-touch-icon-precomposed.png) | company's own icon, www.masco.com | — |
+| MCK | [website icon](https://www.mckesson.com/siteassets/images/z-mckesson-logosicons/favicon.png) | company's own icon, www.mckesson.com | — |
+| MCO | [website icon](https://www.moodys.com/favicon.ico) | company's own icon, www.moodys.com | — |
+| MDT | [website icon](https://www.medtronic.com/favicon.ico) | company's own icon, www.medtronic.com | — |
+| MEDP | [website icon](https://www.medpace.com/wp-content/uploads/2023/01/medpace-favicon-300x300.png) | company's own icon, www.medpace.com | — |
+| MELI | [website icon](https://http2.mlstatic.com/ui/navigation/5.6.1/mercadolibre/152x152-precomposed.png) | company's own icon, www.mercadolibre.com | — |
+| MFC | [website icon](https://www.manulife.com/etc.clientlibs/manulife/clientlibs/clientlib-site-css/resources/favicons/apple-touch-icon.png) | company's own icon, www.manulife.ca | — |
+| MFG | [website icon](https://www.mizuho-fg.co.jp/favicon.ico) | company's own icon, www.mizuho-fg.co.jp | — |
+| MGM | [website icon](https://www.mgmresorts.com/favicon.ico) | company's own icon, www.mgmresorts.com | — |
+| MIDD | [website icon](https://www.middleby.com/wp-content/uploads/2021/09/cropped-Middleby-Favicon-180x180.png) | company's own icon, www.middleby.com | — |
+| MIRM | [website icon](https://mirumpharma.com/wp-content/themes/mirum/favicon/apple-touch-icon.png) | company's own icon, mirumpharma.com | — |
+| MKTX | [website icon](https://www.marketaxess.com/favicon.ico) | company's own icon, www.marketaxess.com | — |
+| MLI | [website icon](https://prod.speakcdn.com/sitefiles/2914/images/favicon/apple-icon-180x180.png) | company's own icon, www.muellerindustries.com | — |
+| MNST | [website icon](https://www.monsterbevcorp.com/apple-touch-icon.png) | company's own icon, www.monsterbevcorp.com | — |
+| MORN | [website icon](https://www.morningstar.com/favicon-512.png) | company's own icon, www.morningstar.com | — |
+| MP | [website icon](https://mpmaterials.com/favicon.ico) | company's own icon, mpmaterials.com | — |
+| MRNA | [website icon](https://www.modernatx.com/assets/favicons/apple-touch-icon.png) | company's own icon, www.modernatx.com | — |
+| MS | [website icon](https://www.morganstanley.com/etc.clientlibs/msdotcomr5/clientlibs/components/site/resources/img/favicon-196x196.png) | company's own icon, morganstanley.com | — |
+| MSM | [website icon](https://www.mscdirect.com/favicon.ico) | company's own icon, www.mscdirect.com | — |
+| MSTR | [website icon](https://www.strategy.com/favicon) | company's own icon, www.strategy.com | — |
+| MTB | [website icon](https://www.mtb.com/content/dam/mtb-web/mtb-icon-library/favicon.ico) | company's own icon, www3.mtb.com | — |
+| MTSI | [website icon](https://www.macom.com/modules/macom-templates-2/icons/apple-touch-icon.png) | company's own icon, www.macom.com | — |
+| NBIX | [website icon](https://www.neurocrine.com/apple-touch-icon.png) | company's own icon, www.neurocrine.com | — |
+| NDAQ | [website icon](https://www.nasdaq.com/sites/acquia.prod/files/favicon.ico) | company's own icon, business.nasdaq.com | — |
+| NE | [website icon](https://noblecorp.com/wp-content/uploads/2026/04/cropped-site-icon-180x180.png) | company's own icon, www.noblecorp.com | — |
+| NFG | [website icon](https://www.nationalfuel.com/wp-content/uploads/2021/02/cropped-nfg-logo.png?w=180) | company's own icon, www.nationalfuelgas.com | — |
+| NJR | [website icon](https://www.njresources.com/images/global/favicon.ico) | company's own icon, www.njresources.com | — |
+| NNN | [website icon](https://www.nnnreit.com/wp-content/uploads/2023/04/cropped-nnnreit_favicon-180x180.png) | company's own icon, www.nnnreit.com | — |
+| NOC | [website icon](https://www.northropgrumman.com/favicon.ico) | company's own icon, www.northropgrumman.com | — |
+| NOV | [website icon](https://www.nov.com/favicon.ico) | company's own icon, www.nov.com | — |
+| NOW | [website icon](https://www.servicenow.com/favicon.ico) | company's own icon, www.servicenow.com | — |
+| NSC | [website icon](https://www.norfolksouthern.com/etc.clientlibs/nscorp/clientlibs/clientlib-site/resources/images/favicons/favicon.png) | company's own icon, www.norfolksouthern.com | — |
+| NTES | [website icon](https://static.ws.126.net/www/logo/logo-ipad-icon.png) | company's own icon, www.163.com | — |
+| NTNX | [website icon](https://www.nutanix.com/apple-touch-icon-180x180.png) | company's own icon, www.nutanix.com | — |
+| NTRS | [website icon](https://www.northerntrust.com/assets/apple-touch-icon.png) | company's own icon, www.northerntrust.com | — |
+| NU | [website icon](https://nu.com.co/favicon.ico) | company's own icon, nu.com.co | — |
+| NVO | [website icon](https://www.novonordisk.com/etc.clientlibs/nncorp/components/structure/page/clientlib/resources/favicon-v2.ico) | company's own icon, www.novonordisk.com | — |
+| NWS | [website icon](https://newscorp.com/wp-content/uploads/2021/06/cropped-favicon-180x180.jpg) | company's own icon, newscorp.com | — |
+| NWSA | [website icon](https://newscorp.com/wp-content/uploads/2021/06/cropped-favicon-180x180.jpg) | company's own icon, newscorp.com | — |
+| O | [website icon](https://www.realtyincome.com/sites/realty-income/files/realty-income/favicon.png) | company's own icon, www.realtyincome.com | — |
+| OGE | [website icon](https://www.oge.com/o/oge.theme.liferay/images/favicon.ico) | company's own icon, www.oge.com | — |
+| OKE | [website icon](https://www.oneok.com/apple-touch-icon.png) | company's own icon, www.oneok.com | — |
+| ORI | [website icon](https://oldrepublic.com/hubfs/assets/images/web-clip/touch-icon-ipad.png) | company's own icon, www.oldrepublic.com | — |
+| ORLY | [website icon](https://www.oreillyauto.com/favicon.ico) | company's own icon, www.oreillyauto.com | — |
+| OSCR | [website icon](https://www.hioscar.com/apple-icon.png?apple-icon.2jcci2y1trqin.png) | company's own icon, www.hioscar.com | — |
+| OUT | [website icon](https://www.outfront.com/favicon.ico) | company's own icon, www.outfrontmedia.com | — |
+| OWL | [website icon](https://www.blueowlcapitalcorporation.com/_assets/_6724de68cb868dcf5dc7a186d05f5ee8/blueowlcapitalcorporation/files/theme/images/favicons/apple-touch-icon.png) | company's own icon, www.blueowlcapitalcorporation.com | — |
+| PAYX | [website icon](https://www.paychex.com/themes/custom/paychex2/favicon/paychex-favicon-192x192.png) | company's own icon, www.paychex.com | — |
+| PB | [website icon](https://www.prosperitybankusa.com/wp-content/uploads/2024/05/cropped-prosperity-favicon.png?w=180) | company's own icon, www.prosperitybankusa.com | — |
+| PCAR | [website icon](https://www.paccar.com/img/favicons/apple-icon-180x180.png) | company's own icon, www.paccar.com | — |
+| PCOR | [website icon](https://www.procore.com/images/apple-touch-icon-180x180.png) | company's own icon, www.procore.com | — |
+| PEP | [website icon](https://www.pepsico.com/apple-touch-icon.png) | company's own icon, www.pepsico.com | — |
+| PGR | [website icon](https://www.progressive.com/apple-touch-icon.png) | company's own icon, www.progressive.com | — |
+| PHM | [website icon](https://www.pulte.com/-/media/favicons/pulte/apple-touch-icon-180x180.png) | company's own icon, pulte.com | — |
+| PKG | [website icon](https://www.packagingcorp.com/wp-content/uploads/2022/08/cropped-PCA-Fav-Icon-1-180x180.png) | company's own icon, www.packagingcorp.com | — |
+| PM | [website icon](https://www.pmi.com/etc.clientlibs/pmicom/clientlibs/clientlib-site/resources/icons/apple-icon-512x512.png) | company's own icon, www.pmi.com | — |
+| POWL | [website icon](https://www.powellind.com/favicon.ico) | company's own icon, www.powellind.com | — |
+| PPC | [website icon](https://www.pilgrims.com/wp-content/uploads/2018/12/site-icon.png) | company's own icon, www.pilgrims.com | — |
+| PR | [website icon](https://permianres.com/wp-content/uploads/2022/08/cropped-Permian-Resources-Icon-180x180.png) | company's own icon, permianres.com | — |
+| PTC | [website icon](https://ptc-p-001.sitecorecontenthub.cloud/api/public/content/6cb2622eb4fb4642b4280672123fae3e?v=c72025ad) | company's own icon, www.ptc.com | — |
+| QCOM | [website icon](https://www.qualcomm.com/etc.clientlibs/qcomm-martech/clientlibs/clientlib-react/resources/favicon/qualcomm/favicon.ico) | company's own icon, www.qualcomm.com | — |
+| R | [website icon](https://www.ryder.com/assets/images/favicon.png) | company's own icon, ryder.com | — |
+| RBA | [website icon](https://www.rbauction.com/favicon.ico) | company's own icon, www.rbauction.com | — |
+| RCL | [website icon](https://www.royalcaribbeangroup.com/favicon.ico) | company's own icon, www.royalcaribbeangroup.com | — |
+| RDDT | [website icon](https://redditinc.com/hubfs/Reddit_Favicon_FullColor_48x48.png) | company's own icon, www.redditinc.com | — |
+| REGN | [website icon](https://www.regeneron.com/favicon.ico) | company's own icon, www.regeneron.com | — |
+| RGLD | [website icon](https://s28.q4cdn.com/583965976/files/favicon.ico) | company's own icon, www.royalgold.com | — |
+| RIG | [website icon](https://www.deepwater.com/content/prebuilt/img/icons/apple-touch-icon.png) | company's own icon, www.deepwater.com | — |
+| RIOT | [website icon](https://www.riotplatforms.com/wp-content/uploads/2026/04/cropped-riot-logo-180x180.webp) | company's own icon, www.riotplatforms.com | — |
+| RNR | [website icon](https://www.renre.com/wp-content/uploads/2024/09/cropped-r-180x180.png) | company's own icon, www.renre.com | — |
+| ROIV | [website icon](https://www.roivant.com/themes/custom/roivant/favicons/apple-touch-icon.png) | company's own icon, roivant.com | — |
+| ROKU | [website icon](https://www.roku.com/favicon.ico) | company's own icon, www.roku.com | — |
+| ROST | [website icon](https://www.rossstores.com/wp-content/uploads/2026/10/cropped-cropped-R_Logo_Ross_2026_MidnightHarbor-1-180x180.png) | company's own icon, www.rossstores.com | — |
+| RRC | [website icon](https://www.rangeresources.com/wp-content/uploads/2025/09/cropped-Favicon-2-180x180.png) | company's own icon, www.rangeresources.com | — |
+| RS | [website icon](https://www.reliance.com/wp-content/uploads/2026/03/cropped-favicon-300x300.png) | company's own icon, www.rsac.com | — |
+| SBUX | [website icon](https://www.starbucks.com/apple-touch-icon.png) | company's own icon, www.starbucks.com | — |
+| SF | [website icon](https://www.stifel.com/Favicon-Stifel-180px.png) | company's own icon, www.stifel.com | — |
+| SIRI | [website icon](https://www.siriusxm.com/apple-touch-icon.png) | company's own icon, www.siriusxm.com | — |
+| SITM | [website icon](https://www.sitime.com/themes/custom/sitime/images/favicon/apple-icon-180x180.png) | company's own icon, www.sitime.com | — |
+| SKYD | [website icon](https://www.skydance.com/favicon.ico) | company's own icon, skydance.com | — |
+| SLF | [website icon](https://www.sunlife.com/favicon.ico) | company's own icon, www.sunlife.com | — |
+| SM | [website icon](https://d1io3yog0oux5.cloudfront.net/_78c6171da15d1c862760665ad9b006ee/smenergy/files/theme/images/favicons/apple-touch-icon.png) | company's own icon, www.sm-energy.com | — |
+| SMFG | [website icon](https://www.smfg.co.jp/assets/img/apple-touch-icon.png) | company's own icon, www.smfg.co.jp | — |
+| SMTC | [website icon](https://www.semtech.com/assets/img/apple-touch-icon.png) | company's own icon, www.semtech.com | — |
+| SNAP | [website icon](https://images.ctfassets.net/dwtpq5hdcqjg/5S0EwGbv1lNk3uVF25ocBe/bfddb3bbc878432eabc4a2a8b6282e8e/Snap_Inc_Favicon.png?fm=png) | company's own icon, snap.com | — |
+| SSNC | [website icon](https://www.ssctech.com/hubfs/favicon-ssctech-2021@48px.png) | company's own icon, www.ssctech.com | — |
+| STLA | [website icon](https://www.stellantis.com/favicon.ico) | company's own icon, www.stellantis.com | — |
+| STLD | [website icon](https://www.steeldynamics.com/wp-content/uploads/2021/06/cropped-favicon2-180x180.png) | company's own icon, www.steeldynamics.com | — |
+| STZ | [website icon](https://cbrands.mx/cdn/shop/t/42/assets/favicon-cb-48.png?v=125819491059036521891795103975) | company's own icon, cbrands.mx | — |
+| SW | [website icon](https://www.smurfitkappa.com/apple-touch-icon.png) | company's own icon, www.smurfitkappa.com | — |
+| SYK | [website icon](https://www.stryker.com/content/dam/stryker/global/icons/apple-touch-icon.png) | company's own icon, stryker.com | — |
+| TER | [website icon](https://www.teradyne.com/favicon.ico) | company's own icon, www.teradyne.com | — |
+| TFX | [website icon](https://www.teleflex.com/application/themes/teleflex/favicon.ico) | company's own icon, www.teleflex.com | — |
+| THG | [website icon](https://www.hanover.com/themes/custom/hanover/dist/img/favicon.ico) | company's own icon, www.hanover.com | — |
+| TLN | [website icon](https://www.talenenergy.com/wp-content/uploads/2024/06/favicon.png) | company's own icon, www.talenenergy.com | — |
+| TMO | [website icon](https://www.thermofisher.com/favicon.ico) | company's own icon, www.thermofisher.com | — |
+| TOL | [website icon](https://cdn.tollbrothers.com/images/iphone2x.png) | company's own icon, www.tollbrothers.com | — |
+| TPL | [website icon](https://d1io3yog0oux5.cloudfront.net/_11ea6dc831402997f90ed96f8c997b87/texaspacific/files/theme/images/favicons/apple-touch-icon.png) | company's own icon, www.texaspacific.com | — |
+| TPR | [website icon](https://www.tapestry.com/wp-content/themes/bootscore-child-main/img/favicon/cropped-tapestry-favicon-180x180.png) | company's own icon, www.tapestry.com | — |
+| TRMB | [website icon](https://www.trimble.com/favicons/apple-touch-icon.png) | company's own icon, www.trimble.com | — |
+| TROW | [website icon](https://www.troweprice.com/content/dam/public/enterprise/apple-touch-icon.png) | company's own icon, www.troweprice.com | — |
+| TRV | [website icon](https://www.travelers.com/favicon.ico) | company's own icon, www.travelers.com | — |
+| TW | [website icon](https://www.tradeweb.com/static/favicon.ico) | company's own icon, www.tradeweb.com | — |
+| TXG | [website icon](https://www.10xgenomics.com/favicon.ico) | company's own icon, www.10xgenomics.com | — |
+| TXRH | [website icon](https://duckduckgo.com/static-assets/favicons/DDG-iOS-icon_152x152.png) | company's own icon, www.texasroadhousemenues.com | — |
+| TYL | [website icon](https://www.tylertech.com/favicon.ico) | company's own icon, tylertech.com | — |
+| UL | [website icon](https://www.unilever.com/favicon.ico) | company's own icon, unilever.com | — |
+| UMBF | [website icon](https://www.umb.com/apple-touch-icon.png?v=2) | company's own icon, www.umb.com | — |
+| UNH | [website icon](https://www.unitedhealthgroup.com/favicon.ico) | company's own icon, www.unitedhealthgroup.com | — |
+| VALE | [website icon](https://www.vale.com/documents/44618/57981/fav_128px/550e3a42-f32c-7356-de52-41320d095395) | company's own icon, www.vale.com | — |
+| VEEV | [website icon](https://www.veeva.com/wp-content/themes/veeva2015/favicon.ico) | company's own icon, www.veeva.com | — |
+| VFC | [website icon](https://www.vfc.com/_assets/_7610127a19ded359aeb724e2366f5631/vfc/files/theme/images/favicons/vf-apple-touch-icon.png) | company's own icon, vfc.com | — |
+| VLTO | [website icon](https://www.veralto.com/wp-content/uploads/2023/07/cropped-veralto_favicon_300x300-180x180.png) | company's own icon, www.veralto.com | — |
+| VNT | [website icon](https://www.vontier.com/themes/vontier_2026/favicon.ico) | company's own icon, www.vontier.com | — |
+| VRNS | [website icon](https://cdn.prod.website-files.com/6ab177fe95f1db26a30464e3/6ae8a9f8c402117debdc990b_Varonis_Badge_Black.png) | company's own icon, www.varonis.com | — |
+| VRT | [website icon](https://www.vertiv.com/apple-touch-icon.png) | company's own icon, www.vertiv.com | — |
+| VRTX | [website icon](https://www.vrtx.com/favicon) | company's own icon, www.vrtx.com | — |
+| VST | [website icon](https://cdn-ilbfedf.nitrocdn.com/cCNHxjYMANxnjJnUBmcCqmSHlJrNjtdQ/assets/images/optimized/rev-0c0e8b9/vistracorp.com/wp-content/uploads/2016/10/cropped-cropped-site-icon-1-180x180.png) | company's own icon, www.vistracorp.com | — |
+| VSXY | [website icon](https://www.victoriassecret.com/assets/m6830-U8JMuEQjSoSZGFEaTl6bTg/images/apple-touch-icon.png) | company's own icon, www.victoriassecret.com | — |
+| VTRS | [website icon](https://www.viatris.com/-/media/project/common/viatris/favicon_32x32.jpg) | company's own icon, www.viatris.com | — |
+| W | [website icon](https://www.wayfair.com/favicon.ico) | company's own icon, www.wayfair.com | — |
+| WAL | [website icon](https://www.westernalliancebancorporation.com/themes/custom/cohesion-theme-child/favicon.ico) | company's own icon, www.westernalliancebancorporation.com | — |
+| WCC | [website icon](https://www.wesco.com/favicon.ico) | company's own icon, www.wesco.com | — |
+| WDC | [website icon](https://www.westerndigital.com/content/dam/store/en-us/portal-assets/logos/wd-icon.ico) | company's own icon, www.westerndigital.com | — |
+| WELL | [website icon](https://welltower.com/wp-content/uploads/2024/08/Favicon.png) | company's own icon, welltower.com | — |
+| WEX | [website icon](https://www.wexinc.com/wp-content/uploads/2023/06/cropped-favicon-300x300.png.webp) | company's own icon, www.wexinc.com | — |
+| WFC | [website icon](https://www17.wellsfargomedia.com/assets/images/icons/apple-touch-icon_180x180.png) | company's own icon, www.wellsfargo.com | — |
+| WLK | [website icon](https://www.westlake.com/themes/custom/ammunition/favicon.ico) | company's own icon, www.westlake.com | — |
+| WM | [website icon](https://www.wm.com/favicon.ico) | company's own icon, www.wm.com | — |
+| WMB | [website icon](https://www.williams.com/wp-content/uploads/sites/14/2019/11/williams_logo_favicon.jpg?w=108) | company's own icon, www.williams.com | — |
+| WMG | [website icon](https://www.wmg.com/wp-content/uploads/2022/09/cropped-favicon-180x180.png) | company's own icon, www.wmg.com | — |
+| WMS | [website icon](https://www.adspipe.com/Content/images/favicons/ads.ico) | company's own icon, www.ads-pipe.com | — |
+| WMT | [website icon](https://corporate.walmart.com/content/dam/corporate/site-images/WMT-Spark-New-SparkYellow-RGB.svg) | company's own icon, corporate.walmart.com | — |
+| WSM | [website icon](https://www.williams-sonomainc.com/corpimgs/i/202641/0035/images/apple-icon-144x144.png) | company's own icon, www.williams-sonomainc.com | — |
+| WSO | [website icon](https://www.watsco.com/wp-content/uploads/2022/04/cropped-wso-180x180.jpg) | company's own icon, www.watsco.com | — |
+| WST | [website icon](https://www.westpharma.com/assets/WestPharma/images/apple-touch-icon.png) | company's own icon, www.westpharma.com | — |
+| WTFC | [website icon](https://www.wintrust.com/content/dam/wintrust/logos/wintrust/favicon.ico) | company's own icon, www.wintrust.com | — |
+| WTW | [website icon](https://www.wtwco.com/favicon.ico) | company's own icon, www.wtwco.com | — |
+| WWD | [website icon](https://www.woodward.com/wp-content/uploads/sites/2/2024/09/favicon.png?w=180) | company's own icon, www.woodward.com | — |
+| WY | [website icon](https://www.weyerhaeuser.com/application/files/4917/5440/8891/triangle-logo-icon.png) | company's own icon, www.weyerhaeuser.com | — |
+| WYNN | [website icon](https://cdn.wynnresorts.com/image/upload/v1746165894/Wynn%20Las%20Vegas/Fav%20Icon/apple-touch-icon.png) | company's own icon, www.wynnresorts.com | — |
+| XYL | [website icon](https://www.xylem.com/favicon.ico) | company's own icon, www.xylem.com | — |
+| XYZ | [website icon](https://block.xyz/apple-touch-icon.png) | company's own icon, block.xyz | — |
+| YOU | [website icon](https://cdn.prod.website-files.com/646a6ec3f634076bc7bf77f2/647f9540c645b02c286d5fa1_clear_webclip.png) | company's own icon, www.clearme.com | — |
+| YUMC | [website icon](https://www.yumchina.com/logo.png) | company's own icon, www.yumchina.com | — |
+| ZBH | [website icon](https://www.zimmerbiomet.com/etc.clientlibs/zb-common/clientlibs/clientlib-base/resources/img/favicon-48x48.png) | company's own icon, www.zimmer.com | — |
+| ZBRA | [website icon](https://www.zebra.com/etc.clientlibs/zebra-web/clientlibs/clientlib-site/resources/images/favicons/192x192.png) | company's own icon, www.zebra.com | — |
+| ZG | [website icon](https://www.zillow.com/apple-touch-icon.png) | company's own icon, www.zillow.com | — |
+| ZM | [website icon](https://www.zoom.com/apple-touch-icon.png) | company's own icon, www.zoom.com | — |
+| ZS | [website icon](https://www.zscaler.com/favicons/apple-touch-icon.png) | company's own icon, www.zscaler.com | — |
+| ZTS | [website icon](https://www.zoetis.com/global-assets/favicons/apple-touch-icon-152x152.png) | company's own icon, www.zoetis.com | — |

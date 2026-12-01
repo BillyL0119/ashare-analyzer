@@ -15,6 +15,8 @@ For every ticker we show (S&P 500 + the home page's list + the quant desk's univ
 Downloads are slow on purpose (Wikimedia rate limits) and cached in backend/data/logo_cache/, so a rerun only fetches
 what is new.
   --cached-only  build from the downloads already in the cache (no new downloads; the rest show a letter)
+Tickers Wikimedia has no square logo for get the icon the company publishes on its own website
+(tools/logo_site_icons.py), found through Wikidata's official-website property.
 Writes frontend/public/logos/us/index.json (tickers that have a logo, read by components/CompanyLogo.jsx) and
 frontend/public/logos/CREDITS.md (file, licence and author of every logo). Tickers without one show their first
 letter on the site.
@@ -26,6 +28,7 @@ import re
 import sys
 import time
 import urllib.parse
+from urllib.parse import urlparse
 from datetime import date
 
 import hashlib
@@ -47,8 +50,14 @@ SIZE, PAD = 64, 4
 MAX_ASPECT = 3.2            # wider than this: a word mark that would be unreadable in a small square
 # Checked by eye on the contact sheet (2026-12-01):
 OVERRIDE = {"GOOGL": 'Google "G" logo.svg', "GOOG": 'Google "G" logo.svg',   # word mark on Wikidata; use the icon
-            "ANT": "Anthropic logo.svg"}                                          # listed 2026-11, not on Wikidata yet
+            "ANT": "Anthropic logo.svg",                                         # listed 2026-11, not on Wikidata yet
+            # square icons picked by eye from Commons search results (2026-12-01); Wikidata only has word marks
+            "ORCL": "Oracle Corporation logo.svg", "PYPL": "PayPal-Logo-2022kinmm.png", "LCID": 'The Lucid "L" Icon.png',
+            "VZ": "Verizon 2024 (symbol).svg", "DDOG": "Datadog Logo.png", "MDB": "Mongodb-icon.svg",
+            "RBLX": "Roblox 2022 Logo.png", "HOOD": "Robinhood Logo.png", "DELL": "Dell Logo.svg",
+            "XOM": "XOM square.svg", "TSM": "Tsmc-text.svg"}
 BLOCK = {"CTSH", "IT"}      # CTSH's file is a photo, IT's symbol cut gives half a word ("Ga")
+SITE_BLOCK = {"IR", "KNX", "TT", "IOT"}   # rejected by eye: IR unreadable text, KNX WordPress icon, TT shows the old "IR" mark, IOT too pale
 STOP = {"inc", "corp", "corporation", "co", "company", "the", "holdings", "holding", "group", "plc", "ltd", "limited",
         "class", "a", "b", "c", "sa", "nv", "ag", "se", "lp", "llc", "trust", "international", "technologies", "de"}
 
@@ -410,6 +419,36 @@ def main():
                     wide_made.append(s)
                     credits.append(f"| {s} (word mark) | [{f}]({meta['page']}) | {meta['license']} | {meta['artist'] or '—'} |")
                     credit_rows.append((s, f, meta["page"], meta["license"], meta["artist"]))
+    # second source: the icon each remaining company publishes on its own website (tools/logo_site_icons.py);
+    # kept in the cache so later runs (and --cached-only) reuse it; SITE_BLOCK lists icons rejected by eye
+    site_dir = os.path.join(CACHE, "site")
+    os.makedirs(site_dir, exist_ok=True)
+    site_meta_path = os.path.join(CACHE, "site_icons.json")
+    site_meta = cached_json("site_icons.json", lambda: {})
+    missing = [s for s in syms if s not in made and s not in BLOCK and s not in SITE_BLOCK]
+    if not CACHED_ONLY or "--site-icons" in sys.argv:          # --cached-only --site-icons: websites yes, Commons no
+        todo = [s for s in missing if s not in site_meta]
+        if todo:
+            from tools.logo_site_icons import fill
+            for s, (img, url, site) in fill(todo).items():
+                img.save(os.path.join(site_dir, f"{s}.png"), "PNG", optimize=True)
+                site_meta[s] = {"url": url, "site": site}
+            for s in todo:
+                site_meta.setdefault(s, {"url": None})            # tried: no usable icon (not retried every run)
+            with open(site_meta_path, "w") as fh:
+                json.dump(site_meta, fh)
+    site_made = []
+    for s in missing:
+        m = site_meta.get(s) or {}
+        src = os.path.join(site_dir, f"{s}.png")
+        if m.get("url") and os.path.exists(src):
+            Image.open(src).save(os.path.join(OUT, f"{s}.png"), "PNG", optimize=True)
+            made.append(s)
+            site_made.append(s)
+            host = urlparse(m.get("site") or m["url"]).netloc
+            credits.append(f"| {s} | [website icon]({m['url']}) | company's own icon, {host} | — |")
+            credit_rows.append((s, f"Website icon ({host})", m["url"], "The company's own website icon", None))
+    print(f"website icons used for {len(site_made)} tickers")
     for f in os.listdir(OUT):                       # logos from an earlier run that no longer pass
         if f.endswith(".png") and f[:-4] not in made:
             os.remove(os.path.join(OUT, f))

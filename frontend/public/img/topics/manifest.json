@@ -1,5 +1,5 @@
 {
- "note": "Picture topics for 今日大事 (backend/services/daily_events.py). Each photo is public domain or CC BY; built by backend/tools/build_topic_photos.py.",
+ "note": "Picture topics for 今日大事 (backend/services/daily_events.py); built by backend/tools/build_topic_photos.py.",
  "topics": {
   "nyse": {
    "desc": "the stock market as a whole, Wall Street, stock exchanges, trading",
@@ -45,6 +45,232 @@
     "page": "https://commons.wikimedia.org/wiki/File:Lewis_Hine,_Newsboys_with_base-ball_extra,_Cincinnati,_Ohio,_1908.jpg"
    },
    "sectors": []
+  },
+  "capitol": {
+   "desc": "the US Congress, laws, the federal budget, a government shutdown",
+   "lg": "/img/topics/capitol-lg.webp",
+   "sm": "/img/topics/capitol-sm.webp",
+   "credit": {
+    "author": "Carol M. Highsmith",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Late_summer_at_the_United_States_Capitol,_Washington,_D.C_LCCN2010642046.tif"
+   },
+   "sectors": []
+  },
+  "white_house": {
+   "desc": "the US president, White House decisions, tariffs announced by the government",
+   "lg": "/img/topics/white_house-lg.webp",
+   "sm": "/img/topics/white_house-sm.webp",
+   "credit": {
+    "author": "Carol M. Highsmith",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_the_White_House,_Washington,_D.C_LCCN2011632834.tif"
+   },
+   "sectors": []
+  },
+  "treasury": {
+   "desc": "the US Treasury, government debt, bond yields, the dollar",
+   "lg": "/img/topics/treasury-lg.webp",
+   "sm": "/img/topics/treasury-sm.webp",
+   "credit": {
+    "author": "Carol M. Highsmith",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:U.S._Treasury_Department_Building,_Washington,_D.C_LCCN2011635063.jpg"
+   },
+   "sectors": []
+  },
+  "port": {
+   "desc": "trade, tariffs, imports and exports, shipping and supply chains",
+   "lg": "/img/topics/port-lg.webp",
+   "sm": "/img/topics/port-sm.webp",
+   "credit": {
+    "author": "Downtowngal",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Container_ship_NYK_Themis_at_the_Port_of_Los_Angeles.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+   },
+   "sectors": []
+  },
+  "oil": {
+   "desc": "oil and gas prices, energy companies, OPEC",
+   "lg": "/img/topics/oil-lg.webp",
+   "sm": "/img/topics/oil-sm.webp",
+   "credit": {
+    "author": "Larry D. Moore",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Oil_Well_Lake_Arrowhead_State_Park_Texas_2024.jpg",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+   },
+   "sectors": [
+    "Energy"
+   ]
+  },
+  "gold": {
+   "desc": "gold, silver and other commodity prices",
+   "lg": "/img/topics/gold-lg.webp",
+   "sm": "/img/topics/gold-sm.webp",
+   "credit": {
+    "author": "Szaaman",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Gold_Ingots_on_white_background.jpg"
+   },
+   "sectors": []
+  },
+  "china": {
+   "desc": "China's economy, Chinese companies and stocks, Chinese policy",
+   "lg": "/img/topics/china-lg.webp",
+   "sm": "/img/topics/china-sm.webp",
+   "credit": {
+    "author": "Balon Greyjoy",
+    "license": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:20191112_Lujiazui_skyline-16.jpg"
+   },
+   "sectors": []
+  },
+  "hongkong": {
+   "desc": "Hong Kong's market and economy",
+   "lg": "/img/topics/hongkong-lg.webp",
+   "sm": "/img/topics/hongkong-sm.webp",
+   "credit": {
+    "author": "WiNG",
+    "license": "CC BY-SA 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Hong_Kong_Island_Skyline_2009.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0/"
+   },
+   "sectors": []
+  },
+  "japan": {
+   "desc": "Japan's economy, the Bank of Japan, the yen, Japanese stocks",
+   "lg": "/img/topics/japan-lg.webp",
+   "sm": "/img/topics/japan-sm.webp",
+   "credit": {
+    "author": "David Kernan",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Minato_City,_Tokyo,_Japan.jpg",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+   },
+   "sectors": []
+  },
+  "europe": {
+   "desc": "Europe's economy, the European Central Bank, the euro, the UK",
+   "lg": "/img/topics/europe-lg.webp",
+   "sm": "/img/topics/europe-sm.webp",
+   "credit": {
+    "author": "Norbert Nagel",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:European_Central_Bank_Frankfurt_Germany_18_Feb_2023.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+   },
+   "sectors": []
+  },
+  "chips": {
+   "desc": "semiconductors and chip makers",
+   "lg": "/img/topics/chips-lg.webp",
+   "sm": "/img/topics/chips-sm.webp",
+   "credit": {
+    "author": "Rob Bulmahn",
+    "license": "CC BY 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:IMaGe_31072R_%E2%80%93_Silicon_Wafer_20120926.jpg",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/"
+   },
+   "sectors": []
+  },
+  "datacenter": {
+   "desc": "artificial intelligence, cloud computing, data centres, software and big tech",
+   "lg": "/img/topics/datacenter-lg.webp",
+   "sm": "/img/topics/datacenter-sm.webp",
+   "credit": {
+    "author": "Arzhel Younsi",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Brazil_data_center_of_the_Wikimedia_Foundation.png",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+   },
+   "sectors": [
+    "Information Technology",
+    "Communication Services"
+   ]
+  },
+  "cars": {
+   "desc": "carmakers and electric vehicles",
+   "lg": "/img/topics/cars-lg.webp",
+   "sm": "/img/topics/cars-sm.webp",
+   "credit": {
+    "author": "Marek Ślusarczyk (Tupungato) Photo portfolio",
+    "license": "CC BY 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:001_Car_factory_assembly_line_-_Opel_factory_in_Gliwice,_Poland.jpg",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/"
+   },
+   "sectors": []
+  },
+  "bank": {
+   "desc": "banks, lending, credit, insurers and other financial firms",
+   "lg": "/img/topics/bank-lg.webp",
+   "sm": "/img/topics/bank-sm.webp",
+   "credit": {
+    "author": "Carol M. Highsmith",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Entrance_to_the_1920_Federal_Reserve_Bank_building_in_Dallas,_Texas.jpg"
+   },
+   "sectors": [
+    "Financials"
+   ]
+  },
+  "health": {
+   "desc": "drug makers, health care and medical research",
+   "lg": "/img/topics/health-lg.webp",
+   "sm": "/img/topics/health-sm.webp",
+   "credit": {
+    "author": "Photo Credit: James Gathany\nContent Providers: CDC/ Douglas E. Jordan",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:CDC_scientist_transfers_H7N9.png"
+   },
+   "sectors": [
+    "Health Care"
+   ]
+  },
+  "shopping": {
+   "desc": "shoppers, retail sales, consumer spending, holiday sales",
+   "lg": "/img/topics/shopping-lg.webp",
+   "sm": "/img/topics/shopping-sm.webp",
+   "credit": {
+    "author": "MBH",
+    "license": "CC BY 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Galeria_shopping_mall_interior_26.jpg",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/"
+   },
+   "sectors": [
+    "Consumer Discretionary",
+    "Consumer Staples"
+   ]
+  },
+  "housing": {
+   "desc": "housing, home building, mortgages, real estate",
+   "lg": "/img/topics/housing-lg.webp",
+   "sm": "/img/topics/housing-sm.webp",
+   "credit": {
+    "author": "Kgacs",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:New_construction_framing_and_sheathing_underway.jpg",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/"
+   },
+   "sectors": [
+    "Real Estate"
+   ]
+  },
+  "factory": {
+   "desc": "factories, manufacturing, industry, jobs and workers",
+   "lg": "/img/topics/factory-lg.webp",
+   "sm": "/img/topics/factory-sm.webp",
+   "credit": {
+    "author": "sponsor: ARMCO studio: Tri-State Motion Pictures",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Film_-_The_Romance_of_Iron_and_Steel_(1938)_-_workers_on_rolling_mill_line.jpg"
+   },
+   "sectors": [
+    "Industrials",
+    "Materials",
+    "Utilities"
+   ]
   }
  }
 }
