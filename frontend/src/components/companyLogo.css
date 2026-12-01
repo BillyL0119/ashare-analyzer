@@ -5,15 +5,11 @@
   box-sizing: border-box; border-radius: 6px; object-fit: contain;
   background: #f4f6fa; padding: 2px;
 }
-.co-logo.is-letter {
-  background: var(--bg-tertiary); color: var(--text-muted); font-weight: 600; line-height: 1; padding: 0;
-  border: 1px solid var(--border-primary);
-}
 .co-logo.is-blank { background: none; padding: 0; }
 /* a word mark (quote page header, companies without a square logo) */
 .co-logo-wide {
   display: inline-block; flex: none; width: auto; object-fit: contain; box-sizing: content-box;
   background: #f4f6fa; padding: 5px 8px; border-radius: 7px;
 }
-:root[data-theme="light"] .co-logo:not(.is-letter):not(.is-blank),
+:root[data-theme="light"] .co-logo:not(.is-blank),
 :root[data-theme="light"] .co-logo-wide { background: #fff; box-shadow: inset 0 0 0 1px var(--border-primary); }

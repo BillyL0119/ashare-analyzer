@@ -4,31 +4,6 @@ import { T } from '../i18n/translations'
 import { sourceName } from '../utils/newsSources'
 import useLangStore from '../store/langStore'
 
-const SOURCE_COLORS = {
-  'Reuters Business': '#ff8c00',
-  'Yahoo Finance':    '#6001d2',
-  'MarketWatch':      '#00a651',
-  'CNBC':             '#cc0000',
-  '新浪财经':          '#e8321e',
-}
-
-function sourceColor(name) {
-  return SOURCE_COLORS[name] || '#4a90d9'
-}
-
-function SourceBadge({ name }) {
-  const color = sourceColor(name)
-  const letter = [...name].find(c => /[\w\u4e00-\u9fa5]/.test(c)) || '?'
-  return (
-    <div style={{
-      width: 30, height: 30, borderRadius: '50%', flexShrink: 0,
-      background: color, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: 13, fontWeight: 600, color: '#fff', letterSpacing: 0,
-    }}>
-      {letter.toUpperCase()}
-    </div>
-  )
-}
 
 function relativeTime(iso, t) {
   if (!iso) return ''
@@ -81,7 +56,6 @@ function NewsCard({ item, t }) {
         }}
       >
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-          <SourceBadge name={item.source} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{sourceName(item.source, useLangStore.getState().lang)}</span>

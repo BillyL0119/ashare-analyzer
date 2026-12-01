@@ -687,7 +687,7 @@ export default function App() {
                   onMouseEnter={e => { e.currentTarget.style.background = 'var(--bg-hover)' }}
                   onMouseLeave={e => { e.currentTarget.style.background = 'var(--bg-tertiary)' }}
                 >
-                  {(user.email?.[0] ?? '?').toUpperCase()}
+                  <Icon name="user" size={16} />
                 </button>
                 {showUserMenu && (
                   <div

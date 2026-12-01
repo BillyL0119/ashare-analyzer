@@ -7,46 +7,6 @@ import { T } from '../i18n/translations'
 import { sourceName } from '../utils/newsSources'
 import { relativeTime } from '../utils/time'
 
-const SOURCE_COLORS = {
-  '财联社':          '#e8a020',
-  '新浪财经':        '#e8321e',
-  '新浪财经要闻':    '#e8321e',
-  '新浪A股':         '#e8321e',
-  'BBC Business':    '#bb1919',
-  'Guardian Business':'#3b82f6',
-  'Reuters Business':'#ff8c00',
-  'Yahoo Finance':   '#6001d2',
-  'MarketWatch':     '#00a651',
-  'CNBC':            '#cc0000',
-}
-
-function sourceColor(name) {
-  return SOURCE_COLORS[name] || '#4a90d9'
-}
-
-function SourceBadge({ name }) {
-  const color = sourceColor(name)
-  const letter = [...name].find(c => /[\w\u4e00-\u9fa5]/.test(c)) || '?'
-  return (
-    <div style={{
-      width: 28, height: 28, borderRadius: 8, flexShrink: 0, marginTop: 1,
-      background: color + '22', color, border: `1px solid ${color}44`,
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: 12, fontWeight: 600,
-    }}>
-      {letter.toUpperCase()}
-      <style>{`
-        .bfs-news-row { transition: background 0.15s; }
-        .bfs-news-row:hover { background: var(--bg-hover); }
-        .bfs-news-row:hover .bfs-news-title { color: #6c9cff; }
-        .bfs-news-row:focus-visible { outline: 2px solid #6c9cff; outline-offset: -2px; }
-        .bfs-news-arrow { font-size: 13px; color: var(--text-muted); opacity: 0; transition: opacity 0.15s; margin-top: 2px; }
-        .bfs-news-row:hover .bfs-news-arrow { opacity: 1; }
-      `}</style>
-    </div>
-  )
-}
-
 const CAT_CONFIG = {
   all:      { zh: '全部',   en: 'All',       ja: '全て',    ko: '전체',    fr: 'Tous',      color: '#4f86f7' },
   market:   { zh: '市场行情', en: 'Market',   ja: '市況',    ko: '시황',    fr: 'Marché',    color: '#6c9cff' },
@@ -111,7 +71,6 @@ function NewsRow({ item, lang, first }) {
         cursor: isLink ? 'pointer' : 'default',
       }}
     >
-      <SourceBadge name={item.source} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="bfs-news-title" style={{
           fontSize: 14, fontWeight: 500, color: 'var(--text-primary)', lineHeight: 1.5,
@@ -261,6 +220,14 @@ export default function DailyNewsPage({ lang = 'zh' }) {
       }} />
 
       <DailyEvents lang={lang} />
+      <style>{`
+              .bfs-news-row { transition: background 0.15s; }
+              .bfs-news-row:hover { background: var(--bg-hover); }
+              .bfs-news-row:hover .bfs-news-title { color: #6c9cff; }
+              .bfs-news-row:focus-visible { outline: 2px solid #6c9cff; outline-offset: -2px; }
+              .bfs-news-arrow { font-size: 13px; color: var(--text-muted); opacity: 0; transition: opacity 0.15s; margin-top: 2px; }
+              .bfs-news-row:hover .bfs-news-arrow { opacity: 1; }
+            `}</style>
 
       {/* Filter bar */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>

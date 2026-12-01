@@ -5,7 +5,8 @@ import './companyLogo.css'
 // files from Wikimedia Commons, built by backend/tools/build_logos.py into /logos/us/<TICKER>.png. The lists of
 // tickers that have one (/logos/us/index.json: `tickers` square, `wide` word marks) are fetched once.
 //   wide         where there is room (the quote page header): show the company's word mark when it has no square logo
-//   placeholder  false: show nothing when there is no logo (default: the first letter, so list rows keep their shape)
+//   placeholder  false: nothing at all when there is no logo (default: an empty space of the same size, so list rows
+//                keep their columns). Never a letter in a box: Billy ruled those out site-wide (2026-12-01).
 
 let known = null            // { square: Set, wide: Set } once loaded
 let loading = null
@@ -49,6 +50,5 @@ export default function CompanyLogo({ symbol, market = 'us', size = 22, classNam
     }
   }
   if (!placeholder) return null
-  if (market === 'us' && known == null) return <span className={`co-logo is-blank ${className}`} style={style} aria-hidden="true" />
-  return <span className={`co-logo is-letter ${className}`} style={style} aria-hidden="true">{sym.replace(/[^A-Z0-9]/g, '').charAt(0) || '·'}</span>
+  return <span className={`co-logo is-blank ${className}`} style={style} aria-hidden="true" />
 }

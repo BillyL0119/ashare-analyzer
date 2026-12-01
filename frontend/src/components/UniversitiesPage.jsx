@@ -77,10 +77,6 @@ function schoolGradient() {
   return 'var(--bg-tertiary)'
 }
 
-function initials(name) {
-  const words = name.split(/[\s-]+/).filter(w => w.length > 2)
-  return words.slice(0, 2).map(w => w[0].toUpperCase()).join('')
-}
 
 // ── Skeleton card ─────────────────────────────────────────────────────────────
 function SkeletonCard() {
@@ -148,20 +144,6 @@ function BusinessRankLine({ uni, zh }) {
   )
 }
 
-// ── School logo ───────────────────────────────────────────────────────────────
-function SchoolLogo({ name, size = 44 }) {
-  return (
-    <div style={{
-      width: size, height: size, borderRadius: 10, flexShrink: 0,
-      background: schoolGradient(name),
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: size * 0.34, fontWeight: 600, color: 'var(--text-secondary)', border: '1px solid var(--border-primary)',
-      letterSpacing: '-0.5px',
-    }}>
-      {initials(name)}
-    </div>
-  )
-}
 
 // ── Tag pill ──────────────────────────────────────────────────────────────────
 // Specialty tags are quiet text chips; colour is kept for rank and deadlines
@@ -325,7 +307,6 @@ function UniModal({ uni, lang, onClose }) {
           padding: '20px 24px 0',
         }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, marginBottom: 16 }}>
-            <SchoolLogo name={uni.name} size={60} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 20, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.2, marginBottom: 4 }}>
                 {displayName(uni)}
@@ -722,7 +703,6 @@ function CompareModal({ schools, lang, onClose }) {
                 display: 'flex', flexDirection: 'column', alignItems: 'center',
                 gap: 8, textAlign: 'center', padding: '0 4px',
               }}>
-                <SchoolLogo name={u.name} size={48} />
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.3 }}>
                   {u.name}
                 </div>
@@ -847,7 +827,6 @@ function CompareBar({ compared, allUnis, onRemove, onClear, onOpen, lang }) {
             background: `${BLUE}15`, border: `1px solid ${BLUE}33`,
             borderRadius: 8, padding: '5px 8px',
           }}>
-            <SchoolLogo name={u.name} size={22} />
             <span style={{
               fontSize: 12, color: 'var(--text-primary)', fontWeight: 600,
               maxWidth: 130, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
@@ -1240,7 +1219,6 @@ function SchoolInput({ value, onChange, unis, t }) {
               onMouseEnter={e => { e.currentTarget.style.background = `${BLUE}15` }}
               onMouseLeave={e => { e.currentTarget.style.background = '' }}
             >
-              <SchoolLogo name={u.name} size={22} />
               <span>{u.name}</span>
             </div>
           ))}
@@ -1880,7 +1858,6 @@ function UniCard({ uni, lang, onClick, isCompared = false, onToggleCompare, rank
 
       {/* School identity */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-        <SchoolLogo name={uni.name} size={40} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{
             fontSize: 14, fontWeight: 600, color: 'var(--text-primary)',

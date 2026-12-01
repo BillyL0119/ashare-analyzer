@@ -25,11 +25,6 @@ function getSentLabel(cfg, lang) {
 
 
 
-function avatarColor(nickname) {
-  let h = 0
-  for (let i = 0; i < nickname.length; i++) h = (h * 31 + nickname.charCodeAt(i)) % 360
-  return `hsl(${h},55%,45%)`
-}
 
 // ── Sub-components ─────────────────────────────────────────────────────────────
 
@@ -65,7 +60,6 @@ function SentimentBar({ stats, t }) {
 
 function CommentCard({ comment, lang, onLike }) {
   const cfg = SENT_CFG[comment.sentiment] || SENT_CFG.neutral
-  const initial = (comment.nickname || '?')[0].toUpperCase()
   const [liked, setLiked] = useState(comment.liked)
   const [likes, setLikes] = useState(comment.likes)
 
@@ -82,16 +76,6 @@ function CommentCard({ comment, lang, onLike }) {
       display: 'flex', gap: 10, padding: '12px 0',
       borderBottom: '1px solid var(--border-primary)',
     }}>
-      {/* Avatar */}
-      <div style={{
-        width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-        background: avatarColor(comment.nickname),
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontSize: 14, fontWeight: 600, color: '#fff',
-      }}>
-        {initial}
-      </div>
-
       {/* Body */}
       <div style={{ flex: 1, minWidth: 0 }}>
         {/* Row 1: name + sentiment + time */}

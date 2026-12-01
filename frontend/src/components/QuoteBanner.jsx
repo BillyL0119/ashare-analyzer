@@ -35,7 +35,6 @@ export default function QuoteBanner({ lang, variant }) {
   const textLang = text === quote.quote_cn ? 'zh-CN' : 'en'
   const author = zh ? (quote.author_cn || quote.author) : (quote.author || quote.author_cn)
   const title = zh ? (quote.title_cn || quote.title) : (quote.title || quote.title_cn)
-  const initials = (quote.author || author || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
   const today = new Date().toLocaleDateString(LOCALE[lang] || 'en-US', { month: 'long', day: 'numeric' })
   const long = text.length > (zh ? 60 : 140)
 
@@ -50,7 +49,6 @@ export default function QuoteBanner({ lang, variant }) {
       </blockquote>
       {author && (
         <div className="bfs-quote-who">
-          <span className="avatar" aria-hidden="true">{initials}</span>
           <span>
             <b>{author}</b>
             {title && <span className="role">{title}</span>}
