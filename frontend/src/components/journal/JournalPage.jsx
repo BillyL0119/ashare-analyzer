@@ -47,6 +47,22 @@ const S = {
     reviewTitle: '复盘：卖出时对照当初的理由', noReview: '还没有卖出过。卖出后会在这里对照你买入和卖出时写的理由。',
     held: (n) => `持有 ${n} 天`, buyWhy: '买入时的理由', sellWhy: '卖出时的理由',
     needsReason: '待补写理由', listTitle: '全部记录', edit: '修改', del: '删除', confirmDel: '确定删除这一笔吗？删除后不能恢复（可以先导出备份）。',
+    checkTitle: '下单前看一眼', checking: '检查中…',
+    check: {
+      level: (n) => ({ A: `研究台评级 A：排名 ${n.rank} / ${n.of}，规则会买。`, B: `研究台评级 B：排名 ${n.rank} / ${n.of}，规则持有中可以继续拿，但不会新买。`,
+        C: `研究台评级 C：排名 ${n.rank} / ${n.of}，规则不会选它。`, D: `研究台评级 D：排名 ${n.rank} / ${n.of}，在后 30%，规则回避它。自 2020 年以来 D 档一年后平均跑输指数约 7%（历史统计，不代表这一只）。` })[n.grade],
+      not_rated: () => '研究台没有给它评级（不在美国最大的约 1000 家公司里，或者是 ETF / 外国公司 ADR）。',
+      model_tag_mismatch: (n) => `你选了"按研究台规则"，但它现在是 ${n.grade} 档，规则不会买它。如果这是你自己的判断，"这笔属于"改成"自己挑的"，复盘时才分得清。`,
+      short: (n) => `${n.pct}% 的流通股被卖空，股价可能大起大落。`,
+      big_move: (n) => (n.pct > 0 ? `过去一年涨了 ${Math.round(n.pct)}%，小心追高。` : `过去一年跌了 ${Math.abs(Math.round(n.pct))}%，想清楚它为什么跌。`),
+      earnings_soon: (n) => `${n.days === 0 ? '今天' : `${n.days} 天后（${n.date}）`}公布财报${n.timing === 'after_close' ? '（盘后）' : n.timing === 'before_open' ? '（盘前）' : ''}。财报前后股价常常一天动 5–10%，可以考虑等财报后再买。`,
+      cash_short: (n) => `这笔要 $${n.cost.toLocaleString('en-US')}，记录里的现金只有 $${n.cash.toLocaleString('en-US')}。先记一笔入金，否则保存不了。`,
+      big_position: (n) => `买完后它会占账户 ${n.pct}%。超过 20%，一只股票出事整个账户都会受伤。`,
+      big_sector: (n, z) => `买完后${z(n.sector)}行业会占 ${n.pct}%。同一个行业的股票常常一起涨跌。`,
+      short_hold: (n) => `才持有 ${n.days} 天。卖之前对照一下当初买的理由：是理由变了，还是只是价格波动？`,
+      rule_still_holds: (n) => `这只是按研究台规则买的，它现在还是 ${n.grade} 档（排名 ${n.rank}），规则会继续拿着，下次季度复查前不会卖。`,
+      selling_at_loss: (n) => `现在比你的成本低 ${Math.abs(n.pct)}%。亏损时卖出不一定错，写清楚理由：是判断错了，还是害怕？`,
+    },
     disclaimer: '这是记录和复盘工具，不是投资建议。收益按"时间加权"计算：存钱取钱不算赚亏。行情来自 Nasdaq 和腾讯，可能有延迟。',
   },
   en: {
@@ -74,6 +90,22 @@ const S = {
     reviewTitle: 'Review: each sale against the original reason', noReview: 'No sales yet. After one, your buy and sell reasons appear side by side here.',
     held: (n) => `held ${n} days`, buyWhy: 'Why you bought', sellWhy: 'Why you sold',
     needsReason: 'Reason to write', listTitle: 'All entries', edit: 'Edit', del: 'Delete', confirmDel: 'Delete this entry? It cannot be undone (export a backup first if unsure).',
+    checkTitle: 'Before you place it', checking: 'Checking…',
+    check: {
+      level: (n) => ({ A: `Desk level A: rank ${n.rank} of ${n.of}, the rule buys it.`, B: `Desk level B: rank ${n.rank} of ${n.of}; the rule keeps it if held but does not buy it new.`,
+        C: `Desk level C: rank ${n.rank} of ${n.of}; the rule does not pick it.`, D: `Desk level D: rank ${n.rank} of ${n.of}, in the bottom 30%, which the rule avoids. Since 2020 level D trailed the index by about 7% a year later on average (a group statistic, not a forecast for this stock).` })[n.grade],
+      not_rated: () => 'The desk has no level for it (not among the ~1000 largest US companies, or an ETF / foreign ADR).',
+      model_tag_mismatch: (n) => `Marked "From the desk rule", but it is level ${n.grade} and the rule would not buy it. If this is your own call, mark it "My own pick" so your review can tell them apart.`,
+      short: (n) => `${n.pct}% of its shares are sold short; the price may swing hard.`,
+      big_move: (n) => (n.pct > 0 ? `Up ${Math.round(n.pct)}% in a year: careful chasing it.` : `Down ${Math.abs(Math.round(n.pct))}% in a year: be clear why it fell.`),
+      earnings_soon: (n) => `Reports earnings ${n.days === 0 ? 'today' : `in ${n.days} days (${n.date})`}${n.timing === 'after_close' ? ' after the close' : n.timing === 'before_open' ? ' before the open' : ''}. Prices often move 5–10% that day; waiting until after the report is an option.`,
+      cash_short: (n) => `This costs $${n.cost.toLocaleString('en-US')} but the journal shows $${n.cash.toLocaleString('en-US')} cash. Record the deposit first or it will not save.`,
+      big_position: (n) => `After this it would be ${n.pct}% of the account. Above 20%, one bad stock hurts the whole account.`,
+      big_sector: (n, z) => `After this ${z(n.sector)} would be ${n.pct}% of the account. One sector tends to move together.`,
+      short_hold: (n) => `Held for only ${n.days} days. Check the reason you bought: has it changed, or only the price?`,
+      rule_still_holds: (n) => `Bought under the desk rule, and it is still level ${n.grade} (rank ${n.rank}): the rule keeps it until the next quarterly review.`,
+      selling_at_loss: (n) => `${Math.abs(n.pct)}% below your cost. Selling at a loss can be right; write down whether the idea was wrong or it is fear.`,
+    },
     disclaimer: 'A record-keeping and review tool, not investment advice. Returns are time-weighted: deposits and withdrawals are not gains or losses. Prices from Nasdaq and Tencent, possibly delayed.',
   },
 }
@@ -105,8 +137,23 @@ function Chart({ series, L }) {
   return <div className="qd-chart"><ReactECharts option={option} notMerge style={{ height: '100%', width: '100%' }} opts={{ renderer: 'canvas' }} /></div>
 }
 
-function EntryForm({ L, initial, onSave, onCancel, busy, error }) {
+function EntryForm({ L, z, initial, onSave, onCancel, busy, error, check }) {
   const [f, setF] = useState(initial)
+  // 买入前检查: asked again (after a pause in typing) whenever the trade changes; answers for an older trade are ignored
+  const ready = check && (f.type === 'buy' || f.type === 'sell') && f.ticker && parseFloat(f.shares) > 0 && parseFloat(f.price) > 0
+  const key = ready ? [f.type, f.ticker, f.shares, f.price, f.fee, f.tag].join('|') : ''
+  const [checked, setChecked] = useState({ key: '', notes: null })
+  useEffect(() => {
+    if (!key) return undefined
+    let live = true
+    const [type, ticker, shares, price, fee, tag] = key.split('|')
+    const t = setTimeout(async () => {
+      const res = await check({ type, ticker, shares, price, fee, tag })
+      if (live) setChecked({ key, notes: res })
+    }, 600)
+    return () => { live = false; clearTimeout(t) }
+  }, [check, key])
+  const notes = !key ? null : checked.key === key ? checked.notes : 'loading'
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }))
   const trade = f.type === 'buy' || f.type === 'sell'
   return (
@@ -134,6 +181,16 @@ function EntryForm({ L, initial, onSave, onCancel, busy, error }) {
       <label htmlFor="jn-reason" className="jn-reason">{trade ? L.f.reason : L.f.note}
         <textarea id="jn-reason" rows={3} value={f.reason} onChange={set('reason')} placeholder={trade ? L.reasonHint[f.type] : ''} required={trade} />
       </label>
+      {notes && (
+        <div className="jn-check" aria-live="polite">
+          <span className="jn-check-title">{L.checkTitle}</span>
+          {notes === 'loading' ? <p className="qd-sub">{L.checking}</p> : (
+            <ul className="qd-points">{notes.map((n) => (
+              <li key={n.code}><span className={`qd-dot ${n.level === 'warn' ? 'down' : ''}`} aria-hidden="true" />{L.check[n.code]?.(n, z) || n.code}</li>
+            ))}</ul>
+          )}
+        </div>
+      )}
       {error && <p className="jn-error" role="alert">{error}</p>}
       <div className="jn-actions">
         <button type="submit" className="qd-btn" disabled={busy}>{busy ? L.saving : L.save}</button>
@@ -161,6 +218,12 @@ export default function JournalPage({ lang, onOpenAuth }) {
   const call = useCallback((path, opts = {}) => fetch(`/api/admin/journal${path}`, {
     ...opts, cache: 'no-store', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
   }), [token])
+  const check = useCallback(async (trade) => {
+    try {
+      const r = await call('/check', { method: 'POST', body: JSON.stringify(trade) })
+      return r.ok ? (await r.json()).notes || [] : null
+    } catch { return null }
+  }, [call])
 
   const load = useCallback(async () => {
     if (authLoading) return
@@ -293,7 +356,7 @@ export default function JournalPage({ lang, onOpenAuth }) {
 
       <section className="qp-card" aria-label={editing ? L.editTitle : L.formTitle}>
         <div className="qp-head"><h3 className="qp-h">{editing ? L.editTitle : L.formTitle}</h3></div>
-        <EntryForm key={editing ? editing.id : `new-${formKey}`} L={L} busy={busy} error={error}
+        <EntryForm key={editing ? editing.id : `new-${formKey}`} L={L} z={z} check={check} busy={busy} error={error}
           initial={editing ? { ...BLANK, ...editing, fee: editing.fee ?? '', amount: editing.amount ?? '', reason: editing.needs_reason ? '' : (editing.reason ?? '') } : (draft || { ...BLANK, date: today() })}
           onSave={save} onCancel={editing || draft ? () => { setEditing(null); setDraft(null); setError(''); setFormKey((k) => k + 1) } : null} />
       </section>

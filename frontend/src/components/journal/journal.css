@@ -46,6 +46,11 @@
 .jn-import-table { max-height: 320px; overflow-y: auto; }
 .jn-import-table td { white-space: nowrap; }
 .jn-dim td { color: var(--text-muted); }
+/* 买入前检查 (notes under the entry form) */
+.jn-check { border: 1px solid var(--border-primary); border-radius: 10px; padding: 10px 12px; max-width: 720px; }
+.jn-check-title { font-size: 12px; color: var(--text-muted); }
+.jn-check .qd-points { margin: 6px 0 0; }
+.jn-check .qd-sub { margin: 4px 0 0; }
 /* 执行清单 (RebalancePlan.jsx) */
 .jn-plan-sub { margin-top: 4px; }
 .jn-plan-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; margin-top: 12px; }

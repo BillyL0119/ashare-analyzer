@@ -401,3 +401,119 @@ def rule_review_done(ident: dict = Depends(auth.require_admin)):
         reviews = sorted(set((doc.get("rule_reviews") or []) + [day]))[-40:]
         _write(ident, doc.get("entries", []), rule_reviews=reviews)
     return {"ok": True, "rule_reviews": reviews}
+
+
+# ── 买入前检查 (notes shown under the form before a trade is saved; they never block it) ─────────────────
+
+def _sector_of(sym, ranking_row, gics):
+    if gics.get(sym):
+        return gics[sym]
+    if ranking_row and ranking_row.get("sector"):
+        return ranking_row["sector"]
+    return None
+
+
+def trade_notes(entries, trade, ranking, prices, gics, earnings=None, today=None):
+    """Plain notes about one planned trade (codes + numbers; the page words them). Pure apart from its inputs."""
+    sym = trade["ticker"]
+    notes = []
+    rows = {r["ticker"]: r for r in ranking}
+    size = len(ranking)
+    r = rows.get(sym)
+    level = None
+    if r:
+        level = "A" if r.get("top") else "B" if r.get("keep") else ("D" if r["rank"] > size * 0.7 else "C")
+    lg = J.ledger(entries)
+    pos = lg["positions"].get(sym)
+
+    if trade["type"] == "buy":
+        if r is None:
+            notes.append({"code": "not_rated", "level": "info"})
+        else:
+            notes.append({"code": "level", "level": "warn" if level == "D" else "info", "grade": level, "rank": r["rank"], "of": size})
+            if trade.get("tag") == "model" and level not in ("A", "B"):
+                notes.append({"code": "model_tag_mismatch", "level": "warn", "grade": level})
+            m = r.get("metrics") or {}
+            if m.get("short_pct") is not None and m["short_pct"] >= 10:
+                notes.append({"code": "short", "level": "warn", "pct": m["short_pct"]})
+            if m.get("return_1y") is not None and (m["return_1y"] >= 60 or m["return_1y"] <= -30):
+                notes.append({"code": "big_move", "level": "info", "pct": m["return_1y"]})
+        if earnings and earnings.get("date") and today:
+            days = (date.fromisoformat(earnings["date"]) - date.fromisoformat(today)).days
+            if 0 <= days <= 14:
+                notes.append({"code": "earnings_soon", "level": "warn", "date": earnings["date"], "days": days,
+                              "timing": earnings.get("timing")})
+        cost = trade["shares"] * trade["price"] + trade.get("fee", 0)
+        if cost > lg["cash"] + 0.01:
+            notes.append({"code": "cash_short", "level": "warn", "cash": round(lg["cash"], 2), "cost": round(cost, 2)})
+        # weights after the trade, valued at today's prices (the trade at its own price)
+        values = {s: p["shares"] * (prices.get(s) or p["cost"] / p["shares"]) for s, p in lg["positions"].items()}
+        values[sym] = values.get(sym, 0) + trade["shares"] * trade["price"]
+        total = sum(values.values()) + max(0.0, lg["cash"] - cost)
+        if total > 0 and cost <= lg["cash"] + 0.01:         # with the cash missing, weights would only say "100%"
+            sec = _sector_of(sym, r, gics)
+            w = values[sym] / total * 100
+            if w >= 20 and sec != "ETF / fund":
+                notes.append({"code": "big_position", "level": "warn", "pct": round(w, 1)})
+            if sec and sec not in ("ETF / fund", "Other"):
+                same = sum(v for s, v in values.items() if _sector_of(s, rows.get(s), gics) == sec)
+                if same / total * 100 >= 40:
+                    notes.append({"code": "big_sector", "level": "warn", "sector": sec, "pct": round(same / total * 100, 1)})
+    else:
+        if pos:
+            held = (date.fromisoformat(today) - date.fromisoformat(pos["first_buy"])).days if today else None
+            if held is not None and held < 30:
+                notes.append({"code": "short_hold", "level": "info", "days": held})
+            tag = pos["reasons"][-1].get("tag") if pos["reasons"] else None
+            if tag == "model" and r is not None and r.get("keep"):
+                notes.append({"code": "rule_still_holds", "level": "info", "grade": level, "rank": r["rank"]})
+            px = prices.get(sym) or trade["price"]
+            avg = pos["cost"] / pos["shares"] if pos["shares"] else 0
+            if avg and px < avg * 0.85:
+                notes.append({"code": "selling_at_loss", "level": "info", "pct": round((px / avg - 1) * 100, 1)})
+    return notes
+
+
+@journal_router.post("/check")
+def check_trade(body: dict = Body(...), ident: dict = Depends(auth.require_admin)):
+    """{type: buy|sell, ticker, shares, price, fee?, tag?} -> {notes: [...]}. Nothing is saved."""
+    t = str(body.get("type") or "")
+    sym = str(body.get("ticker") or "").strip().upper()
+    try:
+        shares, price = float(body.get("shares")), float(body.get("price"))
+        fee = float(body.get("fee") or 0)
+    except (TypeError, ValueError):
+        return {"notes": []}
+    if t not in ("buy", "sell") or not J._TICKER.match(sym) or shares <= 0 or price <= 0:
+        return {"notes": []}
+    try:
+        with open(_SIGNALS) as fh:
+            ranking = json.load(fh).get("ranking") or []
+    except (OSError, ValueError):
+        ranking = []
+    entries = _read(ident)
+    try:
+        lg = J.ledger(entries)
+    except J.JournalError:
+        return {"notes": []}
+    prices = _prices(sorted(set(lg["positions"]) | {sym}))
+    gics = dict(_sector_map())
+    ranked = {r["ticker"] for r in ranking}
+    for s in set(lg["positions"]) | {sym}:              # index funds count as spread out, not as a sector
+        if s not in gics and s not in ranked:
+            try:
+                from services import nasdaq
+                if nasdaq.asset_class(s) == "etf":
+                    gics[s] = "ETF / fund"
+            except Exception:
+                pass
+    earnings = None
+    if t == "buy":
+        try:
+            from routers.quote_summary import _next_earnings
+            earnings = _next_earnings(sym)
+        except Exception:
+            earnings = None
+    notes = trade_notes(entries, {"type": t, "ticker": sym, "shares": shares, "price": price, "fee": fee,
+                                  "tag": body.get("tag")}, ranking, prices, gics, earnings, _us_today().isoformat())
+    return JSONResponse({"notes": notes}, headers={"Cache-Control": "no-store"})
