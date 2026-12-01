@@ -82,7 +82,7 @@ export function QuoteHeaderView({ d, lang }) {
   return (
     <header className="qs-head">
       <div className="qs-title-row">
-        <CompanyLogo symbol={d.symbol} size={36} className="qs-logo" />
+        <CompanyLogo symbol={d.symbol} size={36} className="qs-logo" wide placeholder={false} />
         <h2 className="qs-name">{d.name || d.symbol}<span className="sym">{d.symbol}</span></h2>
         <WatchButton symbol={d.symbol} name={d.name} lang={lang} />
       </div>

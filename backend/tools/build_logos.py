@@ -46,7 +46,8 @@ API = "https://commons.wikimedia.org/w/api.php"
 SIZE, PAD = 64, 4
 MAX_ASPECT = 3.2            # wider than this: a word mark that would be unreadable in a small square
 # Checked by eye on the contact sheet (2026-12-01):
-OVERRIDE = {"GOOGL": 'Google "G" logo.svg', "GOOG": 'Google "G" logo.svg'}   # word mark on Wikidata; use the icon
+OVERRIDE = {"GOOGL": 'Google "G" logo.svg', "GOOG": 'Google "G" logo.svg',   # word mark on Wikidata; use the icon
+            "ANT": "Anthropic logo.svg"}                                          # listed 2026-11, not on Wikidata yet
 BLOCK = {"CTSH", "IT"}      # CTSH's file is a photo, IT's symbol cut gives half a word ("Ga")
 STOP = {"inc", "corp", "corporation", "co", "company", "the", "holdings", "holding", "group", "plc", "ltd", "limited",
         "class", "a", "b", "c", "sa", "nv", "ag", "se", "lp", "llc", "trust", "international", "technologies", "de"}
@@ -59,6 +60,7 @@ def universe():
     sig = os.path.join(BACKEND, "data", "quant", "signals.json")
     if os.path.exists(sig):
         syms |= {r["ticker"] for r in json.load(open(sig)).get("ranking", [])}
+    syms |= set(OVERRIDE)
     return sorted(s for s in syms if re.match(r"^[A-Z][A-Z0-9.\-]{0,7}$", s))
 
 
@@ -256,6 +258,30 @@ def _symbol_on_the_left(img):
     return None
 
 
+WIDE_H = 56                 # word marks: 56 px tall (shown at 28), at most 8 times as wide
+
+
+def make_wide(raw):
+    """A word mark (too wide for a square) trimmed onto a transparent strip WIDE_H tall, or (None, reason)."""
+    img = Image.open(io.BytesIO(raw)).convert("RGBA")
+    arr = np.array(img)
+    if arr[..., 3].min() == 255:
+        corners = np.concatenate([arr[0, 0, :3], arr[0, -1, :3], arr[-1, 0, :3], arr[-1, -1, :3]])
+        if corners.min() > 235:
+            arr[..., 3] = np.where(arr[..., :3].min(axis=2) > 240, 0, 255)
+            img = Image.fromarray(arr)
+    img = _trim(img)
+    w, h = img.size
+    if not w or not h or w / h > 12:
+        return None, "too wide"
+    small = np.asarray(img.resize((min(w, 160), min(h, 40))), dtype=float)
+    seen = small[..., 3] > 128
+    if seen.any() and float((small[..., :3][seen] / 255 @ np.array([0.2126, 0.7152, 0.0722])).mean()) > 0.9:
+        return None, "white"
+    scale = WIDE_H / h
+    return img.resize((max(1, round(w * scale)), WIDE_H), Image.LANCZOS), None
+
+
 def make_square(raw):
     """Trim, cut a wide mark down to its symbol, reject white or unreadably wide marks, fit into SIZE x SIZE.
     Returns (image, None) or (None, reason)."""
@@ -349,7 +375,10 @@ def main():
             json.dump(known, fh)
     info = known
     made, skipped, credits, credit_rows = [], {}, [], []
+    wide_made, wide_dir = [], os.path.join(OUT, "wide")
+    os.makedirs(wide_dir, exist_ok=True)
     for s, rec in sorted(chosen.items()):
+        wide_candidate = None
         for f in rec["icons"] + rec["logos"]:
             meta = info.get(f)
             if not meta or not meta["thumb"]:
@@ -361,17 +390,35 @@ def main():
                 img, why = None, f"error {type(e).__name__}"
             if img is None:
                 skipped[f"{s}: {why}"] = 1
+                if why == "wide" and wide_candidate is None:
+                    wide_candidate = (f, meta)
                 continue
             img.save(os.path.join(OUT, f"{s}.png"), "PNG", optimize=True)
             made.append(s)
             credits.append(f"| {s} | [{f}]({meta['page']}) | {meta['license']} | {meta['artist'] or '—'} |")
             credit_rows.append((s, f, meta["page"], meta["license"], meta["artist"]))
             break
+        else:
+            if wide_candidate:                      # no square logo: keep the word mark for the quote page
+                f, meta = wide_candidate
+                try:
+                    img, why = make_wide(fetch_image(meta["thumb"]))
+                except Exception:
+                    img = None
+                if img is not None:
+                    img.save(os.path.join(wide_dir, f"{s}.png"), "PNG", optimize=True)
+                    wide_made.append(s)
+                    credits.append(f"| {s} (word mark) | [{f}]({meta['page']}) | {meta['license']} | {meta['artist'] or '—'} |")
+                    credit_rows.append((s, f, meta["page"], meta["license"], meta["artist"]))
     for f in os.listdir(OUT):                       # logos from an earlier run that no longer pass
         if f.endswith(".png") and f[:-4] not in made:
             os.remove(os.path.join(OUT, f))
+    for f in os.listdir(wide_dir):
+        if f.endswith(".png") and f[:-4] not in wide_made:
+            os.remove(os.path.join(wide_dir, f))
     with open(os.path.join(OUT, "index.json"), "w") as fh:
-        json.dump({"updated": date.today().isoformat(), "source": "Wikidata / Wikimedia Commons", "tickers": made}, fh,
+        json.dump({"updated": date.today().isoformat(), "source": "Wikidata / Wikimedia Commons", "tickers": made,
+                   "wide": wide_made}, fh,
                   separators=(",", ":"))
     with open(CREDITS, "w") as fh:
         fh.write("# Company logos\n\nFrom Wikimedia Commons (via Wikidata), built by backend/tools/build_logos.py on "
@@ -382,7 +429,7 @@ def main():
     for k in skipped:
         r = k.split(": ", 1)[1]
         reasons[r] = reasons.get(r, 0) + 1
-    print(f"logos made: {len(made)} of {len(syms)}; skipped files by reason: {reasons}")
+    print(f"logos made: {len(made)} of {len(syms)}, word marks for {len(wide_made)} more; skipped files by reason: {reasons}")
 
 
 if __name__ == "__main__":

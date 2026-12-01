@@ -194,21 +194,6 @@ body {
   transform: rotate(180deg);
 }
 
-/* ── Nav tab active underline ───────────────────────────────────────────── */
-.bfs-nav-tab {
-  position: relative;
-  overflow: visible;
-}
-.bfs-nav-tab::after {
-  content: '';
-  position: absolute;
-  bottom: -3px;
-  left: 4px; right: 4px;
-  height: 2px;
-  background: transparent;
-}
-.bfs-nav-tab.is-active::after { background: var(--accent-blue); }
-
 @keyframes bfsCardSlideIn {
   from { opacity: 0; }
   to   { opacity: 1; }
