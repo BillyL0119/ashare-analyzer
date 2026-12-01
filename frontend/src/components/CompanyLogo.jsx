@@ -41,7 +41,7 @@ export default function CompanyLogo({ symbol, market = 'us', size = 22, classNam
       )
     }
     if (wide && known.wide.has(sym)) {
-      const h = Math.round(size * 0.78)
+      const h = Math.round(size * 0.6)
       return (
         <img className={`co-logo-wide ${className}`} src={`/logos/us/wide/${encodeURIComponent(sym)}.png`} alt="" height={h}
           loading="lazy" decoding="async" style={{ height: h, maxWidth: size * 6 }} onError={() => setBroken(true)} />
