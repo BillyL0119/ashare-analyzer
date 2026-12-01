@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CompanyLogo from '../../components/CompanyLogo'
 import { useNavigate } from 'react-router-dom'
 import useLangStore from '../../store/langStore'
 import { useT } from '../i18n'
@@ -120,6 +121,7 @@ function Movers({ d }) {
           {rows.map((q, i) => (
             <button className="m-row" key={q.symbol} onClick={() => nav(`/stock/us/${q.symbol}`)}>
               <span className="m-num" style={{ width: 18, fontWeight: 600, fontSize: 13, color: i < 3 ? 'var(--accent)' : 'var(--text-3)' }}>{i + 1}</span>
+              <CompanyLogo symbol={q.symbol} size={26} />
               <div className="m-grow"><div className="m-name">{q.symbol}</div><div className="m-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.name}</div></div>
               <span className="m-num" style={{ fontWeight: 600 }}>{num(q.price)}</span>
               <Pill value={q.pct} market="us" width={78} />

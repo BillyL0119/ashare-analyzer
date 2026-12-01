@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import CompanyLogo from './CompanyLogo'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { searchStocks, searchUSStocks, getHotStocks, searchIntlStocks, getIntlHot } from '../api/stockApi'
 import useCompareStore from '../store/compareStore'
@@ -318,6 +319,7 @@ export default function SearchBar({ fullWidth = false, autoFocus = false }) {
                         onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}
                       >
                         <span style={{ color: 'var(--text-muted)', fontSize: 10, width: 14, flexShrink: 0 }}>{i + 1}</span>
+                        {m === 'us' && <CompanyLogo symbol={s.code} size={18} />}
                         {m !== 'cn' && (
                           <span style={{ color: '#4f86f7', fontFamily: '"JetBrains Mono", monospace', fontSize: 11, flexShrink: 0 }}>{s.code}</span>
                         )}
@@ -348,6 +350,7 @@ export default function SearchBar({ fullWidth = false, autoFocus = false }) {
                 style={{ ...rowStyle(false), ...(i === active ? { background: 'var(--bg-hover)' } : null) }}
                 onMouseEnter={() => setActive(i)}
               >
+                {s._market === 'us' && <CompanyLogo symbol={s.code} size={18} />}
                 <span style={{ color: '#4f86f7', fontFamily: '"JetBrains Mono", monospace', fontSize: 12, flexShrink: 0 }}>{s.code}</span>
                 <span style={{ color: 'var(--text-secondary)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
                 <span style={{

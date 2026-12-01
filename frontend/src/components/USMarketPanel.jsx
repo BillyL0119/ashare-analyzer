@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CompanyLogo from './CompanyLogo'
 import useCompareStore from '../store/compareStore'
 import { getJSON } from '../utils/sharedFetch'
 import visibleInterval from '../utils/visibleInterval'
@@ -113,7 +114,7 @@ export default function USMarketPanel({ lang, hideIndices = false }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 0, margin: '0 -8px' }}>
           {d.mega_caps.map((q) => (
             <button key={q.symbol} className="usp-hit" onClick={() => openUS(q)} style={{ minWidth: 0, textAlign: 'left', background: 'none', border: 0, borderRadius: 8, padding: '6px 8px', color: 'inherit', cursor: 'pointer' }}>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>{q.symbol}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 14 }}><CompanyLogo symbol={q.symbol} size={18} />{q.symbol}</div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{num(q.price)}</div>
               <div style={{ fontSize: 13, fontWeight: 600, color: col(q.pct), fontVariantNumeric: 'tabular-nums' }}>{pct(q.pct)}</div>
             </button>
@@ -130,6 +131,7 @@ export default function USMarketPanel({ lang, hideIndices = false }) {
           </div>
           {rows.map((q) => (
             <button key={q.symbol} className="usp-hit" onClick={() => openUS(q)} style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 10, padding: '8px 6px', borderRadius: 6, background: 'none', border: 'none', borderBottom: '1px solid var(--border-primary)', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
+              <CompanyLogo symbol={q.symbol} size={22} />
               <span style={{ width: 56, fontWeight: 600, fontSize: 14 }}>{q.symbol}</span>
               <span style={{ flex: 1, fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{q.name}</span>
               <span style={{ fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>{num(q.price)}</span>

@@ -1,0 +1,12 @@
+/* CompanyLogo.jsx: a logo sits in a light square in both themes (most logos are drawn for white paper); the letter
+   fallback uses the page's own surface and muted text, never a colour. */
+.co-logo {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  box-sizing: border-box; border-radius: 6px; object-fit: contain;
+  background: #f4f6fa; padding: 2px;
+}
+.co-logo.is-letter {
+  background: var(--bg-tertiary); color: var(--text-muted); font-weight: 600; line-height: 1; padding: 0;
+  border: 1px solid var(--border-primary);
+}
+:root[data-theme="light"] .co-logo:not(.is-letter) { background: #fff; box-shadow: inset 0 0 0 1px var(--border-primary); }

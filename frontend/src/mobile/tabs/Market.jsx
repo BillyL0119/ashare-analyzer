@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import PracticeGames from '../../components/home/PracticeGames'
 import { CN_INDEX_EN } from '../../components/globalSentimentColors'
 import { useNavigate } from 'react-router-dom'
 import useWatchlistStore from '../../store/watchlistStore'
@@ -338,6 +339,8 @@ function QuoteOfDay() {
 export default function Market({ onSettings }) {
   const t = useT()
   const [mode, setMode] = useMode()
+  const lang = useLangStore((st) => st.lang)
+  const homeNav = useNavigate()
   return (
     <div className="m-stack" style={{ gap: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -349,6 +352,7 @@ export default function Market({ onSettings }) {
       <div style={{ marginBottom: 20 }}><Segment full value={mode} onChange={setMode} options={[{ value: 'us', label: t('美股') }, { value: 'cn', label: t('A股') }, { value: 'hk', label: t('港股') }, { value: 'jp', label: t('日股') }]} /></div>
       <div className="m-stack">
         <LessonCard key={mode} market={mode} />
+        <PracticeGames lang={lang} variant="phone" onOpen={(item) => homeNav(item.path)} />
         {mode === 'us' ? (
           <><USMarket afterOverview={<><Watchlist /><MarketMap market="us" /><MacroEvents /></>} /><Global /></>
         ) : mode === 'cn' ? (

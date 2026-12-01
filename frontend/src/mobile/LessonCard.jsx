@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CompanyLogo from '../components/CompanyLogo'
 import { useNavigate } from 'react-router-dom'
 import LessonChart from '../components/home/LessonChart'
 import IS from '../components/home/intlLessonStrings'
@@ -83,7 +84,8 @@ export default function LessonCard({ market }) {
           <div className="m-label" style={{ marginTop: 4 }}>{s.movers}</div>
           <div className="ml-movers">
             {d.movers.map((q) => (
-              <button key={q.symbol} onClick={() => navigate(`/stock/${market}/${encodeURIComponent(q.symbol)}`)}>
+              <button key={q.symbol} className={market === 'us' ? 'has-logo' : undefined} onClick={() => navigate(`/stock/${market}/${encodeURIComponent(q.symbol)}`)}>
+                {market === 'us' && <CompanyLogo symbol={q.symbol} size={22} />}
                 <span className="ml-sym">{q.symbol}</span>
                 <span className="ml-name">{shortName(name(q))}</span>
                 <span className="ml-pct" style={{ color: color(q.pct) }}>{pctText(q.pct)}</span>

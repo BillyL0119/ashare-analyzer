@@ -7,6 +7,8 @@
 
 /* Header: name, exchange line, big price in the text colour, coloured change, one status line */
 .qs-head { display: grid; gap: 6px; min-width: 0; }
+.qs-logo { border-radius: 8px; align-self: center; }
+.qs-title-row .qs-logo + .qs-name { flex: 1; min-width: 0; align-self: center; }
 .qs-name { margin: 0; font-size: 17px; font-weight: 600; color: var(--text-primary); line-height: 1.3; overflow-wrap: anywhere; }
 .qs-name .sym { color: var(--text-muted); font-weight: 400; margin-left: 6px; }
 .qs-exch { font-size: 12.5px; color: var(--text-muted); }

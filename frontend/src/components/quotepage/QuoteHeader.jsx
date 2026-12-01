@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import CompanyLogo from '../CompanyLogo'
 import { useQuoteLive } from './useQuoteApi'
 import { extendedSessionNow } from './session'
 import { isNum, fmtPrice, fmtSigned, fmtSignedPct, fmtShortDate, changeColor } from './format'
@@ -81,6 +82,7 @@ export function QuoteHeaderView({ d, lang }) {
   return (
     <header className="qs-head">
       <div className="qs-title-row">
+        <CompanyLogo symbol={d.symbol} size={36} className="qs-logo" />
         <h2 className="qs-name">{d.name || d.symbol}<span className="sym">{d.symbol}</span></h2>
         <WatchButton symbol={d.symbol} name={d.name} lang={lang} />
       </div>

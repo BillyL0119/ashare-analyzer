@@ -184,6 +184,7 @@
 .m-app .ml-movers button { display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; align-items: baseline; padding: 8px 0;
   border-top: 1px solid var(--stroke); text-align: left; color: var(--text); font-size: 14px; }
 .m-app .ml-sym { font-weight: 600; font-variant-numeric: tabular-nums; }
+.m-app .ml-movers button.has-logo { grid-template-columns: 22px 56px 1fr auto; align-items: center; }
 .m-app .ml-name { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .m-app .ml-pct { font-weight: 600; font-variant-numeric: tabular-nums; }
 

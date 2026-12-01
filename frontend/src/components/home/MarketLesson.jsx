@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CompanyLogo from '../CompanyLogo'
 import useCompareStore from '../../store/compareStore'
 import { getJSON } from '../../utils/sharedFetch'
 import classStrings from '../classes/classStrings'
@@ -232,10 +233,11 @@ function UsLesson({ lang, paths, onTabChange, onNavigate }) {
           {movers.length > 0 && (
             <div className="bfs-lesson-movers">
               <p className="bfs-lesson-label">{s.movers}</p>
-              <ul role="list">
+              <ul role="list" className="has-logo">
                 {movers.map((q) => (
                   <li key={q.symbol}>
                     <button type="button" onClick={() => switchMarketAndAddSymbol('us', { code: q.symbol, name: q.name })}>
+                      <CompanyLogo symbol={q.symbol} size={22} />
                       <span className="sym">{q.symbol}</span>
                       <span className="nm">{shortName(q.name)}</span>
                       <span className="px">{num(q.price)}</span>

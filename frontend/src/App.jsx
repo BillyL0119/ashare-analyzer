@@ -37,6 +37,7 @@ const AITeacherPage      = lazy(() => import('./components/AITeacherPage'))
 const PrivacyPage        = lazy(() => import('./components/PrivacyPage'))
 import SiteNav from './components/nav/SiteNav'
 import MarketLesson from './components/home/MarketLesson'
+import PracticeGames from './components/home/PracticeGames'
 import QuoteBanner from './components/QuoteBanner'
 import useCompareStore, { VIEW_KEYS, defaultView } from './store/compareStore'
 import useLangStore, { rememberLang } from './store/langStore'
@@ -841,6 +842,11 @@ export default function App() {
               )}
               {selectedSymbols.length === 0 && (
                 <div className="bfs-enter-2"><ErrorBoundary fallback={null}>
+                  <PracticeGames lang={lang} onOpen={(item) => handleTabChange(item.key)} />
+                </ErrorBoundary></div>
+              )}
+              {selectedSymbols.length === 0 && (
+                <div className="bfs-enter-2"><ErrorBoundary fallback={null}>
                   {market === 'cn' || market === 'hk' || market === 'jp' ? <IntlMarketPanel lang={lang} market={market} /> : <USMarketPanel lang={lang} hideIndices />}
                 </ErrorBoundary></div>
               )}
@@ -896,6 +902,10 @@ export default function App() {
         >
           {lang === 'zh' ? '访问统计' : 'Site stats'}
         </button>
+        {' · '}
+        <a href="/logos/credits.html" target="_blank" rel="noopener" style={{ color: '#9ca3af', textDecoration: 'none' }}>
+          {{ zh: '图片来源', ja: '画像クレジット', ko: '이미지 출처', fr: 'Crédits images' }[lang] || 'Image credits'}
+        </a>
       </footer>
 
       <style>{`
