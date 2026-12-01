@@ -137,3 +137,7 @@
 .qr-table { max-width: 680px; }
 .qr-ladder { max-width: 520px; }
 .qr-ladder tr.is-you td { font-weight: 600; background: var(--bg-tertiary); }
+
+/* desk data older than a week (simpleText.staleDays) */
+.qd-stale { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.6;
+  color: var(--red-bright); border: 1px solid currentColor; background: color-mix(in srgb, var(--red-bright) 8%, transparent); }

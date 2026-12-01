@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PLAN, planText } from './planText'
+import { STALE, staleDays } from '../quant/simpleText'
 
 // 执行清单: the desk's rule (top 50, quarterly review, five trend parts) applied to this account, in shares.
 // Computed on the server (/api/admin/journal/plan, services/rebalance.py). Rows can be copied into the journal form.
@@ -89,6 +90,7 @@ export default function RebalancePlan({ call, lang, onRecord, onReviewed }) {
 
       {plan && !plan.needs_amount && (
         <div className={state === 'loading' ? 'jn-plan-body is-loading' : 'jn-plan-body'}>
+          {staleDays(plan) && <p className="qd-stale" role="alert">{STALE[zh ? 'zh' : 'en'](staleDays(plan))}</p>}
           <div className="jn-plan-status">
             <p><b>{L.mode[plan.mode]}</b> {L.modeWhy(plan)}</p>
             <p>{L.trend(plan.parts_in, plan.parts_n, money(plan.stock_money), money(plan.budget - plan.stock_money))}</p>

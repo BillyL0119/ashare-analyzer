@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import useAuthStore from '../../store/authStore'
 import useLangStore from '../../store/langStore'
 import { setUIOverride } from '../../utils/device'
-import { T, SECTOR_ZH, reasons, risks } from '../../components/quant/simpleText'
+import { T, SECTOR_ZH, STALE, reasons, risks, staleDays } from '../../components/quant/simpleText'
 import SplitTrend from '../../components/quant/SplitTrend'
 import StockRating from '../../components/quant/StockRating'
 import { splitSummary } from '../../components/quant/splitText'
@@ -61,6 +61,7 @@ export default function Quant() {
     <>
       <div className="m-title" style={{ marginBottom: 4 }}>{S.title}</div>
       <div className="m-label" style={{ margin: '0 2px 14px' }}>{S.admin}{d ? ` · ${S.asOf(d.as_of)}` : ''}</div>
+      {d && staleDays(d) && <p className="qd-stale" role="alert">{STALE[lang === 'zh' ? 'zh' : 'en'](staleDays(d))}</p>}
     </>
   )
   if (state !== 'ok') {

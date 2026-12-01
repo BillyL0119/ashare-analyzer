@@ -78,3 +78,17 @@ export function risks(r, L, hi) {
   if (m.return_1y != null && m.return_1y >= 60) out.push(L.risk.up(Math.round(m.return_1y)))
   return out
 }
+
+// The desk file is rebuilt every Saturday on Billy's Mac. Older than STALE_DAYS means a weekly run was missed (Mac off,
+// SSH key locked, Sharadar subscription ended): the pages say so in red instead of quietly showing old picks.
+export const STALE_DAYS = 8
+export function staleDays(d) {
+  const t = Date.parse(d?.generated_at || d?.as_of || '')
+  if (!Number.isFinite(t)) return null
+  const days = Math.floor((Date.now() - t) / 86400000)
+  return days > STALE_DAYS ? days : null
+}
+export const STALE = {
+  zh: (n) => `研究台的数据已经 ${n} 天没有更新（正常每周六更新一次）。可能是 Mac 那周没开机、SSH 密钥没解锁，或者 Sharadar 订阅到期。排名和清单都是旧的，先别照着操作。`,
+  en: (n) => `The desk data is ${n} days old (it normally updates every Saturday). The Mac may have been off, the SSH key locked, or the Sharadar subscription ended. Rankings and the action list are out of date; do not act on them yet.`,
+}

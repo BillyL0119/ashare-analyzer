@@ -382,7 +382,7 @@ def rule_plan(amount: float = None, n: int = 50, fractional: int = 1, review: in
     res = RB.plan(ranking=ranking, held=held, prices=prices, budget=budget, parts_in=trend["parts_in"],
                   parts_n=trend["parts_n"], mode=mode, n_names=top_n, fractional=bool(fractional))
     res.update({
-        "as_of": sig.get("as_of"), "today": today.isoformat(), "trend": trend,
+        "as_of": sig.get("as_of"), "generated_at": sig.get("generated_at"), "today": today.isoformat(), "trend": trend,
         "default_budget": default_budget, "budget_from": "amount" if amount and amount > 0 else "journal",
         "last_review": last_review, "days_since_review": days_since, "review_days": RB.REVIEW_DAYS,
         "next_review": (date.fromisoformat(last_review) + timedelta(days=RB.REVIEW_DAYS)).isoformat() if last_review else None,

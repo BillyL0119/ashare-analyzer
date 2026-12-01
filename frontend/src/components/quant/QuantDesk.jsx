@@ -12,6 +12,7 @@ import './quant.css'
 import SimpleView from './SimpleView'
 import SplitTrend from './SplitTrend'
 import StockRating from './StockRating'
+import { STALE, staleDays } from './simpleText'
 
 const MODE_KEY = 'bfs_quant_mode'
 const readMode = () => { try { return localStorage.getItem(MODE_KEY) || 'simple' } catch { return 'simple' } }
@@ -547,6 +548,7 @@ export default function QuantDesk({ lang, onOpenAuth }) {
         </div>
         <p className="qd-disclaimer">{L.disclaimer}</p>
       </header>
+      {staleDays(d) && <p className="qd-stale" role="alert">{STALE[lang === 'zh' ? 'zh' : 'en'](staleDays(d))}</p>}
       <div className="qp-seg qd-mode" role="group" aria-label={L.title}>
         <button type="button" aria-pressed={mode === 'simple'} onClick={() => setMode('simple')}>{L.modeSimple}</button>
         <button type="button" aria-pressed={mode === 'pro'} onClick={() => setMode('pro')}>{L.modePro}</button>
