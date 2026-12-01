@@ -6,6 +6,8 @@
   PUT    /api/admin/journal/entries/{id}    change one entry
   DELETE /api/admin/journal/entries/{id}    remove one entry
   GET    /api/admin/journal/export.csv      all entries as CSV (a backup the owner keeps)
+  GET    /api/admin/journal/plan            执行清单: the desk's rule applied to this account, in shares (services/rebalance.py)
+  POST   /api/admin/journal/plan/done       record that the quarterly review was carried out today
 
 Entries are stored per signed-in account in backend/data/journal/<hashed user id>.json on the server only (gitignored),
 written atomically. Every change re-plays the whole list (services.journal.ledger) so an impossible sell or a buy
@@ -38,12 +40,16 @@ def _path(ident):
     return os.path.join(DIR, f"{auth.uid_hash(str(uid))}.json")
 
 
-def _read(ident):
+def _read_doc(ident):
     try:
         with open(_path(ident), encoding="utf-8") as fh:
-            return json.load(fh).get("entries", [])
+            return json.load(fh)
     except (OSError, ValueError):
-        return []
+        return {}
+
+
+def _read(ident):
+    return _read_doc(ident).get("entries", [])
 
 
 HISTORY_KEEP = 60           # previous versions kept per account (every add / edit / delete / import saves one)
@@ -65,13 +71,16 @@ def _keep_previous(p):
         pass                                      # a failed copy must never block saving the entry
 
 
-def _write(ident, entries):
+def _write(ident, entries, **extra):
+    """Save the entries; other keys already in the file (rule_reviews) are kept unless given in `extra`."""
     os.makedirs(DIR, exist_ok=True)
     p = _path(ident)
+    doc = {k: v for k, v in _read_doc(ident).items() if k not in ("entries", "updated_at")}
+    doc.update(extra)
     _keep_previous(p)
     tmp = p + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump({"entries": entries, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")}, fh, ensure_ascii=False)
+        json.dump({**doc, "entries": entries, "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")}, fh, ensure_ascii=False)
     os.replace(tmp, p)
 
 
@@ -282,3 +291,113 @@ def export_csv(ident: dict = Depends(auth.require_admin)):
         w.writerow(e)
     return Response(buf.getvalue(), media_type="text/csv",
                     headers={"Content-Disposition": "attachment; filename=investing-journal.csv", "Cache-Control": "no-store"})
+
+
+# ── 执行清单 (the desk's rule applied to this account) ─────────────────────────
+
+def _us_today():
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/New_York")).date()
+    except Exception:
+        return datetime.utcnow().date()
+
+
+def _prices(symbols):
+    """Live prices (Tencent), else the last Nasdaq close for the few it missed."""
+    out = {}
+    try:
+        from routers.us_market import us_quotes
+        for i in range(0, len(symbols), 60):
+            for s, q in us_quotes(symbols[i:i + 60]).items():
+                if q.get("price"):
+                    out[s] = float(q["price"])
+    except Exception:
+        pass
+    missing = [s for s in symbols if s not in out]
+    if missing and len(missing) <= 10:
+        from services import nasdaq
+        for s in missing:
+            try:
+                rows = nasdaq.daily_history(s)
+                if rows:
+                    out[s] = float(rows[-1]["close"])
+            except Exception:
+                pass
+    return out
+
+
+@journal_router.get("/plan")
+def rule_plan(amount: float = None, n: int = 50, fractional: int = 1, review: int = 0,
+              ident: dict = Depends(auth.require_admin)):
+    """amount: money given to the rule (default: the rule's holdings + the account's cash); n: names (50, or fewer for
+    a small account); fractional: 1 if the broker sells fractions of a share; review=1 shows what a review today would
+    do even before the quarter is up."""
+    from services import rebalance as RB
+    try:
+        with open(_SIGNALS) as fh:
+            sig = json.load(fh)
+    except (OSError, ValueError):
+        raise HTTPException(404, "No research file has been published yet") from None
+    doc = _read_doc(ident)
+    entries = doc.get("entries", [])
+    try:
+        lg = J.ledger(entries)
+    except J.JournalError as e:
+        raise HTTPException(422, str(e)) from None
+    held = {s: p["shares"] for s, p in lg["positions"].items() if p["reasons"] and p["reasons"][-1].get("tag") == "model"}
+    ranking = sig.get("ranking") or []
+
+    split = (sig.get("trend") or {}).get("split")
+    live = {}
+    if split:
+        try:
+            from services import nasdaq as nq
+            from services.trend_split_live import live_status
+            live = live_status(split, nq.daily_history("SPY"))
+        except Exception:
+            live = {}
+    trend = RB.parts_now(split, live)
+
+    today = _us_today()
+    reviews = sorted(doc.get("rule_reviews") or [])
+    if reviews:
+        last_review = reviews[-1]
+    elif held:
+        last_review = min(lg["positions"][s]["first_buy"] for s in held)
+    else:
+        last_review = None
+    days_since = (today - date.fromisoformat(last_review)).days if last_review else None
+    mode = RB.choose_mode(bool(held), days_since, bool(review))
+
+    top_n = max(1, min(int(n or 50), 50))
+    wanted = list(dict.fromkeys([r["ticker"] for r in ranking[:top_n]] + list(held)))
+    prices = _prices(wanted)
+    held_value = sum(sh * prices.get(s, 0) for s, sh in held.items())
+    default_budget = round(held_value + max(0.0, lg["cash"]), 2)
+    budget = float(amount) if amount and amount > 0 else default_budget
+    if budget <= 0:
+        return JSONResponse({"needs_amount": True, "mode": mode, "trend": trend}, headers={"Cache-Control": "no-store"})
+
+    res = RB.plan(ranking=ranking, held=held, prices=prices, budget=budget, parts_in=trend["parts_in"],
+                  parts_n=trend["parts_n"], mode=mode, n_names=top_n, fractional=bool(fractional))
+    res.update({
+        "as_of": sig.get("as_of"), "today": today.isoformat(), "trend": trend,
+        "default_budget": default_budget, "budget_from": "amount" if amount and amount > 0 else "journal",
+        "last_review": last_review, "days_since_review": days_since, "review_days": RB.REVIEW_DAYS,
+        "next_review": (date.fromisoformat(last_review) + timedelta(days=RB.REVIEW_DAYS)).isoformat() if last_review else None,
+        "forced_review": bool(review) and mode == "review" and (days_since or 0) < RB.REVIEW_DAYS,
+        "next_checks": [c for c in (split or {}).get("calendar", []) if c["date"] >= today.isoformat()][:5],
+    })
+    return JSONResponse(res, headers={"Cache-Control": "no-store"})
+
+
+@journal_router.post("/plan/done")
+def rule_review_done(ident: dict = Depends(auth.require_admin)):
+    """Mark today's review (or first purchase) under the rule as done: the next one falls due 91 days later."""
+    day = _us_today().isoformat()
+    with _lock:
+        doc = _read_doc(ident)
+        reviews = sorted(set((doc.get("rule_reviews") or []) + [day]))[-40:]
+        _write(ident, doc.get("entries", []), rule_reviews=reviews)
+    return {"ok": True, "rule_reviews": reviews}

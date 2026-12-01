@@ -11,6 +11,7 @@ import '../factors/factors.css'
 import '../quant/quant.css'
 import './journal.css'
 import JournalImport from './JournalImport'
+import RebalancePlan from './RebalancePlan'
 
 // "我的投资记录": the admin's own real trades, with the reason for each, compared with the S&P 500.
 // Data lives on the server per account (/api/admin/journal, admin only); the maths is in backend/services/journal.py.
@@ -154,6 +155,7 @@ export default function JournalPage({ lang, onOpenAuth }) {
   const [error, setError] = useState('')
   const [editing, setEditing] = useState(null)
   const [formKey, setFormKey] = useState(0)
+  const [draft, setDraft] = useState(null)        // a row from the action list, copied into the form
   const navigate = useNavigate()
 
   const call = useCallback((path, opts = {}) => fetch(`/api/admin/journal${path}`, {
@@ -180,7 +182,7 @@ export default function JournalPage({ lang, onOpenAuth }) {
       const r = await call(editing ? `/entries/${editing.id}` : '/entries', { method: editing ? 'PUT' : 'POST', body: JSON.stringify(f) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) { setError(j.detail || L.failed); return }
-      setEditing(null); setFormKey((k) => k + 1)
+      setEditing(null); setDraft(null); setFormKey((k) => k + 1)
       await load()
     } finally { setBusy(false) }
   }
@@ -284,11 +286,16 @@ export default function JournalPage({ lang, onOpenAuth }) {
         </>
       )}
 
+      <RebalancePlan call={call} lang={lang} onReviewed={load} onRecord={(f) => {
+        setEditing(null); setError(''); setDraft({ ...BLANK, date: today(), ...f }); setFormKey((k) => k + 1)
+        setTimeout(() => document.getElementById('jn-shares')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0)
+      }} />
+
       <section className="qp-card" aria-label={editing ? L.editTitle : L.formTitle}>
         <div className="qp-head"><h3 className="qp-h">{editing ? L.editTitle : L.formTitle}</h3></div>
         <EntryForm key={editing ? editing.id : `new-${formKey}`} L={L} busy={busy} error={error}
-          initial={editing ? { ...BLANK, ...editing, fee: editing.fee ?? '', amount: editing.amount ?? '', reason: editing.needs_reason ? '' : (editing.reason ?? '') } : { ...BLANK, date: today() }}
-          onSave={save} onCancel={editing ? () => { setEditing(null); setError('') } : null} />
+          initial={editing ? { ...BLANK, ...editing, fee: editing.fee ?? '', amount: editing.amount ?? '', reason: editing.needs_reason ? '' : (editing.reason ?? '') } : (draft || { ...BLANK, date: today() })}
+          onSave={save} onCancel={editing || draft ? () => { setEditing(null); setDraft(null); setError(''); setFormKey((k) => k + 1) } : null} />
       </section>
 
       <JournalImport call={call} lang={lang} onDone={load} />
