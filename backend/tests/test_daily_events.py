@@ -80,3 +80,26 @@ def test_numbers_in_other_units_are_the_same_number():
     assert out is not None
     wrong = {"title": "职位空缺升至775万个", "text": "交易金额约21.4亿美元。"}
     assert D.validate({"events": [event(facts=["N2"], zh=wrong), event(), event(), event()]}, facts, TOPICS) is None
+
+
+def test_the_model_is_asked_once_to_fix_a_number():
+    import json as _json
+
+    bad = {"events": [event(en={"title": "S&P 500 up 21%", "text": "A big day."}), event(), event(), event()]}
+    good = {"events": [event(), event(), event(), event()]}
+
+    class Fake:
+        def __init__(self):
+            self.calls = []
+            self.chat = self
+            self.completions = self
+
+        def create(self, **kw):
+            self.calls.append(kw["messages"])
+            content = _json.dumps(bad if len(self.calls) == 1 else good)
+            return type("R", (), {"choices": [type("C", (), {"message": type("M", (), {"content": content})()})()]})()
+
+    fake = Fake()
+    out = D.ask_model(FACTS, {"state": "closed"}, TOPICS, client=fake)
+    assert out and len(fake.calls) == 2
+    assert "21" in fake.calls[1][-1]["content"]          # the second request says which number to fix

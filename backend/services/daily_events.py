@@ -217,8 +217,10 @@ def _ticker_ok(ticker, cited_text, known, name_of):
     return bool(words) and re.search(rf"\b{re.escape(words[0])}", low) is not None
 
 
-def validate(raw, facts, topic_list, name_of=None):
-    """The model's JSON -> a list of 4 clean events, or None when any check fails."""
+def validate(raw, facts, topic_list, name_of=None, problems=None):
+    """The model's JSON -> a list of 4 clean events, or None when any check fails (the reason is appended to
+    `problems`, so the model can be asked once to fix it)."""
+    problems = problems if problems is not None else []
     ids = {fid for fid, _, _ in facts}
     tickers = {m["ticker"] for _, _, m in facts if m.get("ticker")}
     alltext = " ".join(t for _, t, _ in facts)
@@ -258,6 +260,8 @@ def validate(raw, facts, topic_list, name_of=None):
             missing = {n for n in _nums(both) - allowed if not _scaled(n, allowed_vals)}
             if missing:
                 logger.info("daily events: number(s) not in the facts: %s", sorted(missing)[:5])
+                problems.append(f"In the {lang} text of the event about {cited}, these numbers are not in the facts: "
+                                f"{', '.join(sorted(missing)[:5])}. Use only numbers written in the facts.")
                 return None
             clean[lang] = {"title": title, "text": text}
         out.append(clean)
@@ -269,18 +273,25 @@ def ask_model(facts, session, topic_list, client=None):
     if client is None and not key:
         return None
     text = fact_text(facts, session, topic_list)
+    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}]
     try:
         if client is None:
             from openai import OpenAI
             client = OpenAI(api_key=key, base_url="https://api.deepseek.com", timeout=120, max_retries=0)
-        resp = client.chat.completions.create(
-            model="deepseek-chat", max_tokens=3500, temperature=0.2, response_format={"type": "json_object"},
-            messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}])
-        raw = json.loads(resp.choices[0].message.content or "{}")
+        for attempt in range(2):                  # one more try when a check names what to fix
+            resp = client.chat.completions.create(
+                model="deepseek-chat", max_tokens=3500, temperature=0.2, response_format={"type": "json_object"},
+                messages=messages)
+            answer = resp.choices[0].message.content or "{}"
+            problems = []
+            out = validate(json.loads(answer), facts, topic_list, problems=problems)
+            if out or not problems:
+                return out
+            messages += [{"role": "assistant", "content": answer},
+                         {"role": "user", "content": problems[0] + " Write the whole JSON again with that fixed."}]
     except Exception as ex:
         logger.warning("daily events: model call failed: %s", type(ex).__name__)
-        return None
-    return validate(raw, facts, topic_list)
+    return None
 
 
 # ── plain version (no model) ─────────────────────────────────────────────────
