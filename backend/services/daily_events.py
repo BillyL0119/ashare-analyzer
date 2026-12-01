@@ -435,10 +435,13 @@ def latest():
     return _load_json(LATEST, None)
 
 
-def due(now=None, current=None):
+_UNSET = object()
+
+
+def due(now=None, current=_UNSET):
     """True when no file exists, or the last one was built before the most recent 16:20 New York."""
     now = now or datetime.now(ET)
-    current = current if current is not None else latest()
+    current = latest() if current is _UNSET else current
     if not current:
         return True
     cutoff = now.replace(hour=BUILD_AFTER[0], minute=BUILD_AFTER[1], second=0, microsecond=0)
