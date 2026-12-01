@@ -42,9 +42,14 @@ def test_unknown_fact_ids_wrong_script_and_advice_are_refused():
 
 
 def test_a_ticker_must_come_from_the_facts():
-    out = D.validate({"events": [event(ticker="TSLA"), event(facts=["N1"], ticker="NVDA"), event(), event()]}, FACTS, TOPICS)
-    assert out[0]["ticker"] is None                     # not in the cited facts
-    assert out[1]["ticker"] is None                     # "Nvidia" is named, but not the ticker NVDA
+    names = {"TSLA": "Tesla, Inc.", "NVDA": "NVIDIA Corporation", "F": "Ford Motor Company"}.get
+    facts = FACTS + [("N2", "[BBC] Ford to end car production in Germany", {})]
+    out = D.validate({"events": [event(ticker="TSLA"), event(facts=["N1"], ticker="NVDA"), event(facts=["N2"], ticker="F"),
+                                 event(facts=["N2"], ticker="GM")]}, facts, TOPICS, name_of=names)
+    assert out[0]["ticker"] is None                     # Tesla is not in the cited facts
+    assert out[1]["ticker"] == "NVDA"                   # "Nvidia" is named in the cited headline
+    assert out[2]["ticker"] == "F"                      # Ford -> F
+    assert out[3]["ticker"] is None                     # GM's name is not in the cited facts
 
 
 def test_plain_version_needs_no_model():

@@ -137,9 +137,9 @@ sell. Copy every number exactly as written in the facts and add no other numbers
 For each event write, in five languages (zh simplified Chinese, en English, ja Japanese, ko Korean, fr French):
   title: a short headline (zh at most 28 characters, en at most 80 characters)
   text: two short sentences: what happened, and why it matters for the economy or for investors in general
-Also give: "facts": the ids the event rests on; "kind": market | company | economy | world; "ticker": the US
-ticker for a company event, taken from an M fact or written in the cited facts, else null; "topic": the best picture
-topic from the list (or null).
+Also give: "facts": the ids the event rests on; "kind": market | company | economy | world; "ticker": for an event
+about one company listed in the US, its US ticker (from an M fact, or the ticker you know for the company named in the
+cited facts, e.g. Ford -> F), else null; "topic": the best picture topic from the list (or null).
 
 Answer as JSON only:
 {"events": [{"facts": ["F1", "N4"], "kind": "...", "ticker": null, "topic": "...",
@@ -191,7 +191,33 @@ def _scaled(n, allowed_vals):
     return False
 
 
-def validate(raw, facts, topic_list):
+def _us_name(ticker):
+    """The company name we show for a US ticker (Tencent quote), or None."""
+    try:
+        from routers.us_market import us_quotes
+        return (us_quotes([ticker]).get(ticker) or {}).get("name")
+    except Exception:
+        return None
+
+
+_NAME_STOP = {"inc", "corp", "corporation", "co", "company", "the", "holdings", "group", "plc", "ltd", "class", "motor",
+              "technologies", "international", "com", "and", "of"}
+
+
+def _ticker_ok(ticker, cited_text, known, name_of):
+    """A ticker from an M fact or written in the cited facts; else one whose company name (a distinctive word of
+    it) appears in the cited facts: the model may know Ford is F, but the facts must be about Ford."""
+    if ticker in known or re.search(rf"\b{re.escape(ticker)}\b", cited_text):
+        return True
+    if not re.fullmatch(r"[A-Z][A-Z.]{0,5}", ticker):
+        return False
+    name = name_of(ticker)
+    words = [w for w in re.findall(r"[a-z0-9]+", (name or "").lower()) if len(w) >= 3 and w not in _NAME_STOP]
+    low = cited_text.lower()
+    return bool(words) and re.search(rf"\b{re.escape(words[0])}", low) is not None
+
+
+def validate(raw, facts, topic_list, name_of=None):
     """The model's JSON -> a list of 4 clean events, or None when any check fails."""
     ids = {fid for fid, _, _ in facts}
     tickers = {m["ticker"] for _, _, m in facts if m.get("ticker")}
@@ -217,7 +243,7 @@ def validate(raw, facts, topic_list):
         kind = e.get("kind") if e.get("kind") in ("market", "company", "economy", "world") else "world"
         ticker = str(e.get("ticker") or "").upper().strip() or None
         cited_text = " ".join(t for fid, t, _ in facts if fid in cited)
-        if ticker and ticker not in tickers and not re.search(rf"\b{re.escape(ticker)}\b", cited_text):
+        if ticker and not _ticker_ok(ticker, cited_text, tickers, name_of or _us_name):
             ticker = None
         topic = e.get("topic") if e.get("topic") in topic_list else None
         clean = {"facts": cited, "kind": kind, "ticker": ticker, "topic": topic}
