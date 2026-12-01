@@ -166,6 +166,9 @@ def build():
     as_of_str = f"{str(latest['date'])[:4]}-{str(latest['date'])[4:6]}-{str(latest['date'])[6:]}"
     short_date = latest_short_settlement(as_of_str)
     names_zh = chinese_names([str(P.tickers[j]) for j in order])
+    # shown next to the ranking only (research/quality_flags.py): profits far above the company's own normal
+    from research.quality_flags import load as quality_flags
+    qflags = quality_flags([str(P.tickers[j]) for j in order], latest["date"])
     rows = []
     for rank, j in enumerate(order, 1):
         ey = raw["earnings_yield"][j]
@@ -183,6 +186,7 @@ def build():
                         "gross_profit": r(raw["gross_profit"][j] * 100, 1), "return_1y": r(ret_1y[j] * 100, 1),
                         "short_pct": r(short_pct[j], 1) if 0 <= short_pct[j] < 200 else None,
                         "days_to_cover": r(days_cover[j], 1)},
+            "flags": qflags.get(str(P.tickers[j]), []),
         })
 
     # large caps the model cannot score (e.g. a new listing with no quarterly report as a public company yet: the

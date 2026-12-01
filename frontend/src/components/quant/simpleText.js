@@ -70,6 +70,28 @@ export function reasons(r, lang) {
     .sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f]) => why[f]).filter(Boolean)
 }
 
+// research/quality_flags.py: profits far above the company's own normal over the last four quarters. Short tags for
+// the cards; FLAG_NOTE explains them once. The rule does not use these (nothing was re-tested).
+export const FLAG_TAG = {
+  zh: {
+    margin_jump: (f) => `利润率 ${f.now}%，往年约 ${f.normal}%`,
+    profit_jump: (f) => `利润比往年高 ${f.profit_growth}%，收入没怎么涨`,
+    below_line: () => '有主业以外的大额收入',
+    cash_spike: (f) => `现金流是往年的 ${(f.now_bn / f.normal_bn).toFixed(1)} 倍`,
+  },
+  en: {
+    margin_jump: (f) => `margin ${f.now}% vs about ${f.normal}% before`,
+    profit_jump: (f) => `profit ${f.profit_growth}% above normal, sales flat`,
+    below_line: () => 'large income outside the business',
+    cash_spike: (f) => `cash flow ${(f.now_bn / f.normal_bn).toFixed(1)}x its normal`,
+  },
+}
+export const FLAG_NOTE = {
+  zh: (n, total) => `橙色标签（利润可能处在高位）：最近一年的利润或现金流明显高于这家公司自己过去 3 年的水平（前 ${total} 名里有 ${n} 只）。规则按最近一年的利润挑便宜的股票，如果这些高利润是一次性收入或周期高点，利润回落后它就不再便宜。规则本身不看这个标签，也没有测试过避开它们会不会更好，只是提醒你多看一眼原因。`,
+  en: (n, total) => `Amber tags (profits may be at a peak): profits or cash flow over the last year are well above the company's own last three years (${n} of the top ${total}). The rule picks stocks that are cheap on last year's profits; if those were one-off or a cyclical high, the stock stops being cheap when they fall back. The rule ignores these tags and avoiding them has not been tested; they only point at something worth checking.`,
+}
+export const flagTags = (r, lang) => (r.flags || []).map((f) => FLAG_TAG[lang]?.[f.code]?.(f)).filter(Boolean)
+
 export function risks(r, L, hi) {
   const m = r.metrics || {}
   const out = []

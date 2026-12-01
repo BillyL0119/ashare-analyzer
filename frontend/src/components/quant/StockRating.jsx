@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import useCompareStore from '../../store/compareStore'
-import { SECTOR_ZH, T, reasons, risks } from './simpleText'
+import { FLAG_NOTE, SECTOR_ZH, T, flagTags, reasons, risks } from './simpleText'
 import { splitSummary } from './splitText'
 import { RT, WEAK, findStocks, levelOf } from './ratingText'
 
@@ -104,8 +104,12 @@ export default function StockRating({ d, lang }) {
             {reasons(row, zh ? 'zh' : 'en').map((w) => <span key={w} className="qd-tag good">{w}</span>)}
             {weak.map((w) => <span key={w} className="qd-tag warn">{w}</span>)}
             {risks(row, L, d.short_interest?.high_pct ?? 10).map((w) => <span key={w} className="qd-tag warn">{w}</span>)}
+            {flagTags(row, zh ? 'zh' : 'en').map((w) => <span key={w} className="qd-tag peak">{w}</span>)}
             <button type="button" className="qr-open" onClick={() => open(row)}>{R.open} →</button>
           </div>
+          {row.flags?.length > 0 && (
+            <p className="qd-foot">{FLAG_NOTE[zh ? 'zh' : 'en'](d.ranking.filter((r) => r.top && r.flags?.length).length, d.ranking.filter((r) => r.top).length)}</p>
+          )}
 
           {hold && (
             <div className="qr-horizon">

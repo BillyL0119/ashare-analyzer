@@ -1,4 +1,4 @@
-import { SPLIT, buildIcs, reviewDates } from './splitText'
+import { SPLIT, buildIcs, partsNow, reviewDates } from './splitText'
 
 // The split trend rule (research/trend_split.py): five parts, each checked on its own trading day after month-end.
 // Shows each part's next check day, its trigger as an SPY close and, once SPY has closed on that day, the decision
@@ -8,7 +8,7 @@ export default function SplitTrend({ split, live, reviewAfter, zh }) {
   if (!split) return null
   const S = SPLIT[zh ? 'zh' : 'en']
   const now = live?.parts ? Object.fromEntries(live.parts.map((p) => [p.part, p])) : {}
-  const n = Math.round((split.fraction_now ?? 1) * split.parts_n)
+  const n = partsNow({ ...split, live })
   const download = () => {
     const ics = buildIcs(split, reviewDates(reviewAfter), zh)
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }))

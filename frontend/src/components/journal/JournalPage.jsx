@@ -12,6 +12,7 @@ import '../quant/quant.css'
 import './journal.css'
 import JournalImport from './JournalImport'
 import RebalancePlan from './RebalancePlan'
+import { FLAG_TAG } from '../quant/simpleText'
 
 // "我的投资记录": the admin's own real trades, with the reason for each, compared with the S&P 500.
 // Data lives on the server per account (/api/admin/journal, admin only); the maths is in backend/services/journal.py.
@@ -61,6 +62,7 @@ const S = {
       big_sector: (n, z) => `买完后${z(n.sector)}行业会占 ${n.pct}%。同一个行业的股票常常一起涨跌。`,
       short_hold: (n) => `才持有 ${n.days} 天。卖之前对照一下当初买的理由：是理由变了，还是只是价格波动？`,
       rule_still_holds: (n) => `这只是按研究台规则买的，它现在还是 ${n.grade} 档（排名 ${n.rank}），规则会继续拿着，下次季度复查前不会卖。`,
+      profit_peak: (n) => `利润可能处在高位：${n.flags.map((f) => FLAG_TAG.zh[f.code]?.(f)).filter(Boolean).join('；')}。研究台按最近一年的利润认为它便宜，如果这是一次性收入或周期高点，利润回落后它就不再便宜。买之前查一下原因。`,
       selling_at_loss: (n) => `现在比你的成本低 ${Math.abs(n.pct)}%。亏损时卖出不一定错，写清楚理由：是判断错了，还是害怕？`,
     },
     disclaimer: '这是记录和复盘工具，不是投资建议。收益按"时间加权"计算：存钱取钱不算赚亏。行情来自 Nasdaq 和腾讯，可能有延迟。',
@@ -104,6 +106,7 @@ const S = {
       big_sector: (n, z) => `After this ${z(n.sector)} would be ${n.pct}% of the account. One sector tends to move together.`,
       short_hold: (n) => `Held for only ${n.days} days. Check the reason you bought: has it changed, or only the price?`,
       rule_still_holds: (n) => `Bought under the desk rule, and it is still level ${n.grade} (rank ${n.rank}): the rule keeps it until the next quarterly review.`,
+      profit_peak: (n) => `Profits may be at a peak: ${n.flags.map((f) => FLAG_TAG.en[f.code]?.(f)).filter(Boolean).join('; ')}. The desk calls it cheap on last year's profits; if they were one-off or a cyclical high, it stops being cheap when they fall back. Check why before buying.`,
       selling_at_loss: (n) => `${Math.abs(n.pct)}% below your cost. Selling at a loss can be right; write down whether the idea was wrong or it is fear.`,
     },
     disclaimer: 'A record-keeping and review tool, not investment advice. Returns are time-weighted: deposits and withdrawals are not gains or losses. Prices from Nasdaq and Tencent, possibly delayed.',

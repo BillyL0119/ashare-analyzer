@@ -50,11 +50,21 @@ export const SPLIT = {
   },
 }
 
+// Parts in stocks by the latest decisions: a part whose check day has closed counts with that day's result (the
+// server's live reading, split.live), the others with their last decision. The weekly file's fraction_now is only the
+// fallback, so the desk, the simple views and the journal's action list (services/rebalance.parts_now) agree.
+export function partsNow(split) {
+  if (!split) return 0
+  const live = Object.fromEntries((split.live?.parts || []).map((p) => [p.part, p]))
+  if (!split.parts?.length) return Math.round((split.fraction_now ?? 1) * split.parts_n)
+  return split.parts.reduce((n, p) => n + ((live[p.part]?.invested ?? p.last_invested ?? true) ? 1 : 0), 0)
+}
+
 // One-line summary for the simple views
 export function splitSummary(split, zh) {
   if (!split) return null
   const S = SPLIT[zh ? 'zh' : 'en']
-  const n = Math.round((split.fraction_now ?? 1) * split.parts_n)
+  const n = partsNow(split)
   const days = split.parts.map((p) => p.next_check).sort()
   const window = days.length ? (zh ? `下一轮检查：${days[0]} 到 ${days[days.length - 1]}，每天一份。` : `Next checks: ${days[0]} to ${days[days.length - 1]}, one part a day.`) : ''
   return `${zh ? '趋势规则（分 5 份）：' : 'Trend rule (five parts): '}${S.now(n, split.parts_n)} ${window}`

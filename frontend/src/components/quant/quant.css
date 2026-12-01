@@ -141,3 +141,7 @@
 /* desk data older than a week (simpleText.staleDays) */
 .qd-stale { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.6;
   color: var(--red-bright); border: 1px solid currentColor; background: color-mix(in srgb, var(--red-bright) 8%, transparent); }
+
+/* "profit peak" tags (research/quality_flags.py): amber, softer than the red risk tags */
+.qd-tag.peak, .m-app .mq-tag.peak { color: #d9a441; }
+:root[data-theme="light"] .qd-tag.peak, :root[data-theme="light"] .m-app .mq-tag.peak { color: #a16207; }   /* AA on white */

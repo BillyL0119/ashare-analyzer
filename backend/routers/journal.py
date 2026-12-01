@@ -433,6 +433,8 @@ def trade_notes(entries, trade, ranking, prices, gics, earnings=None, today=None
             notes.append({"code": "level", "level": "warn" if level == "D" else "info", "grade": level, "rank": r["rank"], "of": size})
             if trade.get("tag") == "model" and level not in ("A", "B"):
                 notes.append({"code": "model_tag_mismatch", "level": "warn", "grade": level})
+            if r.get("flags"):
+                notes.append({"code": "profit_peak", "level": "warn", "flags": r["flags"]})
             m = r.get("metrics") or {}
             if m.get("short_pct") is not None and m["short_pct"] >= 10:
                 notes.append({"code": "short", "level": "warn", "pct": m["short_pct"]})

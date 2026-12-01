@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import useCompareStore from '../../store/compareStore'
-import { SECTOR_ZH, T, reasons, risks } from './simpleText'
+import { FLAG_NOTE, SECTOR_ZH, T, flagTags, reasons, risks } from './simpleText'
 import SplitTrend from './SplitTrend'
-import { splitSummary } from './splitText'
+import { partsNow, splitSummary } from './splitText'
 
 // "简单模式" of the quant desk: the same data as the full desk, told in plain words for a student.
 // It describes what the rules pick and how the rules work; it does not tell anyone what to buy.
@@ -28,7 +28,7 @@ export default function SimpleView({ d, lang }) {
       <section className="qp-card qd-simple-top" aria-label={L.title}>
         <div className="qp-head"><h3 className="qp-h">{L.title}</h3></div>
         <ul className="qd-points">
-          <li><span className={`qd-dot ${(t.split ? t.split.fraction_now >= 0.5 : thisMonth) ? 'up' : 'down'}`} aria-hidden="true" />{t.split ? splitSummary(t.split, zh) : `${L.month(thisMonth)} ${L.next(t.above, t.gap_pct)}`}</li>
+          <li><span className={`qd-dot ${(t.split ? partsNow(t.split) * 2 >= t.split.parts_n : thisMonth) ? 'up' : 'down'}`} aria-hidden="true" />{t.split ? splitSummary(t.split, zh) : `${L.month(thisMonth)} ${L.next(t.above, t.gap_pct)}`}</li>
           <li><span className="qd-dot neutral" aria-hidden="true" />{L.picks}</li>
           <li><span className="qd-dot neutral" aria-hidden="true" />{L.honest}</li>
         </ul>
@@ -44,6 +44,7 @@ export default function SimpleView({ d, lang }) {
           {shown.map((r) => {
             const why = reasons(r, zh ? 'zh' : 'en')
             const bad = risks(r, L, hi)
+            const peak = flagTags(r, zh ? 'zh' : 'en')
             return (
               <li key={r.ticker} className="qd-card">
                 <button type="button" className="qd-card-btn" onClick={() => open(r)}>
@@ -56,11 +57,15 @@ export default function SimpleView({ d, lang }) {
                 <div className="qd-tags">
                   {why.map((w) => <span key={w} className="qd-tag good">{w}</span>)}
                   {bad.map((w) => <span key={w} className="qd-tag warn">{w}</span>)}
+                  {peak.map((w) => <span key={w} className="qd-tag peak">{w}</span>)}
                 </div>
               </li>
             )
           })}
         </ol>
+        {top.some((r) => r.flags?.length) && (
+          <p className="qd-foot">{FLAG_NOTE[zh ? 'zh' : 'en'](top.filter((r) => r.flags?.length).length, top.length)}</p>
+        )}
         {top.length > 12 && (
           <button type="button" className="qd-btn qd-btn-quiet" onClick={() => setAll((x) => !x)}>{all ? L.less : L.more}</button>
         )}

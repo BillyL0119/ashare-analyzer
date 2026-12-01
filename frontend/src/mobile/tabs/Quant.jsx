@@ -3,10 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import useAuthStore from '../../store/authStore'
 import useLangStore from '../../store/langStore'
 import { setUIOverride } from '../../utils/device'
-import { T, SECTOR_ZH, STALE, reasons, risks, staleDays } from '../../components/quant/simpleText'
+import { T, SECTOR_ZH, STALE, flagTags, reasons, risks, staleDays } from '../../components/quant/simpleText'
 import SplitTrend from '../../components/quant/SplitTrend'
 import StockRating from '../../components/quant/StockRating'
-import { splitSummary } from '../../components/quant/splitText'
+import { partsNow, splitSummary } from '../../components/quant/splitText'
 import '../../components/factors/factors.css'
 import '../../components/quant/quant.css'
 
@@ -94,7 +94,7 @@ export default function Quant() {
 
       <div className="m-sec"><span>{L.title}</span></div>
       <div className="m-card mq-points">
-        <p><i className={`mq-dot ${(t.split ? t.split.fraction_now >= 0.5 : thisMonth) ? 'up' : 'down'}`} />{t.split ? splitSummary(t.split, zh) : `${L.month(thisMonth)} ${L.next(t.above, t.gap_pct)}`}</p>
+        <p><i className={`mq-dot ${(t.split ? partsNow(t.split) * 2 >= t.split.parts_n : thisMonth) ? 'up' : 'down'}`} />{t.split ? splitSummary(t.split, zh) : `${L.month(thisMonth)} ${L.next(t.above, t.gap_pct)}`}</p>
         <p><i className="mq-dot" />{L.picks}</p>
         <p><i className="mq-dot" />{L.honest}</p>
       </div>
@@ -106,16 +106,18 @@ export default function Quant() {
         {shown.map((r) => {
           const why = reasons(r, zh ? 'zh' : 'en')
           const bad = risks(r, L, hi)
+          const peak = flagTags(r, zh ? 'zh' : 'en')
           return (
             <button key={r.ticker} className="mq-row" onClick={() => navigate(`/stock/us/${encodeURIComponent(r.ticker)}`)}>
               <span className="mq-rank">{r.rank}</span>
               <span className="mq-body">
                 <b>{zh && r.name_zh ? r.name_zh : r.name}</b>
                 <span className="m-label">{r.ticker} · {zh ? SECTOR_ZH[r.sector] || r.sector : r.sector}</span>
-                {(why.length > 0 || bad.length > 0) && (
+                {(why.length > 0 || bad.length > 0 || peak.length > 0) && (
                   <span className="mq-tags">
                     {why.map((w) => <span key={w} className="mq-tag good">{w}</span>)}
                     {bad.map((w) => <span key={w} className="mq-tag warn">{w}</span>)}
+                    {peak.map((w) => <span key={w} className="mq-tag peak">{w}</span>)}
                   </span>
                 )}
               </span>
