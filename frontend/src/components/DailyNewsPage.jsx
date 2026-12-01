@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import DailyEvents from './news/DailyEvents'
 import AiGist from './AiGist'
 import { AI_NOTE } from '../utils/aiGist'
 import { getDailyMarketNews } from '../api/stockApi'
@@ -258,6 +259,8 @@ export default function DailyNewsPage({ lang = 'zh' }) {
         height: 1, marginBottom: 18,
         background: 'var(--border-primary)',
       }} />
+
+      <DailyEvents lang={lang} />
 
       {/* Filter bar */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16, alignItems: 'center' }}>

@@ -1,0 +1,50 @@
+{
+ "note": "Picture topics for 今日大事 (backend/services/daily_events.py). Each photo is public domain or CC BY; built by backend/tools/build_topic_photos.py.",
+ "topics": {
+  "nyse": {
+   "desc": "the stock market as a whole, Wall Street, stock exchanges, trading",
+   "lg": "/img/home/nyse-floor-lg.webp",
+   "sm": "/img/home/nyse-floor-sm.webp",
+   "credit": {
+    "author": "Carol M. Highsmith / Library of Congress",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:New_York_Stock_Exchange_trading_floor_on_Wall_Street,_New_York,_New_York_LCCN2011634218.tif"
+   },
+   "sectors": []
+  },
+  "fed": {
+   "desc": "the Federal Reserve, interest rates, inflation, central banks",
+   "lg": "/img/home/fed-eccles-lg.webp",
+   "sm": "/img/home/fed-eccles-sm.webp",
+   "credit": {
+    "author": "Federal Reserve",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Eccles_Building_(26088200676).jpg"
+   },
+   "sectors": []
+  },
+  "crisis": {
+   "desc": "banks in trouble, financial crises, bankruptcies, market crashes",
+   "lg": "/img/home/lehman-2008-lg.webp",
+   "sm": "/img/home/lehman-2008-sm.webp",
+   "credit": {
+    "author": "Robert Scoble",
+    "license": "CC BY 2.0",
+    "license_url": "https://creativecommons.org/licenses/by/2.0/",
+    "page": "https://commons.wikimedia.org/wiki/File:Lehman_Brothers-NYC-20080915.jpg"
+   },
+   "sectors": []
+  },
+  "news": {
+   "desc": "media and newspapers, general news without a better picture",
+   "lg": "/img/home/newsboys-1908-lg.webp",
+   "sm": "/img/home/newsboys-1908-sm.webp",
+   "credit": {
+    "author": "Lewis Hine / Library of Congress",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Lewis_Hine,_Newsboys_with_base-ball_extra,_Cincinnati,_Ohio,_1908.jpg"
+   },
+   "sectors": []
+  }
+ }
+}

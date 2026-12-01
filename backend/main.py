@@ -138,6 +138,8 @@ async def warmup_caches():
     _cases.start()                               # essay-example library: new cases every 90 min
     from services import case_pages as _case_pages
     _case_pages.start()                          # frontend/dist/cases/<id>.html, rewritten after every build
+    from services import daily_events as _daily_events
+    _daily_events.start()                        # 今日大事 on the news page: built after the US close
 
 from security import SecurityMiddleware, allowed_origins
 
@@ -466,6 +468,8 @@ from routers.admin import auth_router, admin_router
 from routers.quant import quant_router, health_router
 from routers.journal import journal_router
 from routers import home_lesson
+from routers.daily_events import router as daily_events_router
+app.include_router(daily_events_router, prefix="/api/home/events", tags=["daily_events"])
 from routers.heatmap import router as heatmap_router
 app.include_router(heatmap_router, prefix="/api/heatmap", tags=["heatmap"])
 from routers.macro import router as macro_router

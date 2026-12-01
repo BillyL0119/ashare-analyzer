@@ -46,3 +46,6 @@ backend/data/journal/
 
 # Download cache of tools/build_logos.py (the finished logos live in frontend/public/logos/)
 backend/data/logo_cache/
+
+# 今日大事: the daily file and the company photos cropped for it (rebuilt on the server)
+backend/data/daily_events/

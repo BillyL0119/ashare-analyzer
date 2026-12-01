@@ -118,15 +118,32 @@ def wikidata(syms):
     return out
 
 
+def _same_company(label, name):
+    """Shared words, or one name inside the other without spaces ("Supermicro" / "Super Micro Computer"), or the
+    label being the initials of our name ("AMD" / "Advanced Micro Devices", "TSMC")."""
+    if words(name) & words(label):
+        return True
+    flat = lambda x: re.sub(r"[^a-z]", "", (x or "").lower())          # noqa: E731
+    a, b = flat(label), flat(name)
+    if len(a) >= 4 and len(b) >= 4 and (a in b or b in a):
+        return True
+    initials = "".join(w[0] for w in re.findall(r"[a-z0-9]+", (name or "").lower()) if w not in {"inc", "corp", "the", "plc", "ltd", "co"})
+    return len(a) >= 2 and len(initials) >= 2 and (initials.startswith(a) or a.startswith(initials))
+
+
 def pick_item(cands, name):
-    """The candidate whose label shares the most words with our name; None when nothing matches."""
+    """The candidate that is the same company as our name; a lone candidate without an English label (shown as its
+    Q number) is accepted. None when nothing matches."""
     if not cands:
         return None
     if not name:
         return cands[0] if len(cands) == 1 else None
-    ours = words(name)
-    scored = sorted(((len(ours & words(c["label"])), c) for c in cands), key=lambda x: -x[0])
-    return scored[0][1] if scored[0][0] > 0 else None
+    for c in sorted(cands, key=lambda c: -len(words(name) & words(c["label"]))):
+        if _same_company(c["label"], name):
+            return c
+    if len(cands) == 1 and re.fullmatch(r"Q\d+", cands[0]["label"] or ""):
+        return cands[0]
+    return None
 
 
 def commons_info(files):
@@ -204,6 +221,15 @@ def _trim(img):
     return img.crop(box) if box else img
 
 
+def _symbol_at_an_end(img):
+    """The symbol of a wide 'symbol + name' mark: on the left, or else on the right (Walmart's spark)."""
+    part = _symbol_on_the_left(img)
+    if part is None:
+        flipped = _symbol_on_the_left(img.transpose(Image.FLIP_LEFT_RIGHT))
+        part = flipped.transpose(Image.FLIP_LEFT_RIGHT) if flipped is not None else None
+    return part
+
+
 def _symbol_on_the_left(img):
     """For a wide 'symbol + name' logo: the part left of the first clear vertical gap, when it is roughly square and
     nearly as tall as the whole mark. None when there is no such part."""
@@ -245,7 +271,7 @@ def make_square(raw):
     if w == 0 or h == 0:
         return None, "empty"
     if w / h > MAX_ASPECT:
-        part = _symbol_on_the_left(img)
+        part = _symbol_at_an_end(img)
         if part is None:
             return None, "wide"
         img = part
