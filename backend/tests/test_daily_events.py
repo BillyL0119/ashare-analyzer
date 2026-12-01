@@ -66,3 +66,12 @@ def test_schedule_builds_once_after_each_close():
     assert D.due(datetime(2026, 12, 1, 16, 30, tzinfo=ny), built_morning) is True           # after it
     built_evening = {"built_at": datetime(2026, 12, 1, 16, 25, tzinfo=ny).isoformat()}
     assert D.due(datetime(2026, 12, 2, 10, 0, tzinfo=ny), built_evening) is False           # next morning
+
+
+def test_numbers_in_other_units_are_the_same_number():
+    facts = FACTS + [("N2", "[CNBC] Job openings rose to 7.74 million; deals worth $2.14 billion", {})]
+    zh = {"title": "职位空缺升至774万个", "text": "交易金额约21.4亿美元。"}
+    out = D.validate({"events": [event(facts=["N2"], zh=zh), event(), event(), event()]}, facts, TOPICS)
+    assert out is not None
+    wrong = {"title": "职位空缺升至775万个", "text": "交易金额约21.4亿美元。"}
+    assert D.validate({"events": [event(facts=["N2"], zh=wrong), event(), event(), event()]}, facts, TOPICS) is None

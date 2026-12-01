@@ -173,6 +173,24 @@ def _nums(text):
     return out
 
 
+def _scaled(n, allowed_vals):
+    """True when n is an allowed number times a power of ten: Chinese, Japanese and Korean count in 万 / 亿, so
+    "7.74 million" becomes 774万 and "2.14 billion" 21.4亿."""
+    try:
+        v = float(n)
+    except ValueError:
+        return False
+    if v == 0:
+        return True
+    for a in allowed_vals:
+        if a == 0:
+            continue
+        for k in range(-6, 7):
+            if abs(v - a * 10 ** k) <= 1e-9 * max(abs(v), 1):
+                return True
+    return False
+
+
 def validate(raw, facts, topic_list):
     """The model's JSON -> a list of 4 clean events, or None when any check fails."""
     ids = {fid for fid, _, _ in facts}
@@ -180,6 +198,12 @@ def validate(raw, facts, topic_list):
     alltext = " ".join(t for _, t, _ in facts)
     allowed = _nums(alltext) | {str(i) for i in range(0, 11)}
     allowed |= {n.lstrip("+-") for n in allowed} | {n.rstrip("0").rstrip(".") for n in allowed if "." in n}
+    allowed_vals = []
+    for n in allowed:
+        try:
+            allowed_vals.append(float(n))
+        except ValueError:
+            pass
     evs = raw.get("events") if isinstance(raw, dict) else None
     if not isinstance(evs, list) or len(evs) < 4:
         return None
@@ -205,9 +229,9 @@ def validate(raw, facts, topic_list):
             both = f"{title} {text}"
             if any(w.lower() in both.lower() for w in BANNED) or not _script_ok(lang, both):
                 return None
-            nums = _nums(both)
-            if nums - allowed:
-                logger.info("daily events: number(s) not in the facts: %s", sorted(nums - allowed)[:5])
+            missing = {n for n in _nums(both) - allowed if not _scaled(n, allowed_vals)}
+            if missing:
+                logger.info("daily events: number(s) not in the facts: %s", sorted(missing)[:5])
                 return None
             clean[lang] = {"title": title, "text": text}
         out.append(clean)
@@ -293,10 +317,20 @@ def _save_json(path, data):
     os.replace(tmp, path)
 
 
+def _get_json(url, params):
+    import requests
+    for attempt in range(3):
+        r = requests.get(url, params=params, headers=UA, timeout=40)
+        try:
+            return r.json()
+        except ValueError:
+            time.sleep(8 * (attempt + 1))
+    raise ValueError(f"no JSON from {url} ({r.status_code})")
+
+
 def company_photo(ticker):
     """{file, page, author, license, thumb} of the company's Wikidata P18 photo (a raster with a free licence) or
     None. Remembered for 30 days per ticker."""
-    import requests
     cache = _load_json(PHOTOS, {})
     hit = cache.get(ticker)
     if hit and time.time() - hit.get("ts", 0) < 30 * 86400:
@@ -308,14 +342,14 @@ def company_photo(ticker):
           ?item p:P414 ?st . ?st ps:P414 ?ex ; pq:P249 "{ticker}" .
           FILTER NOT EXISTS {{ ?st pq:P582 ?end }}
           ?item wdt:P18 ?img . }} LIMIT 3"""
-        r = requests.get("https://query.wikidata.org/sparql", params={"query": q, "format": "json"}, headers=UA, timeout=40)
-        files = [b["img"]["value"].rsplit("/", 1)[1] for b in r.json()["results"]["bindings"]]
+        res = _get_json("https://query.wikidata.org/sparql", {"query": q, "format": "json"})
+        files = [b["img"]["value"].rsplit("/", 1)[1] for b in res["results"]["bindings"]]
         from urllib.parse import unquote
         for f in files:
             f = unquote(f)
-            info = requests.get("https://commons.wikimedia.org/w/api.php", params={
+            info = _get_json("https://commons.wikimedia.org/w/api.php", {
                 "action": "query", "format": "json", "titles": "File:" + f, "prop": "imageinfo",
-                "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1280}, headers=UA, timeout=40).json()
+                "iiprop": "url|size|mime|extmetadata", "iiurlwidth": 1280})
             page = next(iter(info["query"]["pages"].values()))
             ii = (page.get("imageinfo") or [{}])[0]
             md = ii.get("extmetadata") or {}
