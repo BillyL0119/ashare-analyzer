@@ -91,3 +91,14 @@ def test_new_money_between_reviews_skips_names_leaving_at_the_next_review():
     rows = {r["ticker"]: r for r in res["rows"]}
     assert rows["S9"]["action"] == "hold"
     assert rows["S1"]["action"] == "add" and rows["S1"]["target_shares"] == 110.0     # (2000 - 900) / 10
+
+
+def test_whole_only_tickers_and_conversion_fee():
+    res = RB.plan(ranking=_ranking(), held={}, prices={"S1": 30.0, "S2": 40.0}, budget=1000, parts_in=1, parts_n=1,
+                  mode="start", n_names=2, whole_only=["s2"], fx_pct=1.5)
+    rows = {r["ticker"]: r for r in res["rows"]}
+    assert rows["S1"]["target_shares"] == 16.666 and not rows["S1"]["whole_only"]      # fraction allowed
+    assert rows["S2"]["target_shares"] == 12 and rows["S2"]["whole_only"]              # floor(500 / 40)
+    assert res["fx"] == {"pct": 1.5, "cost": round(res["buys"] * 0.015, 2)}
+    assert RB.plan(ranking=_ranking(), held={}, prices=PRICES, budget=100, parts_in=1, parts_n=1, mode="start",
+                   n_names=1)["fx"] is None

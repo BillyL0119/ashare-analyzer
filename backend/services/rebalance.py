@@ -19,6 +19,14 @@ Modes
 import math
 
 REVIEW_DAYS = 91
+
+# Brokers the action list knows (fee schedules read 2026-12-01). fx_pct: conversion fee on every buy and every sell of
+# a US stock; Wealthsimple charges it in a CAD account, not in a USD account (which costs CA$10 a month instead).
+BROKERS = {
+    "other": {"fx_pct": 0.0},
+    "wealthsimple_usd": {"fx_pct": 0.0, "monthly_fee_cad": 10.0, "dollar_orders": True},
+    "wealthsimple_cad": {"fx_pct": 1.5, "dollar_orders": True},
+}
 MIN_TRADE = 25.0            # dollars: smaller changes are not worth a trade
 DRIFT_SHARE = 0.05          # ... nor changes under 5% of one name's target amount
 SMALL_PER_NAME = 100.0      # dollars per name below which the warning about too little money appears
@@ -57,10 +65,12 @@ def _shares(amount, price, fractional):
 
 
 def plan(*, ranking: list, held: dict, prices: dict, budget: float, parts_in: int, parts_n: int, mode: str,
-         n_names: int = 50, fractional: bool = True) -> dict:
+         n_names: int = 50, fractional: bool = True, whole_only=(), fx_pct: float = 0.0) -> dict:
     """ranking: the desk's rows (rank, ticker, keep, ...) best first; held: {ticker: shares} bought under the rule;
-    prices: {ticker: price}; budget: money given to the rule (holdings + cash). Returns the target and one row per
-    ticker with the trade (shares and dollars, + buy / − sell)."""
+    prices: {ticker: price}; budget: money given to the rule (holdings + cash); whole_only: tickers the broker sells in
+    whole shares only (fractional brokers do not offer every stock); fx_pct: conversion fee on each buy and sell.
+    Returns the target and one row per ticker with the trade (shares and dollars, + buy / − sell)."""
+    whole_only = {str(t).upper() for t in whole_only}
     rows_by = {r["ticker"]: r for r in ranking}
     keep = {r["ticker"] for r in ranking if r.get("keep")}
     n_names = max(1, min(int(n_names), 50))
@@ -112,7 +122,7 @@ def plan(*, ranking: list, held: dict, prices: dict, budget: float, parts_in: in
         if tv <= 0 and now_sh > 0:
             tgt = 0.0
         else:
-            tgt = _shares(tv, price, fractional)
+            tgt = _shares(tv, price, fractional and s not in whole_only)
         delta = tgt - now_sh
         threshold = max(MIN_TRADE, DRIFT_SHARE * (per or tv))
         if now_sh <= 1e-9 and tgt <= 1e-9:
@@ -126,7 +136,8 @@ def plan(*, ranking: list, held: dict, prices: dict, budget: float, parts_in: in
         else:
             action = "add" if delta > 0 else "trim"
         row.update(action=action, target_shares=round(tgt, 6), delta_shares=round(delta, 6),
-                   delta_value=round(delta * price, 2), target_value=round(tgt * price, 2))
+                   delta_value=round(delta * price, 2), target_value=round(tgt * price, 2),
+                   whole_only=s in whole_only or not fractional)
         out.append(row)
 
     order = {"sell_all": 0, "trim": 1, "buy_new": 2, "add": 3, "cannot_afford": 4, "no_price": 5, "hold": 6}
@@ -144,8 +155,9 @@ def plan(*, ranking: list, held: dict, prices: dict, budget: float, parts_in: in
         warnings.append({"code": "no_price", "tickers": missing})
     if n_names < 50:
         warnings.append({"code": "fewer_names", "n": n_names})
+    fx = {"pct": fx_pct, "cost": round((buys + sells) * fx_pct / 100, 2)} if fx_pct else None
     return {
-        "mode": mode, "n_names": n_names, "fractional": fractional, "budget": round(budget, 2),
+        "mode": mode, "n_names": n_names, "fractional": fractional, "budget": round(budget, 2), "fx": fx,
         "parts_in": parts_in, "parts_n": parts_n, "stock_money": round(stock_money, 2), "per_name": round(per, 2),
         "rows": out, "trades": sum(1 for x in out if x["delta_shares"]),
         "buys": round(buys, 2), "sells": round(sells, 2),

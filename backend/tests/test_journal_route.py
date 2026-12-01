@@ -80,3 +80,16 @@ def test_every_change_keeps_the_previous_version(c, tmp_path):
     assert len(versions) == 2
     # the oldest copy is the state before the second deposit, the newest the state before the delete
     assert [len(json.load(open(hist / v))["entries"]) for v in versions] == [1, 2]
+
+
+def test_broker_settings_are_kept_next_to_the_entries(c):
+    assert c.get("/api/admin/journal/settings", headers=H).json() == {"broker": "other", "whole_only": []}
+    assert c.put("/api/admin/journal/settings", headers=H, json={"broker": "nope"}).status_code == 422
+    c.post("/api/admin/journal/entries", headers=H, json={"type": "deposit", "date": "2026-11-02", "amount": 500})
+    r = c.put("/api/admin/journal/settings", headers=H, json={"broker": "wealthsimple_usd", "whole_only": ["thc", "bad ticker!"]})
+    assert r.json() == {"broker": "wealthsimple_usd", "whole_only": ["THC"]}
+    assert c.get("/api/admin/journal/settings", headers=H).json()["broker"] == "wealthsimple_usd"
+    assert len(c.get("/api/admin/journal", headers=H).json()["entries"]) == 1           # entries untouched
+    c.post("/api/admin/journal/entries", headers=H, json={"type": "deposit", "date": "2026-11-03", "amount": 5})
+    assert c.get("/api/admin/journal/settings", headers=H).json()["whole_only"] == ["THC"]  # survives a new entry
+    assert c.get("/api/admin/journal/settings", headers={"Authorization": "Bearer kid"}).status_code == 403

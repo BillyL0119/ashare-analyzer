@@ -14,6 +14,11 @@ export const PLAN = {
     names: '分成几只', namesHint: '规则本身是 50 只；钱少时可以先选前 30 或前 20，但只数越少，单只出事影响越大，历史测试也只做过 50 只。',
     fractional: '券商能买零股吗', fracYes: '能（按小数股算）', fracNo: '不能（只买整股）',
     fracHint: '嘉信、富达、IBKR、Robinhood 等大多支持零股；只能买整股时，贵的股票可能一股都买不起。',
+    broker: '券商', brokers: { wealthsimple_usd: 'Wealthsimple 美元账户', wealthsimple_cad: 'Wealthsimple 加元账户', other: '其他券商' },
+    fxCad: (m) => `加元账户买卖美股，每一笔买入和卖出都要付 1.5% 的换汇费，这张清单大约是 ${m}。按这套规则过去的换手率估算（2026-12-01 用研究台数据测的）：选股部分每年少赚约 1.6–1.7 个百分点，趋势开关来回切换每年再少约 2 个百分点。这比规则在 2005–2020 年测出来的超额收益（每年 0.1–0.5 个百分点）大得多。`,
+    usdAccount: '美元账户里买卖美股不收换汇费，但美元账户每月要 10 加元（一年 120 加元；本金 1 万美元时约等于每年 0.9%）。趋势开关转成现金时，把钱留在美元账户里（美元现金或美元短期国债 ETF），不要换回加元，否则每来回一次大约要付 3%。',
+    wsFractional: 'Wealthsimple 的零股是按金额下单（最少 1 美元），下单时填"金额"那一列。不是每只股票都能买零股：在 App 里看股票页有没有 "Fractional shares" 标签；没有的，点这一行的"只能买整股"，清单会按整股重新算。',
+    byAmount: '按金额下单', wholeOnly: '只能买整股', wholeUndo: '改回可买零股',
     noDesk: '研究台还没有发布数据，暂时算不了。', failed: '清单加载失败，请稍后重试。',
     needsAmount: '先在上面填一个金额，或者在投资记录里记一笔入金。',
     mode: { start: '首次建仓。', review: '到了季度复查。', between: '两次复查之间。' },
@@ -52,6 +57,11 @@ export const PLAN = {
     names: 'How many stocks', namesHint: 'The rule holds 50. With little money you can take the top 30 or 20, but fewer names means one bad stock matters more, and only 50 was tested.',
     fractional: 'Fractional shares at your broker?', fracYes: 'Yes (fractions)', fracNo: 'No (whole shares)',
     fracHint: 'Schwab, Fidelity, IBKR, Robinhood and most others sell fractions; with whole shares only, pricey stocks may not fit.',
+    broker: 'Broker', brokers: { wealthsimple_usd: 'Wealthsimple USD account', wealthsimple_cad: 'Wealthsimple CAD account', other: 'Other broker' },
+    fxCad: (m) => `In a CAD account every buy and every sell of a US stock pays a 1.5% conversion fee: about ${m} for this list. With this rule's past turnover (measured on the desk data, 2026-12-01) that costs the stock part about 1.6–1.7 points a year, and the trend switches about 2 more, far more than the rule's measured edge in 2005–2020 (0.1–0.5 points a year).`,
+    usdAccount: 'US stock trades in the USD account pay no conversion fee, but the USD account costs CA$10 a month (CA$120 a year; about 0.9% a year on US$10,000). When a trend part moves to cash, keep the money in the USD account (US dollars or a US Treasury-bill ETF); converting back to CAD and again later costs about 3% per round trip.',
+    wsFractional: 'Wealthsimple fractional orders are by dollar amount (from $1): type the "Amount" column. Not every stock offers fractions: check the stock page in the app for the "Fractional shares" label; if it is missing, click "Whole shares only" on that row and the list is worked out again in whole shares.',
+    byAmount: 'order by amount', wholeOnly: 'Whole shares only', wholeUndo: 'Fractions OK again',
     noDesk: 'The desk has not published data yet.', failed: 'Could not load the list. Try again later.',
     needsAmount: 'Type an amount above, or record a deposit in the journal.',
     mode: { start: 'First purchase.', review: 'Quarterly review due.', between: 'Between reviews.' },
@@ -83,14 +93,21 @@ export const PLAN = {
   },
 }
 
-export function planText(plan, L, zh) {
+export function planText(plan, L, zh, byAmount = false) {
   const lines = [`${L.title} · ${plan.today}`, `${L.mode[plan.mode]} ${L.trend(plan.parts_in, plan.parts_n, `$${plan.stock_money}`, `$${(plan.budget - plan.stock_money).toFixed(2)}`)}`, '']
   for (const r of plan.rows.filter((x) => x.delta_shares)) {
     const n = Number(Math.abs(r.delta_shares).toFixed(3))
+    const dollars = Math.abs(r.delta_value).toFixed(2)
+    if (byAmount && r.delta_shares > 0 && !r.whole_only) {
+      lines.push(zh ? `${L.action[r.action]} ${r.ticker} $${dollars}（按金额下单，约 ${n} 股，现价 $${r.price}）`
+        : `${L.action[r.action]} ${r.ticker} $${dollars} (dollar order, about ${n} sh, last $${r.price})`)
+      continue
+    }
     lines.push(zh
       ? `${L.action[r.action]} ${r.ticker} ${n} 股（约 $${Math.abs(r.delta_value).toFixed(0)}，现价 $${r.price}）`
       : `${L.action[r.action]} ${r.ticker} ${n} sh (about $${Math.abs(r.delta_value).toFixed(0)}, last $${r.price})`)
   }
   lines.push('', `${L.sumSell(`$${plan.sells}`)} · ${L.sumBuy(`$${plan.buys}`)} · ${L.sumCash(`$${plan.cash_after}`)}`)
+  if (plan.fx) lines.push(L.fxCad(`$${plan.fx.cost}`))
   return lines.join('\n')
 }

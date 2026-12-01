@@ -8,6 +8,9 @@
   GET    /api/admin/journal/export.csv      all entries as CSV (a backup the owner keeps)
   GET    /api/admin/journal/plan            执行清单: the desk's rule applied to this account, in shares (services/rebalance.py)
   POST   /api/admin/journal/plan/done       record that the quarterly review was carried out today
+  GET    /api/admin/journal/settings        broker settings for the action list and the pre-trade check
+  PUT    /api/admin/journal/settings        {broker: other | wealthsimple_usd | wealthsimple_cad, whole_only: [tickers]}
+  POST   /api/admin/journal/check           notes about a planned trade (nothing saved)
 
 Entries are stored per signed-in account in backend/data/journal/<hashed user id>.json on the server only (gitignored),
 written atomically. Every change re-plays the whole list (services.journal.ledger) so an impossible sell or a buy
@@ -327,6 +330,34 @@ def _prices(symbols):
     return out
 
 
+def _settings(doc):
+    from services.rebalance import BROKERS
+    s = doc.get("settings") or {}
+    broker = s.get("broker") if s.get("broker") in BROKERS else "other"
+    return {"broker": broker, "whole_only": sorted({str(t).upper() for t in s.get("whole_only") or []})}
+
+
+@journal_router.get("/settings")
+def get_settings(ident: dict = Depends(auth.require_admin)):
+    return JSONResponse(_settings(_read_doc(ident)), headers={"Cache-Control": "no-store"})
+
+
+@journal_router.put("/settings")
+def put_settings(body: dict = Body(...), ident: dict = Depends(auth.require_admin)):
+    from services.rebalance import BROKERS
+    broker = body.get("broker")
+    if broker not in BROKERS:
+        raise HTTPException(422, "unknown broker")
+    whole = body.get("whole_only") or []
+    if not isinstance(whole, list) or len(whole) > 200:
+        raise HTTPException(422, "whole_only must be a list of tickers")
+    whole = sorted({str(t).strip().upper() for t in whole if J._TICKER.match(str(t).strip().upper())})
+    with _lock:
+        doc = _read_doc(ident)
+        _write(ident, doc.get("entries", []), settings={"broker": broker, "whole_only": whole})
+    return {"broker": broker, "whole_only": whole}
+
+
 @journal_router.get("/plan")
 def rule_plan(amount: float = None, n: int = 50, fractional: int = 1, review: int = 0,
               ident: dict = Depends(auth.require_admin)):
@@ -379,9 +410,13 @@ def rule_plan(amount: float = None, n: int = 50, fractional: int = 1, review: in
     if budget <= 0:
         return JSONResponse({"needs_amount": True, "mode": mode, "trend": trend}, headers={"Cache-Control": "no-store"})
 
+    st = _settings(doc)
+    broker = RB.BROKERS[st["broker"]]
     res = RB.plan(ranking=ranking, held=held, prices=prices, budget=budget, parts_in=trend["parts_in"],
-                  parts_n=trend["parts_n"], mode=mode, n_names=top_n, fractional=bool(fractional))
+                  parts_n=trend["parts_n"], mode=mode, n_names=top_n, fractional=bool(fractional),
+                  whole_only=st["whole_only"], fx_pct=broker["fx_pct"])
     res.update({
+        "broker": st["broker"], "broker_info": broker, "whole_only_list": st["whole_only"],
         "as_of": sig.get("as_of"), "generated_at": sig.get("generated_at"), "today": today.isoformat(), "trend": trend,
         "default_budget": default_budget, "budget_from": "amount" if amount and amount > 0 else "journal",
         "last_review": last_review, "days_since_review": days_since, "review_days": RB.REVIEW_DAYS,
@@ -518,4 +553,8 @@ def check_trade(body: dict = Body(...), ident: dict = Depends(auth.require_admin
             earnings = None
     notes = trade_notes(entries, {"type": t, "ticker": sym, "shares": shares, "price": price, "fee": fee,
                                   "tag": body.get("tag")}, ranking, prices, gics, earnings, _us_today().isoformat())
+    from services.rebalance import BROKERS
+    fx = BROKERS[_settings(_read_doc(ident))["broker"]]["fx_pct"]
+    if fx:
+        notes.append({"code": "fx_fee", "level": "info", "pct": fx, "fee": round(shares * price * fx / 100, 2)})
     return JSONResponse({"notes": notes}, headers={"Cache-Control": "no-store"})

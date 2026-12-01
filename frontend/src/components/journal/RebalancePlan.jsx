@@ -40,9 +40,21 @@ export default function RebalancePlan({ call, lang, onRecord, onReviewed }) {
   }, [call, amount, n, fractional, preview])
   useEffect(() => { const t = setTimeout(load, 400); return () => clearTimeout(t) }, [load])
 
+  const broker = plan?.broker || 'other'
+  const ws = broker.startsWith('wealthsimple')
+  const saveSettings = async (next) => {
+    const r = await call('/settings', { method: 'PUT', body: JSON.stringify(next) })
+    if (r.ok) load()
+  }
+  const setBroker = (b) => saveSettings({ broker: b, whole_only: plan?.whole_only_list || [] })
+  const toggleWhole = (t) => {
+    const cur = new Set(plan?.whole_only_list || [])
+    if (cur.has(t)) cur.delete(t); else cur.add(t)
+    saveSettings({ broker, whole_only: [...cur] })
+  }
   const trades = plan?.rows?.filter((r) => r.delta_shares) || []
   const copy = async () => {
-    const text = planText(plan, L, zh)
+    const text = planText(plan, L, zh, ws && fractional)
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { window.prompt(L.copyFallback, text) }
   }
   const markDone = async () => {
@@ -59,6 +71,15 @@ export default function RebalancePlan({ call, lang, onRecord, onReviewed }) {
     <section className="qp-card jn-plan" aria-label={L.title}>
       <div className="qp-head"><h3 className="qp-h">{L.title}</h3></div>
       <p className="qd-note jn-plan-sub">{L.sub}</p>
+
+      <div className="jn-plan-field jn-plan-broker">
+        <span id="jn-plan-broker-label">{L.broker}</span>
+        <div className="qp-seg" role="group" aria-labelledby="jn-plan-broker-label">
+          {Object.keys(L.brokers).map((b) => (
+            <button key={b} type="button" aria-pressed={broker === b} disabled={!plan || plan.needs_amount} onClick={() => setBroker(b)}>{L.brokers[b]}</button>
+          ))}
+        </div>
+      </div>
 
       <div className="jn-plan-controls">
         <label htmlFor="jn-plan-amount">{L.amount}
@@ -107,6 +128,16 @@ export default function RebalancePlan({ call, lang, onRecord, onReviewed }) {
             )}
           </div>
 
+          {ws && (
+            <ul className="qd-points jn-plan-broker-notes">
+              {broker === 'wealthsimple_cad' && plan.fx && (
+                <li><span className="qd-dot down" aria-hidden="true" />{L.fxCad(money(plan.fx.cost))}</li>
+              )}
+              {broker === 'wealthsimple_usd' && <li><span className="qd-dot" aria-hidden="true" />{L.usdAccount}</li>}
+              {fractional && <li><span className="qd-dot" aria-hidden="true" />{L.wsFractional}</li>}
+            </ul>
+          )}
+
           {plan.warnings?.length > 0 && (
             <ul className="qd-points">{plan.warnings.map((w) => (
               <li key={w.code}><span className="qd-dot down" aria-hidden="true" />{L.warn[w.code]?.(w) || w.code}</li>
@@ -135,8 +166,15 @@ export default function RebalancePlan({ call, lang, onRecord, onReviewed }) {
                       <td>{shares(r.now_shares)}</td>
                       <td className={r.delta_shares > 0 ? 'qd-up' : r.delta_shares < 0 ? 'qd-down' : ''}>
                         {r.delta_shares ? `${r.delta_shares > 0 ? '+' : '−'}${shares(Math.abs(r.delta_shares))}` : '—'}</td>
-                      <td>{r.delta_value ? money(r.delta_value) : '—'}</td>
-                      <td>{r.delta_shares ? <button type="button" className="jn-link" onClick={() => record(r)}>{L.record}</button> : null}</td>
+                      <td>{r.delta_value ? money(r.delta_value) : '—'}{ws && fractional && r.delta_shares > 0 && !r.whole_only ? <small className="jn-plan-dollar">{L.byAmount}</small> : null}</td>
+                      <td><div className="jn-plan-links">
+                        {r.delta_shares ? <button type="button" className="jn-link" onClick={() => record(r)}>{L.record}</button> : null}
+                        {ws && fractional && (r.delta_shares > 0 || r.action === 'cannot_afford') ? (
+                          <button type="button" className="jn-link" aria-pressed={(plan.whole_only_list || []).includes(r.ticker)} onClick={() => toggleWhole(r.ticker)}>
+                            {(plan.whole_only_list || []).includes(r.ticker) ? L.wholeUndo : L.wholeOnly}
+                          </button>
+                        ) : null}
+                      </div></td>
                     </tr>
                   ))}
                 </tbody>
