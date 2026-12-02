@@ -321,6 +321,8 @@ code {
 
 /* Daily News: the filter-group divider wraps to the start of a line on phones */
 @media (max-width: 600px) { .dn-sep { display: none; } }
+/* A narrow desktop window (half a laptop screen): the logo stays, the name goes, so the search box and the sign-in button fit */
+@media (max-width: 1020px) { .bfs-wordmark { display: none; } }
 
 /* Keyboard hint inside the search box, and the "recently viewed" chips under it */
 .bfs-kbd {

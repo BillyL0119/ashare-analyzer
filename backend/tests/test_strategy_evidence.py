@@ -5,8 +5,9 @@ from services import strategy_evidence as ev
 
 
 def world(n_days=1700, seed=2):
-    """SPY plus 12 stocks in 3 sectors. In sector A stocks come in tied pairs (one random walk plus a reverting gap);
-    the others are unrelated walks. One stock has a long gap and must be left out."""
+    """SPY plus 12 stocks in 3 sectors. In sector A stocks come in tied pairs (one random walk plus a reverting gap).
+    Sector B's three share a common factor but each wanders off on its own (they move together, the gap never
+    closes). Sector C's are unrelated walks: no peers at all. One stock has a long gap and must be left out."""
     rng = np.random.default_rng(seed)
     dates, d = [], np.datetime64("2020-01-01")
     while len(dates) < n_days:
@@ -23,9 +24,11 @@ def world(n_days=1700, seed=2):
             cols.append(50 * np.exp(common + gap))
             syms.append(f"A{k}{tag}")
             sectors[f"A{k}{tag}"] = "A"
+    factor = rng.standard_normal(n_days) * 0.012
     for sec in ("B", "C"):
         for k in range(3):
-            cols.append(30 * np.exp(np.cumsum(rng.standard_normal(n_days) * 0.015)))
+            moves = rng.standard_normal(n_days) * 0.015 if sec == "C" else factor + rng.standard_normal(n_days) * 0.012
+            cols.append(30 * np.exp(np.cumsum(moves)))
             syms.append(f"{sec}{k}")
             sectors[f"{sec}{k}"] = sec
     closes = np.column_stack(cols)
@@ -48,27 +51,57 @@ def test_crossover_on_every_stock():
     assert all(isinstance(v, float) for v in (rule, hold, dd_rule, dd_hold))
 
 
-def test_pairs_are_chosen_on_the_first_half_only_and_summarised():
+def test_pairs_are_chosen_on_the_first_half_only_and_traded_half_year_by_half_year():
     w, sectors = world()
-    p = ev.build_pairs(w["dates"], w["symbols"], w["closes"], sectors)
-    assert p["stocks"] == 11 and p["split"] == w["dates"][850]
+    n = len(w["dates"])
+    p = ev.build_pairs(w["dates"], w["symbols"], w["closes"], sectors, [0.0001] * n)
     tied = {("A0X", "A0Y"), ("A1X", "A1Y"), ("A2X", "A2Y")}
-    assert {(r["a"], r["b"]) for r in p["strongest"]} >= tied          # the tied pairs find each other and pass
-    assert p["learn_pass"] >= 3 and p["still_pass"] >= 2 and p["pairs"] >= 6
-    assert p["rule"]["passed"]["n"] >= 3 and p["rule"]["passed"]["profitable"] == 100.0     # truly tied pairs pay on new data
-    assert p["rule"]["passed"]["avg_trades"] > p["rule"]["failed"]["avg_trades"]          # and keep giving signals
-    assert p["rule"]["all"]["n"] == p["pairs"]
-    assert p["expected_by_luck"] == round(0.05 * p["pairs"])
+    assert p["stocks"] == 11 and p["split"] == w["dates"][850] and p["periods"] == 7
+    assert p["skipped"] == {"same_company": 0, "no_partner": 2}       # C0 and C1 have no peer; C2 has a hole in its prices
+    top = {(r["a"], r["b"]): r for r in p["top"]}
+    assert set(top) >= tied and 5 <= p["pairs"] == len(top) <= 6      # the tied pairs find each other; B's pair up too
+    assert all(r["periods"] == 7 and 0 <= r["passed"] <= 7 for r in top.values())
+    assert p["tests"] == p["pairs"] * 7 == p["cells"]["passed"]["n"] + p["cells"]["failed"]["n"]
+    assert p["tests_passed"] == p["cells"]["passed"]["n"] == sum(row["passed"] for row in p["by_period"]) >= 3
+    assert p["expected_by_luck"] == round(0.05 * p["tests"]) and 0 < p["pass_rate"] < 100
+    assert sum(top[k]["passed"] for k in tied) > sum(r["passed"] for k, r in top.items() if k not in tied)   # the test finds the tied ones
+    assert p["pass_again"]["n"] > 0 and 0 <= p["pass_again"]["share"] <= 100
+    for row in p["by_period"]:                                        # 126 days of cash at 0.01% a day
+        assert row["from"] >= w["dates"][850] and (1.2 < row["cash"] < 1.3 or row is p["by_period"][-1])
+    grown = np.prod([1 + row["strict"] / 100 for row in p["by_period"]]) - 1
+    assert abs(grown * 100 - p["portfolio"]["strict"]) < 0.11 and p["portfolio"]["cash"] > 8
+    c = p["cells"]["passed"]
+    assert c["traded"] > 50 and c["mean_traded"] > 0 and 0 <= c["positive"] <= 100       # truly tied pairs pay on new data
+    assert p["pair"]["strict"]["profitable"] == 100.0 and p["portfolio"]["strict"] > p["portfolio"]["cash"]
+    assert p["pair"]["every"]["n"] == p["pairs"] and p["pair"]["strict"]["n"] + p["pair"]["never_passed"] == p["pairs"]
+    assert p["settings"]["learn_days"] == 252 and p["settings"]["trade_days"] == 126
     # changing only the SECOND half of a stock must not change which partner it gets
-    later = w["closes"].copy()
-    j = w["symbols"].index("B1")
-    later[850:, j] = later[850:, j][::-1]
-    q = ev.build_pairs(w["dates"], w["symbols"], later, sectors)
-    assert {(r["a"], r["b"]) for r in _all_pairs(p)} == {(r["a"], r["b"]) for r in _all_pairs(q)}
+    cols = {s: w["closes"][:, j] for j, s in enumerate(w["symbols"]) if s in sectors and s != "C2"}
+    before, _, _ = ev.choose_pairs(cols, sectors, 850)
+    later = dict(cols)
+    later["B1"] = np.concatenate([cols["B1"][:850], cols["B1"][850:][::-1]])
+    assert ev.choose_pairs(later, sectors, 850)[0] == before and set(before) >= tied
 
 
-def _all_pairs(p):
-    return p["strongest"]
+def test_two_share_classes_are_not_a_pair_and_a_stock_without_a_peer_gets_none():
+    rng = np.random.default_rng(4)
+    n = 600
+    base = rng.standard_normal(n) * 0.012
+    walk = lambda r: 40 * np.exp(np.cumsum(r))                                              # noqa: E731
+    cols = {
+        "GOOG": walk(base + rng.standard_normal(n) * 0.006), "GOOGL": None,
+        "PEER": walk(base + rng.standard_normal(n) * 0.006),
+        "TWINA": walk(base * 0.5 + rng.standard_normal(n) * 0.009), "TWINB": None,
+        "ALONE": walk(rng.standard_normal(n) * 0.02),
+    }
+    cols["GOOGL"] = cols["GOOG"] * np.exp(np.cumsum(rng.standard_normal(n) * 0.004))          # listed as one company: about 0.9
+    cols["TWINB"] = cols["TWINA"] * (1 + rng.standard_normal(n) * 0.0005)                     # not listed, but moves as one
+    sectors = {s: "X" for s in cols}
+    chosen, lonely, same = ev.choose_pairs(cols, sectors, n)
+    assert ("GOOG", "GOOGL") not in chosen and ("TWINA", "TWINB") not in chosen
+    assert ("GOOG", "PEER") in chosen and ("GOOGL", "PEER") in chosen
+    assert same == 4 and lonely == 1 and not any("ALONE" in k for k in chosen)
+    assert all(ev.MIN_CORR <= c <= ev.SAME_CORR for _, c in chosen.values())
 
 
 def test_file_round_trip_and_one_stocks_view(tmp_path, monkeypatch):
@@ -81,7 +114,11 @@ def test_file_round_trip_and_one_stocks_view(tmp_path, monkeypatch):
     data = ev.build(w, sectors)
     (tmp_path / "evidence.json").write_text(json.dumps(data))
     assert data["universe"] == {"priced": 12, "today": 11, "past_members": 1, "first_date": w["dates"][0]}
-    assert data["cash_rate"] == 2.0
+    assert data["cash_rate"] == 2.0 and data["version"] == ev.VERSION and data["pairs"]["by_period"][0]["cash"] > 0.9
     v = ev.stock_view("a0x")
     assert v["ready"] and len(v["stock"]["5y"]) == 4 and 0 <= v["stock"]["5y"][0]["percentile"] <= 100
     assert ev.stock_view("NOPE")["stock"] is None and ev.stock_view("NOPE")["windows"]["5y"]["summary"]
+    (tmp_path / "evidence.json").write_text(json.dumps({**data, "version": ev.VERSION - 1}))   # an older layout is not served
+    import os
+    os.utime(tmp_path / "evidence.json", (1, 1))
+    assert ev.load() is None and ev.stock_view("A0X") == {"ready": False}

@@ -436,7 +436,7 @@ export default function App() {
             style={{ height: isMobile ? 32 : 40, width: 'auto', filter: 'brightness(0) invert(1)' }}      /* the bar is navy in both themes */
           />
           {!isMobile && (
-            <span style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
+            <span className="bfs-wordmark" style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-primary)', letterSpacing: '-0.01em' }}>
               Best Friend Stock
             </span>
           )}

@@ -3,7 +3,8 @@
 back-test page and the pairs lab so one chart is never the whole argument.
 
   GET /api/evidence/ma?symbol=AAPL   the crossover on every S&P 500 stock with prices, and where this stock sits
-  GET /api/evidence/pairs            same-sector pairs: how many pass the cointegration test, how many keep passing
+  GET /api/evidence/pairs            same-sector pairs, a year of learning then half a year of trading: how many
+                                     tests pass, how often a pass is repeated, what the rule made
 Both answer {"ready": false} until the weekly build has run once.
 """
 from fastapi import APIRouter, Query
@@ -23,4 +24,5 @@ def pairs_evidence():
     data = ev.load()
     if not data:
         return {"ready": False}
-    return {"ready": True, "built": data["built"], "as_of": data["as_of"], "universe": data["universe"], **data["pairs"]}
+    return {"ready": True, "built": data["built"], "as_of": data["as_of"], "universe": data["universe"],
+            "cash_rate": data.get("cash_rate"), **data["pairs"]}

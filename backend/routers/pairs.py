@@ -1,12 +1,14 @@
 """
 Pairs trading lab: /api/pairs/lab and /api/pairs/ideas   (the method and its caveats are in services/pairs.py)
 
-  GET /api/pairs/lab?market=us&a=KO&b=PEP    two stocks of one market: cointegration test on the first half of up to
-                                             ten years of daily closes, the classic z-score rule on the second half
+  GET /api/pairs/lab?market=us&a=KO&b=PEP    two stocks of one market over up to ten years of daily closes: a year of
+                                             learning (hedge ratio, cointegration test), the classic z-score rule
+                                             for the next half year, then learning again
   GET /api/pairs/ideas?market=us             textbook pairs to try (same business, same market)
 
 Prices: services/price_history.py (US: ten years with dividends reinvested; A-shares: Sina forward-adjusted; Hong
-Kong: ratio-adjusted, up to 2,000 days; Japan: Financial Times).
+Kong: ratio-adjusted, up to 2,000 days; Japan: Financial Times). For US pairs the account's cash earns the Treasury
+bill rate (services/rates.py), as in the single-stock back-test; other markets' cash earns nothing.
 Answers are cached for an hour.
 """
 import logging
@@ -15,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, HTTPException, Query
 
-from services import pairs, price_history
+from services import pairs, price_history, rates
 from services.alerts import MARKETS, clean_code
 
 router = APIRouter()
@@ -89,10 +91,14 @@ def lab(market: str = Query("us"), a: str = Query(...), b: str = Query(...)):
         if len(rows) < pairs.MIN_DAYS:
             raise HTTPException(404, f"no_history:{code}")
     dates, pa, pb = pairs.align(ra, rb)
+    cash = rates.daily_returns(dates) if market == "us" else None
+    if cash is not None and not any(cash):
+        cash = None
     try:
-        out = pairs.analyse(dates, pa, pb)
+        out = pairs.analyse(dates, pa, pb, cash_daily=cash)
     except pairs.PairError as e:
         raise HTTPException(400, e.code)
+    out["rule"]["cash_rate"] = rates.average_annual(dates[out["trade_index"]:]) if cash is not None else None
     out.update({"market": market, "a": ca, "b": cb})
     if len(_cache) > 300:
         _cache.clear()
