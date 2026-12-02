@@ -496,3 +496,4 @@ def start() -> None:
         return
     _started = True
     threading.Thread(target=_loop, daemon=True, name="alerts").start()
+    log.info("alerts checker started: prices every %d s while a market trades, earnings reminders from 17:00 ET", CHECK_EVERY)
