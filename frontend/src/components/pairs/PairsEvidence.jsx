@@ -16,7 +16,7 @@ const S = {
   zh: {
     title: (n) => `不只看这一对：标普 500 里的 ${n} 对同行业股票`,
     how: (d) => `做法：${d.stocks} 只股票，每只在自己的行业里找出前半段（${d.from} 起，到 ${d.split} 之前）涨跌最同步的那一只，去掉重复的、去掉同一家公司的两种股份之后，共 ${d.pairs} 对。谁和谁配对只看前半段。后半段（${d.split} 到 ${d.to}）分成 ${d.periods} 个半年，每个半年都是先学一年、再照规则交易半年。`,
-    luck: (d) => `${d.pairs} 对 × ${d.periods} 个半年，一共做了 ${d.tests} 次协整检验，通过 ${d.tests_passed} 次（${d.pass_rate}%）。用 5% 的门槛，就算没有一对真的绑在一起，也会有大约 ${d.expected_by_luck} 次碰巧通过。`,
+    luck: (d) => `${d.pairs} 对 × ${d.periods} 个半年，一共做了 ${d.tests} 次协整检验，通过 ${d.tests_passed} 次（${d.pass_rate}%）。用 5% 的门槛，就算没有一对真的绑在一起，也会有大约 ${d.expected_by_luck} 次碰巧通过。${d.tests_passed <= d.expected_by_luck * 1.2 ? '通过的次数和纯靠运气差不多：从这份数据里，看不出哪些配对是真的绑在一起。' : `比碰运气多出 ${d.tests_passed - d.expected_by_luck} 次。`}`,
     again: (d) => (d.pass_again?.n ? `通过之后呢？这些通过的检验里，紧接着的下一年还通过的占 ${d.pass_again.share}%（所有检验的平均通过率是 ${d.pass_rate}%）${d.pass_again.share < 50 ? '：这一年绑在一起，下一年多半就不是了。' : '。'}` : ''),
     cellTitle: '通过检验的半年，照规则做得更好吗',
     cellCols: ['', '多少个', '有交易的比例', '比现金多赚（平均每半年）', '有交易时赚钱的比例', '有交易时认错离场的比例'],
@@ -31,7 +31,7 @@ const S = {
       const versus = p.strict <= p.cash ? `照规则做配对，比把钱放在国库券里还少 ${gap(p.cash - p.strict)} 个百分点。`
         : p.strict < p.hold ? `配对规则比国库券多 ${gap(p.strict - p.cash)} 个百分点，比直接拿着股票少 ${gap(p.hold - p.strict)} 个百分点。`
           : `这段时间里，配对规则比拿着股票多 ${gap(p.strict - p.hold)} 个百分点。`
-      const calm = `最差的一个半年：配对 ${pairPct(worst(d.by_period, 'strict'))}，拿着股票 ${pairPct(worst(d.by_period, 'hold'))}。配对交易一边买一边卖空，大盘涨跌对它影响小；它赚的是“差距合上”的钱，赚不到大盘上涨的钱。`
+      const calm = `最差的一个半年：配对 ${pairPct(worst(d.by_period, 'strict'))}，拿着股票 ${pairPct(worst(d.by_period, 'hold'))}。配对交易一边买一边卖空，所以大盘涨跌对它影响小：大盘涨的时候它跟不上，跌的时候它也亏得少。`
       return `${first}${versus}${calm}`
     },
     topTitle: '检验期里通过次数最多的 10 对', topSub: '这 10 对是事后挑出来的，只用来看看“比较稳定”的配对长什么样。点一行可以在上面打开这一对。',
@@ -42,7 +42,7 @@ const S = {
   en: {
     title: (n) => `Not just this pair: ${n} same-sector pairs from the S&P 500`,
     how: (d) => `How: ${d.stocks} stocks, each matched with the stock of its own sector whose daily moves were closest to its own in the first half (from ${d.from} until ${d.split}); ${d.pairs} pairs after removing repeats and two share classes of one company. Who is paired with whom is decided on the first half alone. The second half (${d.split} to ${d.to}) is cut into ${d.periods} half-years, each traded after a year of learning.`,
-    luck: (d) => `${d.pairs} pairs × ${d.periods} half-years make ${d.tests} cointegration tests, of which ${d.tests_passed} pass (${d.pass_rate}%). At the 5% level about ${d.expected_by_luck} would pass by luck even if no pair were truly tied together.`,
+    luck: (d) => `${d.pairs} pairs × ${d.periods} half-years make ${d.tests} cointegration tests, of which ${d.tests_passed} pass (${d.pass_rate}%). At the 5% level about ${d.expected_by_luck} would pass by luck even if no pair were truly tied together. ${d.tests_passed <= d.expected_by_luck * 1.2 ? 'The passes are about as many as luck alone would give: this data does not show which pairs, if any, are truly tied together.' : `That is ${d.tests_passed - d.expected_by_luck} more than luck would give.`}`,
     again: (d) => (d.pass_again?.n ? `And after a pass? Of those passes, ${d.pass_again.share}% passed again the year after (the pass rate over all tests is ${d.pass_rate}%)${d.pass_again.share < 50 ? ': tied together this year, most often not the next.' : '.'}` : ''),
     cellTitle: 'Does the rule do better in half-years that passed the test',
     cellCols: ['', 'How many', 'Share with a trade', 'Earned over cash (average per half-year)', 'Made money, when traded', 'Gave up at least once, when traded'],
@@ -57,7 +57,7 @@ const S = {
       const versus = p.strict <= p.cash ? `Trading pairs by the rule made ${gap(p.cash - p.strict)} points less than Treasury bills. `
         : p.strict < p.hold ? `The pairs rule made ${gap(p.strict - p.cash)} points more than Treasury bills and ${gap(p.hold - p.strict)} points less than simply holding the stocks. `
           : `Over this period the pairs rule made ${gap(p.strict - p.hold)} points more than holding the stocks. `
-      const calm = `The worst half-year: pairs ${pairPct(worst(d.by_period, 'strict'))}, holding the stocks ${pairPct(worst(d.by_period, 'hold'))}. A pair is long one stock and short another, so the market’s direction matters little to it; it earns from gaps closing and earns nothing from the market going up.`
+      const calm = `The worst half-year: pairs ${pairPct(worst(d.by_period, 'strict'))}, holding the stocks ${pairPct(worst(d.by_period, 'hold'))}. A pair is long one stock and short another, so the market’s direction matters little to it: it does not keep up when the market rises and loses little when it falls.`
       return `${first}${versus}${calm}`
     },
     topTitle: 'The 10 pairs that passed most often in the second half', topSub: 'These 10 were picked afterwards, only to show what a fairly stable pair looks like. Click a row to open that pair above.',
