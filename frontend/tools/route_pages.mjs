@@ -5,9 +5,10 @@
 // dist/<route>/index.html: a directory makes nginx redirect /heatmap to /heatmap/.)
 // dist/cases/<id>.html, one page per economics case, is written by the backend instead
 // (backend/services/case_pages.py), which rewrites them whenever this build replaces index.html.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ROUTE_ROOTS } from '../src/routes.js'
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
 const base = readFileSync(join(dist, 'index.html'), 'utf8')
@@ -130,3 +131,26 @@ writeFileSync(join(dist, '_home.html'), page('', 'zh', ...HOME_ZH))
 writeFileSync(join(dist, '_home.en.html'), page('', 'en', ...EN['']))
 written += 2
 console.log(`route pages: ${written} written (Chinese and English)`)
+
+// Which addresses exist. nginx answers the app shell for /<segment>/... only when dist/_routes/<segment>/index.html is
+// there (deploy/nginx/ashare, `location /`), and a real 404 with dist/_404.html for everything else. The list comes
+// from src/routes.js, so a new page needs no change on the web server. _ok is written last: until it exists nginx
+// keeps answering every address with the app (a build that stopped half-way must not turn the whole site into 404s).
+const routes = join(dist, '_routes')
+rmSync(routes, { recursive: true, force: true })
+for (const seg of ROUTE_ROOTS) {
+  if (!/^[A-Za-z0-9_-]+$/.test(seg)) throw new Error(`route segment nginx cannot match: ${seg}`)
+  mkdirSync(join(routes, seg), { recursive: true })
+  writeFileSync(join(routes, seg, 'index.html'), base)
+}
+// The 404 page: the same app files, marked so that Root.jsx shows "page not found" and search engines drop the address
+let missing = base
+missing = swap(missing, /<html lang="[^"]*"/, '<html lang="en" data-static="1"')
+missing = swap(missing, /<title>[\s\S]*?<\/title>/, '<title>Page not found | Best Friend Stock</title>')
+missing = swap(missing, /\s*<link rel="canonical" href="[^"]*"\s*\/?>/, '')
+missing = missing.replace(/\s*<meta name="robots" content="[^"]*"\s*\/?>/g, '')
+missing = missing.replace('<head>', '<head>\n    <meta name="robots" content="noindex" />\n    <meta name="bfs-status" content="404" />')
+if (!missing.includes('name="bfs-status"')) throw new Error('could not mark the 404 page')
+writeFileSync(join(dist, '_404.html'), missing)
+writeFileSync(join(routes, '_ok'), `${ROUTE_ROOTS.join('\n')}\n`)
+console.log(`route list: ${ROUTE_ROOTS.length} first segments, and the 404 page`)

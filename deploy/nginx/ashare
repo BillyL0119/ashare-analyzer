@@ -16,8 +16,15 @@ map $arg_lang $bfs_lang_sfx {
     en ".en";
 }
 
+# The first path segment of an address (/stock/us/AAPL -> stock). The frontend build writes one folder per segment
+# the app answers into dist/_routes/ (frontend/tools/route_pages.mjs, from frontend/src/routes.js): see `location /`.
+map $uri $bfs_seg {
+    default "";
+    "~^/(?<bfs_first>[A-Za-z0-9_-]+)" $bfs_first;
+}
+
 server {
-    server_name bestfriendstock.com www.bestfriendstock.com;
+    server_name bestfriendstock.com;
 
     root /root/ashare-analyzer/frontend/dist;
     index index.html;
@@ -65,11 +72,29 @@ server {
         include /etc/nginx/snippets/sec-headers.conf;
     }
 
+    # A file; a generated page (/about -> about.html, /about?lang=en -> about.en.html); else the app itself, when the
+    # first path segment is one of its pages (dist/_routes/<segment>/index.html is a copy of the app shell).
+    # Anything else is a real 404.
     location / {
-        try_files $uri $uri$bfs_lang_sfx.html $uri.html /index.html;
+        try_files $uri $uri$bfs_lang_sfx.html $uri.html /_routes/$bfs_seg/index.html @unknown;
         add_header Cache-Control "no-cache, no-store, must-revalidate";
         include /etc/nginx/snippets/sec-headers.conf;
     }
+    location @unknown {
+        # A build that stopped before it wrote the route list (no _ok file) must not turn every page into a 404:
+        # every address then gets the app, as it did before 2026-12-02.
+        if (!-f $document_root/_routes/_ok) { rewrite ^ /index.html last; }
+        return 404;
+    }
+    # The 404 answer is the app's "page not found" screen (dist/_404.html, written by the build)
+    error_page 404 /_404.html;
+    location = /_404.html {
+        internal;
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        include /etc/nginx/snippets/sec-headers.conf;
+    }
+    # the per-segment copies of the app shell are for the try_files above only
+    location ^~ /_routes/ { internal; }
 
     location = /_bot_render_ {
         internal;
@@ -122,16 +147,24 @@ server {
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
 }
 
+# www.bestfriendstock.com: one permanent redirect to the bare name, so there is one site and not two copies of it.
+# (After the main server on purpose: the first server of a port answers requests for any other host name.)
 server {
-    if ($host = www.bestfriendstock.com) {
-        return 301 https://$host$request_uri;
-    } # managed by Certbot
+    server_name www.bestfriendstock.com;
+    include /etc/nginx/snippets/sec-headers.conf;
+    return 301 https://bestfriendstock.com$request_uri;
 
-    if ($host = bestfriendstock.com) {
-        return 301 https://$host$request_uri;
-    } # managed by Certbot
+    listen 443 ssl http2;
+    ssl_certificate /etc/letsencrypt/live/bestfriendstock.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/bestfriendstock.com/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+}
 
+# Plain http, either name: straight to https on the bare name (certbot's renewal check on port 80 puts its own
+# rule in front of this return while it runs)
+server {
     listen 80;
     server_name bestfriendstock.com www.bestfriendstock.com;
-    return 404; # managed by Certbot
+    return 301 https://bestfriendstock.com$request_uri;
 }

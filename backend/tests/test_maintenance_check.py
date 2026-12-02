@@ -28,3 +28,28 @@ def test_many_page_errors_are_flagged():
 
 def test_the_real_files_load():
     assert max(mc.load_holiday_years()) >= 2028
+
+
+def test_security_txt_is_reminded_before_it_expires():
+    text = "Contact: https://bestfriendstock.com/contact\nExpires: 2027-11-30T00:00:00.000Z\n"
+    assert mc.check_security_txt(date(2027, 10, 15), text) == []                       # 46 days left
+    assert "expires on 2027-11-30" in mc.check_security_txt(date(2027, 10, 17), text)[0]
+    assert "expired on 2027-11-30" in mc.check_security_txt(date(2027, 12, 1), text)[0]
+    assert "no Expires" in mc.check_security_txt(date(2027, 1, 1), "Contact: https://example.org\n")[0]
+    with open(mc.SECURITY_TXT, encoding="utf-8") as fh:                                # the real file: valid today, with a contact
+        real = fh.read()
+    assert mc.check_security_txt(date.today(), real) == [] and "\nContact: https://bestfriendstock.com/contact\n" in real
+
+
+def test_every_route_segment_is_something_nginx_can_match():
+    """deploy/nginx/ashare takes the first path segment with [A-Za-z0-9_-]+ and looks for dist/_routes/<segment>/."""
+    import os
+    import re
+    with open(os.path.join(mc.ROOT, "frontend", "src", "routes.js"), encoding="utf-8") as fh:
+        js = fh.read()
+    paths = re.findall(r":\s*'(/[^']*)'", js)
+    assert len(paths) >= 25 and "/admin/quant" in paths and "/time-machine" in paths
+    assert all(re.fullmatch(r"/|(/[A-Za-z0-9_-]+)+", p) for p in paths)
+    with open(os.path.join(mc.ROOT, "deploy", "nginx", "ashare"), encoding="utf-8") as fh:
+        conf = fh.read()
+    assert "/_routes/$bfs_seg/index.html" in conf and "error_page 404 /_404.html;" in conf   # the repo copy documents the live file

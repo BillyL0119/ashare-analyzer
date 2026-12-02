@@ -89,6 +89,43 @@ for (const pass of PASSES) {
 }
 await browser.close()
 
+// What the web server itself must answer (nginx: deploy/nginx/ashare), asked without a browser: a real 404 with the
+// "page not found" page for an address that does not exist, 200 for the app's own addresses, the www name sent to
+// the bare one, and a security.txt that is a text file and has not expired.
+async function serverAnswers() {
+  const problems = []
+  const get = (url) => fetch(url, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 bfs-browser-check' } })
+  const missing = await get(`${BASE}/no-such-page-${Date.now()}/x`)
+  if (missing.status !== 404) problems.push(`an address that does not exist answered ${missing.status}, not 404`)
+  else if (!(await missing.text()).includes('bfs-status')) problems.push('the 404 answer is not the "page not found" page')
+  for (const path of ['/about', '/about?lang=en', '/stock/hk/00700', '/cases', '/admin/quant', '/study/alevel']) {
+    const r = await get(BASE + path)
+    if (r.status !== 200) problems.push(`${path} answered ${r.status}`)
+  }
+  const sec = await get(`${BASE}/.well-known/security.txt`)
+  const text = await sec.text()
+  const expires = text.match(/^Expires:\s*(\S+)/m)?.[1]
+  if (sec.status !== 200 || !/^text\/plain/.test(sec.headers.get('content-type') || '') || !/^Contact:\s*https:/m.test(text)) {
+    problems.push('security.txt is not served as a text file with a Contact line')
+  } else if (!expires || new Date(expires) < new Date()) problems.push(`security.txt has expired (${expires})`)
+  if (BASE === 'https://bestfriendstock.com') {
+    for (const scheme of ['https', 'http']) {
+      const r = await get(`${scheme}://www.bestfriendstock.com/about?lang=en`)
+      const to = r.headers.get('location') || ''
+      if (r.status !== 301 || to !== 'https://bestfriendstock.com/about?lang=en') problems.push(`${scheme}://www.bestfriendstock.com answered ${r.status} ${to}`)
+    }
+  }
+  return problems
+}
+let answers = await serverAnswers().catch((e) => [`not checked: ${String(e.message || e).slice(0, 120)}`])
+if (answers.length) {
+  await new Promise((r) => setTimeout(r, RETRY_MS))
+  answers = await serverAnswers().catch((e) => [`not checked: ${String(e.message || e).slice(0, 120)}`])
+}
+checked += 1
+console.log(`${answers.length ? 'FAIL' : 'ok  '} ${'web server'.padEnd(26)} 404, www, security.txt${answers.length ? '\n       ' + answers.join('\n       ') : ''}`)
+if (answers.length) failures.push({ pass: 'web server', path: 'answers', problems: answers })
+
 const when = new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC'
 const lines = failures.length
   ? [`**${failures.length} of ${checked} page checks failed** (${when}, ${BASE}). Each was tried twice.`, '',

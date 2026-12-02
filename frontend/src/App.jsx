@@ -45,6 +45,7 @@ import PracticeGames from './components/home/PracticeGames'
 import QuoteBanner from './components/QuoteBanner'
 import useCompareStore, { VIEW_KEYS, defaultView } from './store/compareStore'
 import useLangStore, { rememberLang } from './store/langStore'
+import { TAB_PATHS } from './routes'
 import useThemeStore from './store/themeStore'
 import useWatchlistStore from './store/watchlistStore'
 import useAccountSync from './hooks/useAccountSync'
@@ -68,35 +69,6 @@ function PageSkeleton() {
   )
 }
 
-const TAB_PATHS = {
-  analysis:     '/',
-  screener:     '/screener',
-  heatmap:      '/heatmap',
-  news:         '/news',
-  macro:        '/macro',
-  factors:      '/factors',
-  paper:        '/paper',
-  time_machine: '/time-machine',
-  cases:        '/cases',
-  diagrams:     '/diagrams',
-  governor:     '/governor',
-  class:        '/class',
-  study:        '/study',
-  universities: '/universities',
-  bank_views:   '/bank_views',
-  career:       '/career',
-  ai_teacher:   '/ai-teacher',
-  admin:        '/admin',
-  quant:        '/admin/quant',
-  journal:      '/admin/journal',
-  messages:     '/admin/messages',
-  errors:       '/admin/errors',
-  about:        '/about',
-  terms:        '/terms',
-  methodology:  '/methodology',
-  contact:      '/contact',
-  alerts:       '/alerts',
-}
 const FOOTER_NOTE = {
   zh: '仅供学习，不构成投资建议。数据来源可能存在延迟。',
   en: 'For educational use only. Not investment advice. Data may be delayed.',

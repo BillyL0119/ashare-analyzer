@@ -6,6 +6,10 @@ import { currentUI } from './utils/device'
 // Each UI is its own chunk, so phones never download the desktop app (and its chart library) up front.
 const MobileApp = lazy(() => import('./mobile/MobileApp.jsx'))
 const App = lazy(() => import('./App.jsx'))
+const NotFoundPage = lazy(() => import('./components/site/NotFoundPage.jsx'))
+// The web server answered 404 for this address and sent dist/_404.html, which carries this marker
+// (tools/route_pages.mjs). Neither app is loaded then: the visitor sees "page not found", not the home page.
+const notFound = document.querySelector('meta[name="bfs-status"]')?.content === '404'
 const ui = currentUI()
 document.documentElement.dataset.ui = ui
 
@@ -15,6 +19,7 @@ const prerendered = document.getElementById('root')?.innerHTML.trim()
 const fallback = prerendered ? <div dangerouslySetInnerHTML={{ __html: prerendered }} /> : null
 
 export default function Root() {
+  if (notFound) return <Suspense fallback={null}><NotFoundPage /></Suspense>
   return ui === 'mobile'
     ? <Suspense fallback={fallback}><MobileApp /></Suspense>
     : <><Suspense fallback={fallback}><App /></Suspense><SwitchToMobile /></>

@@ -15,10 +15,13 @@ Checks
              rejected, a failing run: see ~/Library/Logs/bestfriendstock/quant-weekly-*.log)
   errors     visitors' browsers reported more than 20 page errors in the last 24 hours (/api/health/client-errors,
              counts only; the details are on the site at /admin/errors)
+  security   frontend/public/.well-known/security.txt (RFC 9116) expires in under 45 days: a file past its Expires
+             date tells researchers to ignore it, so the date has to be moved forward about once a year
 """
 import importlib.util
 import json
 import os
+import re
 import sys
 import urllib.request
 from datetime import date, datetime
@@ -29,6 +32,8 @@ ERRORS_URL = os.environ.get("BFS_BASE_URL", "https://bestfriendstock.com") + "/a
 DESK_MAX_DAYS = 12
 ERRORS_MAX_24H = 20
 MEMBERSHIP_MAX_DAYS = 330
+SECURITY_TXT = os.path.join(ROOT, "frontend", "public", ".well-known", "security.txt")
+SECURITY_WARN_DAYS = 45
 
 
 def check_holidays(today: date, known_years: set) -> list:
@@ -65,6 +70,17 @@ def check_errors(reports_24h, distinct_24h) -> list:
     return []
 
 
+def check_security_txt(today: date, text: str) -> list:
+    m = re.search(r"^Expires:\s*(\d{4}-\d{2}-\d{2})", text, re.M)
+    if not m:
+        return ["frontend/public/.well-known/security.txt has no Expires line (RFC 9116 requires one)"]
+    left = (date.fromisoformat(m.group(1)) - today).days
+    if left < SECURITY_WARN_DAYS:
+        return [f"security.txt {'expired' if left < 0 else 'expires'} on {m.group(1)}: put a new Expires date (under a year ahead) "
+                "in frontend/public/.well-known/security.txt and deploy"]
+    return []
+
+
 def load_holiday_years():
     spec = importlib.util.spec_from_file_location("us_calendar", os.path.join(ROOT, "backend", "services", "us_calendar.py"))
     mod = importlib.util.module_from_spec(spec)
@@ -93,6 +109,11 @@ def main() -> int:
     except Exception as e:
         problems["errors"] = []
         print("errors check skipped:", str(e)[:100], file=sys.stderr)
+    try:
+        with open(SECURITY_TXT, encoding="utf-8") as fh:
+            problems["security"] = check_security_txt(today, fh.read())
+    except OSError:
+        problems["security"] = ["frontend/public/.well-known/security.txt is missing"]
     found = [m for v in problems.values() for m in v]
     if "--json" in sys.argv:
         print(json.dumps(problems, indent=1))

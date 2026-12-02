@@ -59,3 +59,21 @@
 .err-stack summary { cursor: pointer; }
 .err-stack pre { margin: 8px 0 0; padding: 10px 12px; overflow-x: auto; border-radius: 8px; background: var(--bg-primary); border: 1px solid var(--border-primary);
   font-family: var(--mono, monospace); font-size: 12px; line-height: 1.5; color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; }
+
+/* "Page not found" (NotFoundPage.jsx): one column on the page background, the site's tokens */
+.nf { min-height: 100vh; max-width: 560px; margin: 0 auto; padding: 48px 20px 64px; color: var(--text-primary); font-family: var(--sans); }
+.nf-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text-primary); font-size: 17px; font-weight: 600; text-decoration: none; }
+.nf-brand img { height: 36px; width: auto; }
+:root[data-theme="dark"] .nf-brand img { filter: brightness(0) invert(1); }
+.nf-code { margin: 72px 0 0; font-family: var(--mono, ui-monospace, monospace); font-size: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nf h1 { margin: 8px 0 0; font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
+.nf-lead { margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: var(--text-secondary); }
+.nf-path { margin: 20px 0 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-muted); }
+.nf-path code { padding: 8px 12px; border: 1px solid var(--border-primary); border-radius: 8px; background: var(--card-bg); font-family: var(--mono, ui-monospace, monospace);
+  font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.nf-home { display: inline-block; margin-top: 28px; padding: 10px 20px; border-radius: 10px; background: var(--accent-fill, #2563eb); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; }
+.nf-more { margin: 36px 0 8px; font-size: 13px; color: var(--text-muted); }
+.nf-links { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.nf-links a { color: var(--accent-blue); text-underline-offset: 3px; }
+.nf a:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 3px; border-radius: 4px; }
+@media (max-width: 640px) { .nf { padding-top: 28px; } .nf-code { margin-top: 48px; } .nf h1 { font-size: 24px; } }
