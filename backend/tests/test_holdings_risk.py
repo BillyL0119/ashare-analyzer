@@ -1,0 +1,95 @@
+"""Risk of real holdings (services/holdings_risk.py) and the Monte Carlo / timing notes of the pre-trade check."""
+from datetime import date, timedelta
+
+import numpy as np
+import pytest
+
+from services import holdings_risk as HR
+
+
+def make_history(seed=3, years=8):
+    """Fake daily closes for SPY and a few stocks: CALM follows the market gently, WILD three times as hard, NEW listed
+    two months ago. The 2020 crash is put into the market by hand so the replay has something to find."""
+    rng = np.random.default_rng(seed)
+    days, d = [], date(2026, 11, 27)
+    while len(days) < years * 252:
+        if d.weekday() < 5:
+            days.append(d.isoformat())
+        d -= timedelta(days=1)
+    days.reverse()
+    T = len(days)
+    m = rng.standard_normal(T) * 0.008 + 0.0003
+    crash = [k for k, x in enumerate(days) if "2020-02-20" <= x <= "2020-03-23"]
+    m[crash] = -0.02
+    own = {s: rng.standard_normal(T) * v for s, v in (("CALM", 0.006), ("WILD", 0.02), ("MID", 0.012), ("NEW", 0.015))}
+    beta = {"CALM": 0.5, "WILD": 2.0, "MID": 1.0, "NEW": 1.2}
+    rows = {"SPY": [{"date": x, "close": float(c)} for x, c in zip(days, 400 * np.exp(np.cumsum(m)))]}
+    for s in own:
+        closes = 50 * np.exp(np.cumsum(beta[s] * m + own[s]))
+        keep = range(T - 45, T) if s == "NEW" else range(T)
+        rows[s] = [{"date": days[k], "close": float(closes[k])} for k in keep]
+    return lambda sym: rows.get(sym, [])
+
+
+def test_analyse_holdings():
+    hist = make_history()
+    out = HR.analyse({"CALM": 5000, "WILD": 5000}, 0.0, hist, n=2000)
+    assert out["as_of"] == "2026-11-27" and out["window_days"] == 756
+    by = {h["ticker"]: h for h in out["holdings"]}
+    assert by["WILD"]["beta"] > 1.5 > 0.8 > by["CALM"]["beta"]
+    assert by["WILD"]["tail_share"] > 75 and abs(by["WILD"]["tail_share"] + by["CALM"]["tail_share"] - 100) < 0.5
+    assert out["risk"]["horizons"]["252"]["p5"] < out["index"]["horizons"]["252"]["p5"]       # riskier than SPY alone
+    # half in cash: about half the risk, and the cash share is reported
+    half = HR.analyse({"CALM": 5000, "WILD": 5000}, 10000.0, hist, n=2000)
+    assert half["risk"]["cash_pct"] == 50
+    assert half["risk"]["worst_drop"]["bad"] > out["risk"]["worst_drop"]["bad"] * 0.65
+    # the 2020 replay: the market fell about a third, the high-beta mix more
+    covid = next(s for s in out["stress"] if s["name"] == "covid_2020")
+    assert covid["stocks"] == 2 and -45 < covid["index"] < -25 and covid["portfolio"] < covid["index"]
+    assert out["calibration"]["starts"] == 263
+    with pytest.raises(HR.RiskError):
+        HR.analyse({}, 100.0, hist)
+    with pytest.raises(HR.RiskError):
+        HR.analyse({"CALM": 100.0}, 0.0, lambda s: [])
+
+
+def test_a_new_listing_is_counted_as_risky_and_left_out_of_old_crashes():
+    out = HR.analyse({"CALM": 6000, "NEW": 4000}, 0.0, make_history(), n=1500)
+    new = next(h for h in out["holdings"] if h["ticker"] == "NEW")
+    assert new["short_history"] and new["beta"] == 1.3
+    covid = next(s for s in out["stress"] if s["name"] == "covid_2020")
+    assert covid["stocks"] == 1 and covid["of"] == 2 and "portfolio" in covid               # 60% of the money existed then
+    only_new = HR.analyse({"MID": 1000, "NEW": 9000}, 0.0, make_history(), n=1500)
+    assert "portfolio" not in next(s for s in only_new["stress"] if s["name"] == "covid_2020")
+
+
+def test_compare_a_buy_before_and_after():
+    hist = make_history()
+    wild = HR.compare({"CALM": 8000}, 4000.0, "WILD", 4000.0, hist)
+    calm = HR.compare({"CALM": 8000}, 4000.0, "MID", 4000.0, hist)
+    assert wild["after"]["p5"] < calm["after"]["p5"] < wild["before"]["p5"] == calm["before"]["p5"]
+    assert wild["after"]["drop"] < wild["before"]["drop"]
+    assert wild["weight"] == pytest.approx(33.3, abs=0.1) and wild["tail_share"] > 55
+    first = HR.compare({}, 5000.0, "MID", 2500.0, hist)                                       # the account's first buy
+    assert first["before"]["p5"] == 0 and first["after"]["p5"] < 0 and first["tail_share"] == 100
+    for bad in (dict(symbol="WILD", cost=9000.0), dict(symbol="NEW", cost=1000.0), dict(symbol="NOPE", cost=1000.0)):
+        with pytest.raises(HR.RiskError):
+            HR.compare({"CALM": 8000}, 4000.0, bad["symbol"], bad["cost"], hist)
+
+
+def test_timing_notes_are_information_only():
+    pytest.importorskip("fastapi.testclient")
+    from routers.journal import trade_notes
+    ranking = [{"ticker": "AAA", "rank": 1, "top": True, "keep": True, "metrics": {},
+                "timing": {"ma_gap": -4.2, "pair": {"ticker": "BBB", "corr": 0.81, "z": 2.4}}},
+               {"ticker": "BBB", "rank": 2, "top": True, "keep": True, "metrics": {},
+                "timing": {"ma_gap": 6.0, "pair": {"ticker": "AAA", "corr": 0.81, "z": -2.4}}}]
+    entries = [{"id": "1", "type": "deposit", "date": "2026-11-02", "amount": 10000.0}]
+    notes = trade_notes(entries, {"type": "buy", "ticker": "AAA", "shares": 10, "price": 50.0}, ranking, {}, {}, None, "2026-12-01")
+    codes = {n["code"]: n for n in notes}
+    assert codes["level"]["grade"] == "A"                                                   # the grade is unchanged
+    assert codes["ma_below"] == {"code": "ma_below", "level": "info", "pct": -4.2}
+    assert codes["pair_rich"]["with"] == "BBB" and codes["pair_rich"]["level"] == "info"
+    other = {n["code"] for n in trade_notes(entries, {"type": "buy", "ticker": "BBB", "shares": 10, "price": 50.0},
+                                            ranking, {}, {}, None, "2026-12-01")}
+    assert "ma_below" not in other and "pair_rich" not in other

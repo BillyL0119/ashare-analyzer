@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import useCompareStore from '../../store/compareStore'
 import { FLAG_NOTE, SECTOR_ZH, T, flagTags, reasons, risks } from './simpleText'
+import PortfolioRisk from './PortfolioRisk'
 import SplitTrend from './SplitTrend'
 import { partsNow, splitSummary } from './splitText'
 
@@ -70,6 +71,8 @@ export default function SimpleView({ d, lang }) {
           <button type="button" className="qd-btn qd-btn-quiet" onClick={() => setAll((x) => !x)}>{all ? L.less : L.more}</button>
         )}
       </section>
+
+      {d.portfolio_risk && <PortfolioRisk data={d.portfolio_risk} lang={zh ? 'zh' : 'en'} kind="model" />}
 
       <section className="qp-card" aria-label={L.howTitle}>
         <div className="qp-head"><div>

@@ -438,6 +438,48 @@ def rule_review_done(ident: dict = Depends(auth.require_admin)):
     return {"ok": True, "rule_reviews": reviews}
 
 
+# ── 组合风险 (portfolio Monte Carlo on the real holdings; services/holdings_risk.py) ─────────────────────
+_risk_cache: dict = {}
+_risk_lock = threading.Lock()
+
+
+def _history(sym):
+    from services import nasdaq
+    return nasdaq.daily_history(sym)
+
+
+def _account(entries):
+    """({symbol: value at current prices}, cash) of the journal's account."""
+    lg = J.ledger(entries)
+    prices = _prices(sorted(lg["positions"]))
+    return {s: p["shares"] * (prices.get(s) or p["cost"] / p["shares"]) for s, p in lg["positions"].items()}, lg["cash"]
+
+
+@journal_router.get("/risk")
+def holdings_risk(ident: dict = Depends(auth.require_admin)):
+    """Ranges, worst drop, each holding's share of the bad cases and the crash replays for the current holdings."""
+    from services import holdings_risk as HR
+    try:
+        positions, cash = _account(_read(ident))
+    except J.JournalError:
+        positions, cash = {}, 0.0
+    if not positions:
+        return JSONResponse({"empty": True}, headers={"Cache-Control": "no-store"})
+    key = json.dumps([sorted((s, round(v, -1)) for s, v in positions.items()), round(cash, -1), _us_today().isoformat()])
+    with _risk_lock:
+        hit = _risk_cache.get(key)
+    if hit is None:
+        try:
+            hit = HR.analyse(positions, cash, _history)
+        except HR.RiskError as e:
+            return JSONResponse({"empty": True, "reason": str(e)}, headers={"Cache-Control": "no-store"})
+        with _risk_lock:
+            if len(_risk_cache) >= 8:
+                _risk_cache.clear()
+            _risk_cache[key] = hit
+    return JSONResponse(hit, headers={"Cache-Control": "no-store"})
+
+
 # ── 买入前检查 (notes shown under the form before a trade is saved; they never block it) ─────────────────
 
 def _sector_of(sym, ranking_row, gics):
@@ -475,6 +517,14 @@ def trade_notes(entries, trade, ranking, prices, gics, earnings=None, today=None
                 notes.append({"code": "short", "level": "warn", "pct": m["short_pct"]})
             if m.get("return_1y") is not None and (m["return_1y"] >= 60 or m["return_1y"] <= -30):
                 notes.append({"code": "big_move", "level": "info", "pct": m["return_1y"]})
+            # moving-average state and the spread against the closest peer: both failed the desk's one-off test
+            # (research/timing_study.py), so they are shown as information and never change the grade
+            tm = r.get("timing") or {}
+            if tm.get("ma_gap") is not None and tm["ma_gap"] < 0:
+                notes.append({"code": "ma_below", "level": "info", "pct": tm["ma_gap"]})
+            pair = tm.get("pair")
+            if pair and pair.get("z") is not None and pair["z"] >= 2:
+                notes.append({"code": "pair_rich", "level": "info", "with": pair["ticker"], "z": pair["z"], "corr": pair["corr"]})
         if earnings and earnings.get("date") and today:
             days = (date.fromisoformat(earnings["date"]) - date.fromisoformat(today)).days
             if 0 <= days <= 14:
@@ -553,6 +603,15 @@ def check_trade(body: dict = Body(...), ident: dict = Depends(auth.require_admin
             earnings = None
     notes = trade_notes(entries, {"type": t, "ticker": sym, "shares": shares, "price": price, "fee": fee,
                                   "tag": body.get("tag")}, ranking, prices, gics, earnings, _us_today().isoformat())
+    if t == "buy":
+        try:
+            from services import holdings_risk as HR
+            values = {s_: p["shares"] * (prices.get(s_) or p["cost"] / p["shares"]) for s_, p in lg["positions"].items()}
+            cmp = HR.compare(values, lg["cash"], sym, shares * price + fee, _history)
+            heavy = cmp["tail_share"] is not None and cmp["tail_share"] >= 35 and cmp["weight"] < cmp["tail_share"] - 5
+            notes.append({"code": "mc_risk", "level": "warn" if heavy else "info", **cmp})
+        except Exception:                      # no history, no cash for it, the feed down: the other notes still stand
+            pass
     from services.rebalance import BROKERS
     fx = BROKERS[_settings(_read_doc(ident))["broker"]]["fx_pct"]
     if fx:

@@ -169,6 +169,11 @@ def build():
     # shown next to the ranking only (research/quality_flags.py): profits far above the company's own normal
     from research.quality_flags import load as quality_flags
     qflags = quality_flags([str(P.tickers[j]) for j in order], latest["date"])
+    # shown next to the rating only: moving-average state and the spread against the closest same-sector partner.
+    # Both failed the one-off test in research/timing_study.py, so neither changes a rank.
+    from research.timing_signals import ma_ratio, pair_signal
+    ma_gap = ma_ratio(adj, i)
+    pair_z, pair_with, pair_corr = pair_signal(adj, i, large, codes)
     rows = []
     for rank, j in enumerate(order, 1):
         ey = raw["earnings_yield"][j]
@@ -187,6 +192,9 @@ def build():
                         "short_pct": r(short_pct[j], 1) if 0 <= short_pct[j] < 200 else None,
                         "days_to_cover": r(days_cover[j], 1)},
             "flags": qflags.get(str(P.tickers[j]), []),
+            "timing": {"ma_gap": r(ma_gap[j] * 100, 1),
+                       "pair": {"ticker": str(P.tickers[pair_with[j]]), "corr": r(pair_corr[j], 2), "z": r(pair_z[j], 2)}
+                       if pair_with[j] >= 0 else None},
         })
 
     # large caps the model cannot score (e.g. a new listing with no quarterly report as a public company yet: the
@@ -214,6 +222,17 @@ def build():
     from research.trend_split import split_state
     split, invested_by_day = split_state(P)
     split["results"] = load_report("trend_split.json")
+    from research.portfolio_risk import build as risk_build
+    from research.sharadar_data import COMPACT
+    from research.trend_timing import daily_index
+    bills = tbill_annual()
+    risk = risk_build(P, order[:TOP_N], daily_index(P, np.load(os.path.join(COMPACT, "valuation_monthly.npz"))),
+                      invested_share=split["fraction_now"], cash_rate=bills[max(bills)] / 100)
+    from services.portfolio_mc import CALIBRATION
+    risk["calibration"] = CALIBRATION                       # research/portfolio_mc_study.py, as the server shows it
+    share = {h["ticker"]: h for h in risk["holdings"]}
+    for row in rows[:TOP_N]:
+        row["risk"] = {k: share[row["ticker"]][k] for k in ("tail_share", "vol", "beta")}
     live = live_update(as_of, rows, P, list(lv), dates, tbill_annual(), top_n=TOP_N,
                        keep_n=sum(1 for x in rows if x["keep"]), invested_by_day=invested_by_day)
     factor_rec = {}
@@ -243,6 +262,8 @@ def build():
         "portfolio": report,
         "validation": validation(),
         "rating": load_report("rating_study.json"),
+        "portfolio_risk": risk,
+        "timing": load_report("timing_study.json"),
         "live": live,
         "short_interest": {"settlement_date": short_date, "high_pct": SHORT_HIGH_PCT,
                            "source": "FINRA equity short interest (public), counted 14 days after settlement"},

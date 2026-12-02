@@ -12,6 +12,7 @@ import '../quant/quant.css'
 import './journal.css'
 import JournalImport from './JournalImport'
 import RebalancePlan from './RebalancePlan'
+import PortfolioRisk from '../quant/PortfolioRisk'
 import { FLAG_TAG } from '../quant/simpleText'
 
 // "我的投资记录": the admin's own real trades, with the reason for each, compared with the S&P 500.
@@ -65,6 +66,9 @@ const S = {
       fx_fee: (n) => `你设置的是 Wealthsimple 加元账户：这笔要付约 ${n.pct}% 的换汇费（约 $${n.fee.toLocaleString('en-US')}）。卖出后如果换回加元，还会再付一次。`,
       profit_peak: (n) => `利润可能处在高位：${n.flags.map((f) => FLAG_TAG.zh[f.code]?.(f)).filter(Boolean).join('；')}。研究台按最近一年的利润认为它便宜，如果这是一次性收入或周期高点，利润回落后它就不再便宜。买之前查一下原因。`,
       selling_at_loss: (n) => `现在比你的成本低 ${Math.abs(n.pct)}%。亏损时卖出不一定错，写清楚理由：是判断错了，还是害怕？`,
+      mc_risk: (n) => `组合风险（模拟）：买完后账户一年的坏情况从 ${n.before.p5}% 变成 ${n.after.p5}%，年内最深回撤的坏情况从 ${n.before.drop}% 变成 ${n.after.drop}%。它会占账户 ${n.weight}%，在最差的年份里承担 ${n.tail_share}% 的亏损（β ${n.beta}，年波动 ${n.vol}%）。`,
+      ma_below: (n) => `参考：它的 50 日均线在 200 日均线下方 ${Math.abs(n.pct)}%（“死叉”状态）。这个信号在检验里没有通过，不是规则的一部分。`,
+      pair_rich: (n) => `参考：它比走势最像的同行 ${n.with} 贵 ${n.z} 个标准差，是少见的偏离。这个信号在检验里没有通过，不是规则的一部分。`,
     },
     disclaimer: '这是记录和复盘工具，不是投资建议。收益按"时间加权"计算：存钱取钱不算赚亏。行情来自 Nasdaq 和腾讯，可能有延迟。',
   },
@@ -110,6 +114,9 @@ const S = {
       fx_fee: (n) => `Set to a Wealthsimple CAD account: this trade pays about ${n.pct}% to convert currency (about $${n.fee.toLocaleString('en-US')}), and again when the proceeds go back to CAD.`,
       profit_peak: (n) => `Profits may be at a peak: ${n.flags.map((f) => FLAG_TAG.en[f.code]?.(f)).filter(Boolean).join('; ')}. The desk calls it cheap on last year's profits; if they were one-off or a cyclical high, it stops being cheap when they fall back. Check why before buying.`,
       selling_at_loss: (n) => `${Math.abs(n.pct)}% below your cost. Selling at a loss can be right; write down whether the idea was wrong or it is fear.`,
+      mc_risk: (n) => `Portfolio risk (simulated): after this the account’s one-year bad case goes from ${n.before.p5}% to ${n.after.p5}%, and the bad case for the deepest drop from ${n.before.drop}% to ${n.after.drop}%. It would be ${n.weight}% of the account and carry ${n.tail_share}% of the loss in the worst years (β ${n.beta}, yearly volatility ${n.vol}%).`,
+      ma_below: (n) => `For reference: its 50-day average is ${Math.abs(n.pct)}% below its 200-day average (the “death cross” state). This signal did not pass the desk’s test and is not part of the rule.`,
+      pair_rich: (n) => `For reference: it is ${n.z} standard deviations rich against ${n.with}, the peer it moves most like; an unusual gap. This signal did not pass the desk’s test and is not part of the rule.`,
     },
     disclaimer: 'A record-keeping and review tool, not investment advice. Returns are time-weighted: deposits and withdrawals are not gains or losses. Prices from Nasdaq and Tencent, possibly delayed.',
   },
@@ -243,6 +250,16 @@ export default function JournalPage({ lang, onOpenAuth }) {
     } catch { setState('failed') }
   }, [authLoading, token, call])
   useEffect(() => { load() }, [load])
+  // Monte Carlo on the current holdings (a few seconds on the server, so it loads after the page)
+  const [risk, setRisk] = useState({ state: 'loading', data: null })
+  const holdingsKey = (data?.summary?.holdings || []).map((h) => `${h.ticker}:${h.shares}`).join(',')
+  useEffect(() => {
+    if (!holdingsKey) return undefined
+    let live = true
+    call('/risk').then(async (r) => { if (live) setRisk(r.ok ? { state: 'ok', data: await r.json() } : { state: 'failed', data: null }) })
+      .catch(() => { if (live) setRisk({ state: 'failed', data: null }) })
+    return () => { live = false }
+  }, [call, holdingsKey])
 
   const save = async (f) => {
     setBusy(true); setError('')
@@ -353,6 +370,8 @@ export default function JournalPage({ lang, onOpenAuth }) {
           )}
         </>
       )}
+
+      {holdingsKey && <PortfolioRisk data={risk.data} state={risk.state} lang={lang} kind="account" />}
 
       <RebalancePlan call={call} lang={lang} onReviewed={load} onRecord={(f) => {
         setEditing(null); setError(''); setDraft({ ...BLANK, date: today(), ...f }); setFormKey((k) => k + 1)

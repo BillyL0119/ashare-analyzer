@@ -6,6 +6,7 @@ import { setUIOverride } from '../../utils/device'
 import { T, SECTOR_ZH, STALE, flagTags, reasons, risks, staleDays } from '../../components/quant/simpleText'
 import SplitTrend from '../../components/quant/SplitTrend'
 import StockRating from '../../components/quant/StockRating'
+import PortfolioRisk from '../../components/quant/PortfolioRisk'
 import { partsNow, splitSummary } from '../../components/quant/splitText'
 import '../../components/factors/factors.css'
 import '../../components/quant/quant.css'
@@ -99,6 +100,7 @@ export default function Quant() {
         <p><i className="mq-dot" />{L.honest}</p>
       </div>
       {t.split && <div className="m-card"><SplitTrend split={t.split} live={t.split.live} reviewAfter={d.live?.next_review_after} zh={zh} /></div>}
+      {d.portfolio_risk && <div className="m-card mq-risk"><PortfolioRisk data={d.portfolio_risk} lang={zh ? 'zh' : 'en'} kind="model" bare /></div>}
 
       <div className="m-sec"><span>{L.listTitle}</span></div>
       <p className="m-muted mq-note">{L.listSub}</p>

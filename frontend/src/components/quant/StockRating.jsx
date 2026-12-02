@@ -4,6 +4,7 @@ import useCompareStore from '../../store/compareStore'
 import { FLAG_NOTE, SECTOR_ZH, T, flagTags, reasons, risks } from './simpleText'
 import { splitSummary } from './splitText'
 import { RT, WEAK, findStocks, levelOf } from './ratingText'
+import { TIMING, timingVerdict } from './timingText'
 
 // "单只股票评级": type a ticker or name, get the desk rule's level (A-D) for it, marked as a long-term rating, with
 // how stocks of that level did at 1 / 3 / 6 / 12 months. Shown at the top of the desk in both modes and on the phone.
@@ -33,8 +34,9 @@ export default function StockRating({ d, lang }) {
     setRow(found.length === 1 ? found[0] : null)
     setChoices(found.length > 1 ? found : [])
   }
-  const open = (r) => {
+  const open = (r, view) => {
     useCompareStore.getState().switchMarketAndAddSymbol('us', { code: r.ticker, name: r.name || r.ticker })
+    if (view) useCompareStore.getState().setViewMode(view)
     navigate(`/stock/us/${encodeURIComponent(r.ticker)}`)
   }
 
@@ -43,6 +45,8 @@ export default function StockRating({ d, lang }) {
   const weak = row ? Object.entries(row.factors || {}).filter(([, v]) => v != null && v <= 15)
     .sort((a, b) => a[1] - b[1]).slice(0, 3).map(([f]) => WEAK[zh ? 'zh' : 'en'][f]).filter(Boolean) : []
   const res = study?.results || {}
+  const TM = TIMING[zh ? 'zh' : 'en']
+  const verdict = timingVerdict(d.timing)
   const oneMonth = res['1'] || {}
 
   return (
@@ -109,6 +113,19 @@ export default function StockRating({ d, lang }) {
           </div>
           {row.flags?.length > 0 && (
             <p className="qd-foot">{FLAG_NOTE[zh ? 'zh' : 'en'](d.ranking.filter((r) => r.top && r.flags?.length).length, d.ranking.filter((r) => r.top).length)}</p>
+          )}
+
+          {row.timing && (
+            <div className="qr-timing">
+              <h4>{TM.title}</h4>
+              <ul>
+                {row.risk?.tail_share != null && <li>{TM.risk(row.risk)}</li>}
+                <li>{row.timing.ma_gap != null ? TM.ma(row.timing.ma_gap) : TM.maNone}</li>
+                <li>{row.timing.pair ? TM.pair(row.timing.pair) : TM.pairNone}</li>
+              </ul>
+              {verdict && <p>{TM.note(verdict)}</p>}
+              <button type="button" className="qr-open" onClick={() => open(row, 'backtest')}>{TM.backtest} →</button>
+            </div>
           )}
 
           {hold && (

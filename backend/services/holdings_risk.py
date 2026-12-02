@@ -1,0 +1,117 @@
+"""
+Risk of the journal's real holdings (routers/journal.py): the portfolio Monte Carlo of services/portfolio_mc.py on
+the stocks actually held, at their current weights, with SPY as the market.
+
+  analyse()   ranges for 1-12 months, the worst drop inside a year, each holding's share of the bad cases, SPY alone
+              for comparison, and a replay of the 2020 crash and the 2022 bear market with today's holdings (the price
+              history here goes back ten years, so 2008 is out of reach; the desk's card has it for the model's 50).
+  compare()   before a buy: the bad case with and without it, on the same simulated days, so the difference is the
+              trade alone.
+
+`history(symbol)` returns [{"date": "YYYY-MM-DD", "close": float}, ...] oldest first (services.nasdaq.daily_history:
+split-adjusted, ten years). Cash is counted at no return: uninvested brokerage cash earns close to nothing.
+"""
+import numpy as np
+
+from services import portfolio_mc as pmc
+
+MARKET = "SPY"
+STRESS = (("covid_2020", "2020-02-19", "2020-03-23"), ("bear_2022", "2022-01-03", "2022-10-12"))
+MAX_HOLDINGS = 60
+PATHS = 4000
+
+
+class RiskError(ValueError):
+    pass
+
+
+def _matrix(symbols, history):
+    """(days, prices: len(days) x len(symbols) with NaN where a stock has no bar, market closes) on SPY's days."""
+    mkt = history(MARKET) or []
+    if len(mkt) < pmc.MIN_OBS + 1:
+        raise RiskError("no market history")
+    days = [r["date"] for r in mkt]
+    row = {d: k for k, d in enumerate(days)}
+    P = np.full((len(days), len(symbols)), np.nan)
+    for j, s in enumerate(symbols):
+        for r in history(s) or []:
+            k = row.get(r["date"])
+            if k is not None and r.get("close"):
+                P[k, j] = r["close"]
+    return days, P, np.array([r["close"] for r in mkt], dtype=float)
+
+
+def _fit(symbols, history):
+    days, P, m = _matrix(symbols, history)
+    R = pmc.log_return_matrix(P[-(pmc.WINDOW + 1):])
+    Rm = pmc.log_return_matrix(m[-(pmc.WINDOW + 1):])[:, 0]
+    seed = int(days[-1].replace("-", ""))
+    return days, P, m, R, Rm, seed, pmc.fit(R, "us", Rm, seed)
+
+
+def _stress(days, P, m, weights):
+    """Deepest drop inside each episode of today's holdings at today's stock weights (cash left out), and SPY's."""
+    out = []
+    w = np.asarray(weights, dtype=float)
+    for name, start, end in STRESS:
+        a = next((k for k, d in enumerate(days) if d >= start), None)
+        b = next((k for k in range(len(days) - 1, -1, -1) if days[k] <= end), None)
+        if a is None or b is None or a >= b or days[0] > start:                 # the history starts after the episode began
+            continue
+        have = np.isfinite(P[a]) & (w > 0)
+        row = {"name": name, "from": days[a], "to": days[b], "stocks": int(have.sum()), "of": int((w > 0).sum()),
+               "index": pmc.pct(pmc.deepest_drop(m[a: b + 1]))}
+        if have.any() and w[have].sum() >= 0.5 * w.sum():                        # at least half the money existed then
+            seg = P[a: b + 1][:, have].copy()
+            for t in range(1, len(seg)):
+                bad = ~np.isfinite(seg[t])
+                seg[t, bad] = seg[t - 1, bad]
+            row["portfolio"] = pmc.pct(pmc.deepest_drop((seg / seg[0]) @ (w[have] / w[have].sum())))
+        out.append(row)
+    return out
+
+
+def analyse(positions: dict, cash: float, history, n: int = PATHS) -> dict:
+    """positions: {symbol: value in dollars}; cash in dollars."""
+    symbols = sorted(s for s, v in positions.items() if v > 0)
+    if not symbols:
+        raise RiskError("no holdings")
+    if len(symbols) > MAX_HOLDINGS:
+        raise RiskError("too many holdings")
+    days, P, m, R, Rm, seed, fits = _fit(symbols, history)
+    values = np.array([positions[s] for s in symbols], dtype=float)
+    cash = max(0.0, float(cash))
+    sim = pmc.simulate(R, values, cash=cash, n=n, seed=seed, fits=fits)
+    out = {"as_of": days[-1], "paths": n, "window_days": int(fits["T"]), "risk": pmc.summary(sim),
+           "index": pmc.summary(pmc.simulate(Rm[:, None], [1.0], n=n, seed=seed)),
+           "spread": {"average_stock_vol": pmc.pct(sim["weighted_vol"] / max(1e-9, 1 - sim["cash"])),
+                      "portfolio_vol": pmc.pct(sim["portfolio_vol"]),
+                      "average_correlation": None if sim["avg_correlation"] is None else round(sim["avg_correlation"], 2)},
+           "holdings": sorted(({"ticker": s, "weight": pmc.pct(h["weight"]), "tail_share": pmc.pct(h["tail_share"]),
+                                "vol": pmc.pct(h["vol"], 0), "beta": round(h["beta"], 2), "short_history": h["proxy"]}
+                               for s, h in zip(symbols, sim["holdings"])), key=lambda x: -(x["tail_share"] or 0)),
+           "stress": _stress(days, P, m, values), "calibration": pmc.CALIBRATION}
+    return out
+
+
+def compare(positions: dict, cash: float, symbol: str, cost: float, history, n: int = 3000) -> dict:
+    """The account before and after buying `cost` dollars of `symbol` out of cash: the 12-month bad case (5th
+    percentile), the bad-case worst drop, and the stock's weight and share of the bad cases afterwards."""
+    held = {s: v for s, v in positions.items() if v > 0}
+    symbols = sorted(set(held) | {symbol})
+    if len(symbols) > MAX_HOLDINGS or cost <= 0 or cost > cash + 0.01:
+        raise RiskError("not comparable")
+    days, P, m, R, Rm, seed, fits = _fit(symbols, history)
+    j = symbols.index(symbol)
+    if fits["proxy"][j]:
+        raise RiskError("not enough history for the stock")
+    before = np.array([held.get(s, 0.0) for s in symbols])
+    after = before.copy()
+    after[j] += cost
+    a = pmc.simulate(R, before, cash=cash, n=n, seed=seed, fits=fits)
+    b = pmc.simulate(R, after, cash=max(0.0, cash - cost), n=n, seed=seed, fits=fits)
+    h = b["holdings"][j]
+    return {"before": {"p5": pmc.pct(a["horizons"]["252"]["pct"]["5"]), "drop": pmc.pct(a["drawdown"]["5"])},
+            "after": {"p5": pmc.pct(b["horizons"]["252"]["pct"]["5"]), "drop": pmc.pct(b["drawdown"]["5"])},
+            "weight": pmc.pct(h["weight"]), "tail_share": pmc.pct(h["tail_share"]), "beta": round(h["beta"], 2),
+            "vol": pmc.pct(h["vol"], 0)}

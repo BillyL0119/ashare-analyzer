@@ -1,0 +1,71 @@
+// Words for the portfolio risk card (PortfolioRisk.jsx): the desk's model portfolio and the journal's real holdings.
+// The numbers come from services/portfolio_mc.py; nothing here is a forecast or advice.
+
+export const RISK = {
+  zh: {
+    title: { model: '组合风险（蒙特卡洛模拟）', account: '我的持仓风险（蒙特卡洛模拟）' },
+    sub: {
+      model: (n, paths) => `把模型现在选的 ${n} 只股票各买一份、拿着不动，模拟 ${paths.toLocaleString('en-US')} 种未来。给的是范围，不是预测。`,
+      account: (paths) => `按你现在的持仓和现金比例，模拟 ${paths.toLocaleString('en-US')} 种未来。给的是范围，不是预测。`,
+    },
+    k1: '一年后的坏情况', k1note: '20 次里最差的那 1 次', k2: '年内最深回撤的坏情况', k2note: '从高点跌下来最多多少',
+    k3: '一年后亏钱的可能', k3note: (mid) => `中间情况 ${mid}`,
+    basis: { now: (cash) => `按趋势规则现在的仓位算：${100 - cash}% 股票，${cash}% 现金`, full: '按全部买成股票算', account: (cash) => (cash ? `含 ${cash}% 现金` : '全部是股票') },
+    chartLabel: '未来一年组合价值的可能范围', axisMonths: (n) => `${n} 个月`,
+    chartNote: '深色带：一半的情况落在里面；浅色带：九成的情况落在里面；线：中间情况。',
+    months: { 21: '1 个月', 63: '3 个月', 126: '6 个月', 252: '12 个月' },
+    hzCols: ['多久以后', '坏情况', '一般范围（一半的情况）', '中间', '好情况'],
+    cmpTitle: '和别的拿法比（一年后）',
+    cmpCols: ['', '坏情况', '中间', '好情况', '年内最深回撤（坏情况）', '亏钱的可能'],
+    rows: { now: (cash) => `模型 ${100 - cash}% + 现金 ${cash}%（现在）`, full: '模型 50 只，全部买入', index: '只买大盘指数', account: '我的持仓', spy: '只买标普 500（SPY）' },
+    stressTitle: '历史压力测试：同样这些股票放回当年',
+    stressSub: { model: '不靠模拟，直接看当年的真实价格。今天这 50 只都是活过那几年的公司，所以这个结果只会偏乐观。', account: '不靠模拟，直接看当年的真实价格（按现在的持仓比例）。价格记录只有十年，够不到 2008 年。' },
+    stressCols: ['那一次', '这个组合最深跌了', '大盘最深跌了', '当时已上市'],
+    stressName: { gfc_2008: '2008 金融危机', covid_2020: '2020 疫情崩盘', bear_2022: '2022 熊市' },
+    stressOf: (a, b) => `${a} / ${b} 只`, stressNone: '当时上市的太少，没法算',
+    shareTitle: '谁给组合带来的风险最多',
+    shareSub: { model: '每只股票占 2% 的钱。"占坏情况"是指：在最差的 5% 的年份里，亏的钱有多少来自它。', account: '"占坏情况"是指：在最差的 5% 的年份里，亏的钱有多少来自它。比"占资金"高很多，说明它的风险比它的仓位大。' },
+    shareCols: ['股票', '占资金', '占坏情况', '跟大盘的幅度（β）', '年波动'],
+    shortHistory: '上市不久，按高风险估算',
+    spread: (avg, port, corr) => `单只股票平均年波动 ${avg}%，放在一起是 ${port}%：分散确实有用，但股票之间平均相关 ${corr}，大盘一跌它们还是会一起跌。`,
+    calTitle: '这些范围准不准',
+    cal: (c) => `用 ${c.years} 年里 ${c.starts} 个起点回放检验过：1 到 3 个月的范围是准的（九成区间实际装住了 ${c.h['21'].in90}% 和 ${c.h['63'].in90}%）。一年的范围略偏乐观："坏情况"本该只有 5% 的年份被跌破，实际是 ${c.h['252'].below5}%；年内最深回撤超出"坏情况"的有 ${c.worst_drop_beyond_bad_case}%，主要是 2008 年。原因是模拟只看最近三年，三年里没有危机，它就想不出危机。所以把"坏情况"读成"至少可能这么差"，再看一眼上面的历史压力测试。`,
+    foot: '风险计算里每只股票都用同一个长期预期收益（每年约 10%），不因为过去涨得多就算它更安全。这是风险的估计，不是收益的承诺。',
+    loading: '正在模拟…', empty: '还没有持仓，记下第一笔买入后这里会显示组合风险。', failed: '暂时算不出来，请稍后再试。',
+  },
+  en: {
+    title: { model: 'Portfolio risk (Monte Carlo simulation)', account: 'Risk of my holdings (Monte Carlo simulation)' },
+    sub: {
+      model: (n, paths) => `Buy the model's current ${n} stocks in equal parts and hold them: ${paths.toLocaleString('en-US')} simulated futures. A range, not a forecast.`,
+      account: (paths) => `Your holdings and cash as they stand today: ${paths.toLocaleString('en-US')} simulated futures. A range, not a forecast.`,
+    },
+    k1: 'Bad case after a year', k1note: 'the worst 1 in 20', k2: 'Bad case for the deepest drop', k2note: 'largest fall from a high inside the year',
+    k3: 'Chance of a loss after a year', k3note: (mid) => `middle case ${mid}`,
+    basis: { now: (cash) => `At the trend rule's current position: ${100 - cash}% stocks, ${cash}% cash`, full: 'Fully invested in stocks', account: (cash) => (cash ? `Includes ${cash}% cash` : 'All in stocks') },
+    chartLabel: 'Possible range of the portfolio’s value over the next year', axisMonths: (n) => `${n} mo`,
+    chartNote: 'Dark band: half of the cases fall inside; light band: nine in ten; line: the middle case.',
+    months: { 21: '1 month', 63: '3 months', 126: '6 months', 252: '12 months' },
+    hzCols: ['After', 'Bad case', 'Usual range (half the cases)', 'Middle', 'Good case'],
+    cmpTitle: 'Compared with other ways to hold (after a year)',
+    cmpCols: ['', 'Bad case', 'Middle', 'Good case', 'Deepest drop (bad case)', 'Chance of a loss'],
+    rows: { now: (cash) => `Model ${100 - cash}% + cash ${cash}% (now)`, full: 'Model, 50 stocks, fully invested', index: 'The large-cap index alone', account: 'My holdings', spy: 'The S&P 500 alone (SPY)' },
+    stressTitle: 'Stress test: the same stocks put back into past crashes',
+    stressSub: { model: 'No simulation, the real prices of those years. Today’s 50 are companies that survived them, so this can only flatter.', account: 'No simulation, the real prices of those years at today’s weights. Prices go back ten years, so 2008 is out of reach.' },
+    stressCols: ['Episode', 'This portfolio’s deepest drop', 'The market’s deepest drop', 'Listed at the time'],
+    stressName: { gfc_2008: '2008 financial crisis', covid_2020: '2020 COVID crash', bear_2022: '2022 bear market' },
+    stressOf: (a, b) => `${a} of ${b}`, stressNone: 'too few were listed then',
+    shareTitle: 'Which holdings carry the most risk',
+    shareSub: { model: 'Each stock is 2% of the money. "Share of bad cases" is how much of the loss in the worst 5% of years comes from it.', account: '"Share of bad cases" is how much of the loss in the worst 5% of years comes from it. Far above its share of the money means its risk is larger than its position.' },
+    shareCols: ['Stock', 'Share of money', 'Share of bad cases', 'Moves with the market (β)', 'Yearly volatility'],
+    shortHistory: 'recently listed, counted as high risk',
+    spread: (avg, port, corr) => `One stock on its own swings about ${avg}% a year; held together they swing ${port}%. Spreading helps, but their average correlation is ${corr}: when the market falls they still fall together.`,
+    calTitle: 'How honest are these ranges',
+    cal: (c) => `Replayed from ${c.starts} start dates over ${c.years}: the 1 to 3 month ranges are accurate (the nine-in-ten band held ${c.h['21'].in90}% and ${c.h['63'].in90}% of real outcomes). The one-year range is a little optimistic: the "bad case" should be breached in 5% of years and was in ${c.h['252'].below5}%; the deepest drop went beyond its bad case in ${c.worst_drop_beyond_bad_case}%, mostly 2008. The simulation sees only the last three years, and three calm years cannot imagine a crisis. Read "bad case" as "it can be at least this bad", and look at the stress test above.`,
+    foot: 'Every stock gets the same long-run expected return here (about 10% a year); a stock is not counted as safer for having risen. This estimates risk; it promises no return.',
+    loading: 'Simulating…', empty: 'No holdings yet. After your first recorded buy the portfolio’s risk appears here.', failed: 'Could not compute it right now. Try again later.',
+  },
+}
+
+export const riskStrings = (lang) => RISK[lang === 'zh' ? 'zh' : 'en']
+
+export const signedPct = (x, digits = 1) => (x == null || !Number.isFinite(Number(x)) ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(digits)}%`)

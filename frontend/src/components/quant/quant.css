@@ -145,3 +145,37 @@
 /* "profit peak" tags (research/quality_flags.py): amber, softer than the red risk tags */
 .qd-tag.peak, .m-app .mq-tag.peak { color: #d9a441; }
 :root[data-theme="light"] .qd-tag.peak, :root[data-theme="light"] .m-app .mq-tag.peak { color: #a16207; }   /* AA on white */
+
+/* ── Portfolio risk card (PortfolioRisk.jsx) ── */
+.pr-basis { margin: 10px 0 0; font-size: 13px; color: var(--text-secondary); }
+.pr-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 6px; }
+.pr-keys > div { padding: 14px 16px; border: 1px solid var(--border-primary); border-radius: 12px; background: var(--bg-primary); }
+.pr-keys dt { font-size: 12px; color: var(--text-secondary); }
+.pr-keys dd { margin: 6px 0 0; font-size: 26px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.pr-keys dd.is-bad { color: var(--red-bright); }
+.pr-keys dd.pr-key-note { margin-top: 6px; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.pr-fan { display: block; width: 100%; max-width: 760px; height: auto; margin-top: 12px; }
+.pr-band-wide { fill: var(--accent-blue); opacity: 0.12; }
+.pr-band { fill: var(--accent-blue); opacity: 0.22; }
+.pr-mid { fill: none; stroke: var(--accent-blue); stroke-width: 2; }
+.pr-zero { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.7; }
+.pr-axis, .pr-end { font-size: 11px; fill: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pr-end.is-mid { fill: var(--text-primary); }
+.pr-chart-note { margin-top: 2px; }
+.pr-table td.neg { color: var(--red-bright); }
+.pr-table td.pos { color: var(--green-bright); }
+.pr-table tr.is-you td { background: var(--bg-hover); }
+.pr-table tr.is-you td:first-child { color: var(--text-primary); font-weight: 600; }
+.pr-h4 { margin-top: 22px; }
+.pr-sub { margin: -4px 0 8px; max-width: 90ch; line-height: 1.55; }
+.pr-flag { margin-left: 8px; font-size: 11px; color: var(--text-muted); font-weight: 400; }
+.pr-cal { margin-top: 0; }
+@media (max-width: 640px) {
+  .pr-keys { grid-template-columns: 1fr; gap: 8px; }
+  .pr-keys dd { font-size: 22px; }
+}
+/* timing lines on the rating card (information only) */
+.qr-timing { margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--border-primary); border-radius: 12px; }
+.qr-timing h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.qr-timing ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
+.qr-timing p { margin: 8px 0 0; font-size: 12px; line-height: 1.55; color: var(--text-muted); max-width: 90ch; }

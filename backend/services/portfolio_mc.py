@@ -1,0 +1,243 @@
+"""
+Monte Carlo risk of a whole portfolio (the quant desk's model portfolio, the journal's real holdings).
+
+The single-stock engine (services/monte_carlo.py) extended to many stocks held together:
+
+- Each stock's daily return is split into the part that follows the market (its beta times the market's return)
+  and its own part. The market has its own GJR-GARCH volatility, so a market-wide scare raises the volatility of
+  every holding at once and keeps it high, the way crashes actually unfold; each stock's own part has its own
+  GJR-GARCH on top. (Without a market series every stock is simulated whole, as on its own page.)
+- Each simulated day draws ONE past trading day and uses the market's shock and every stock's own shock of that
+  day (each rescaled by how volatile it was then). What moved together in the past moves together here, fat tails
+  included.
+- Every holding gets the same long-run expected return (the market's, PRIOR_ANNUAL): a risk number should not
+  reward a stock for having gone up. (The single-stock page mixes in a quarter of the stock's own past return.)
+- The portfolio is bought once and held (weights drift with prices); money not in stocks earns the cash rate.
+
+What comes out is a range, not a forecast: where the portfolio's value could be after 1, 3, 6 and 12 months, how
+deep the worst drop inside the year could go, and how much each holding adds to the bad cases. research/
+portfolio_mc_study.py replays it on 20 years of real portfolios to check that the ranges are honest; CALIBRATION
+below is what it measured.
+
+A stock with too little history to fit (a recent listing) is treated as a risky market-like holding (beta 1.3,
+twice the median own-variance, the other holdings' average own shock) rather than left out.
+"""
+from math import sqrt
+
+import numpy as np
+
+from services.monte_carlo import MAX_ABS_RETURN, PRIOR_ANNUAL, clean_mask, fit_garch
+
+HORIZONS = (21, 63, 126, 252)                 # trading days: 1, 3, 6, 12 months
+PCTS = (5, 10, 25, 50, 75, 90, 95)
+MIN_OBS = 120                                 # daily returns needed to fit a stock on its own history
+WINDOW = 756                                  # three years of trading days, as the single-stock engine uses
+TAIL = 0.05
+PROXY_BETA = 1.3
+
+# Printed by research/portfolio_mc_study.py (run 2026-12-02): 263 month-end starts 2005-2025, the desk's top 50 at each,
+# equal weight, bought and held. Share of real outcomes inside the P25-P75 and P5-P95 bands (ideal 50, 90), below the
+# 5% line (ideal 5), and of years whose deepest drop went beyond the simulated bad case (ideal 5). Yearly windows from
+# monthly starts overlap: about 20 independent years. 2008 is the miss: real drop about -50%, simulated bad case -27%
+# to -39% (three calm years cannot imagine a crisis; the stress replay next to it is there for that).
+CALIBRATION = {
+    "starts": 263, "years": "2005-2025",
+    "h": {"21": {"in50": 47, "in90": 89, "below5": 5.7}, "63": {"in50": 51, "in90": 93, "below5": 3.8},
+          "126": {"in50": 55, "in90": 92, "below5": 6.2}, "252": {"in50": 56, "in90": 88, "below5": 6.8}},
+    "worst_drop_beyond_bad_case": 10.8,
+    "from_2016": {"252": {"in50": 59, "in90": 92, "below5": 1.7}, "worst_drop_beyond_bad_case": 9.3},
+}
+
+
+def log_return_matrix(prices) -> np.ndarray:
+    """Daily log returns of aligned prices (rows = days, columns = stocks). NaN where a price is missing or the
+    move is a split-sized jump or a one-day bad tick."""
+    p = np.asarray(prices, dtype=float)
+    if p.ndim == 1:
+        p = p[:, None]
+    with np.errstate(all="ignore"):
+        r = np.diff(np.log(np.where(p > 0, p, np.nan)), axis=0)
+    for j in range(r.shape[1]):
+        col = r[:, j]
+        ok = np.isfinite(col)
+        keep = np.zeros(len(col), dtype=bool)
+        keep[ok] = clean_mask(col[ok])
+        col[~keep] = np.nan
+    return r
+
+
+def _place(z, ok, rng):
+    """Standardised shocks back on their days; a day without one gets one of the series' own, drawn at random."""
+    out = np.empty(len(ok))
+    out[ok] = z
+    gaps = np.where(~ok)[0]
+    if len(gaps):
+        out[gaps] = rng.choice(z, size=len(gaps))
+    return out
+
+
+def fit(R: np.ndarray, market: str = "us", market_returns=None, seed: int = 42) -> dict:
+    """Everything simulate() needs from the past: per stock its beta, the GARCH of its own part and that part's
+    shocks by day; the same for the market. R: T x N daily log returns (NaN allowed); market_returns: T values."""
+    rng = np.random.default_rng(seed)
+    R = np.asarray(R, dtype=float)
+    T, N = R.shape
+    out = {"T": T, "has_market": market_returns is not None}
+    m = None
+    if market_returns is not None:
+        m = np.asarray(market_returns, dtype=float).reshape(-1)
+        if len(m) != T:
+            raise ValueError("market returns do not line up with the holdings")
+        okm = np.isfinite(m)
+        if okm.sum() < MIN_OBS:
+            raise ValueError("not enough market history")
+        fm = fit_garch(m[okm])
+        out.update(Zm=_place(fm["z"], okm, rng), par_m=(fm["alpha"], fm["gamma"], fm["beta"], fm["omega"], fm["var_next"]),
+                   var_m=fm["var_lr"])
+    Z = np.full((T, N), np.nan)
+    par = np.zeros((N, 5))                    # alpha, gamma, beta, omega, var_next of the stock's own part
+    beta, var_own = np.zeros(N), np.zeros(N)
+    proxy = np.zeros(N, dtype=bool)
+    for j in range(N):
+        ok = np.isfinite(R[:, j]) & (np.isfinite(m) if m is not None else True)
+        if ok.sum() < MIN_OBS:
+            proxy[j] = True
+            continue
+        r = R[ok, j]
+        if m is not None:
+            mm = m[ok] - m[ok].mean()
+            beta[j] = float(mm @ (r - r.mean()) / (mm @ mm))
+            r = r - beta[j] * m[ok]
+        f = fit_garch(r)
+        Z[:, j] = _place(f["z"], ok, rng)
+        par[j] = (f["alpha"], f["gamma"], f["beta"], f["omega"], f["var_next"])
+        var_own[j] = f["var_lr"]
+    if proxy.all():
+        raise ValueError("no holding has enough price history")
+    if proxy.any():
+        zbar = Z[:, ~proxy].mean(axis=1)
+        zbar = (zbar - zbar.mean()) / (zbar.std() or 1.0)
+        v = 2.0 * float(np.median(var_own[~proxy]))
+        for j in np.where(proxy)[0]:
+            Z[:, j] = zbar
+            par[j] = (0.05, 0.0, 0.90, v * 0.05, v)            # plain GARCH around the assumed variance
+            var_own[j] = v
+            beta[j] = PROXY_BETA if m is not None else 0.0
+    var_total = var_own + beta ** 2 * out.get("var_m", 0.0)
+    prior = PRIOR_ANNUAL.get(market, 0.07) / 252
+    out.update(Z=Z, par=par, beta=beta, var_total=var_total, mu=prior - var_total / 2, proxy=proxy)
+    return out
+
+
+def simulate(R, weights, *, days: int = 252, n: int = 4000, market: str = "us", market_returns=None, cash: float = 0.0,
+             cash_rate: float = 0.0, seed: int = 42, path_every: int = 5, fits: dict = None) -> dict:
+    """R: T x N daily log returns (NaN allowed), the last WINDOW rows are used; market_returns: the market's daily
+    log returns on the same days (None: no market part). weights: share of the whole portfolio in each stock; `cash`
+    is the share in cash earning `cash_rate` a year (weights + cash is scaled to 1). Returns percentiles of the
+    portfolio's return at each horizon, its worst drop inside the period, tail measures and each holding's share of
+    the bad cases. Two calls with the same seed and `fits` see the same simulated days, so their difference is the
+    effect of the weights alone."""
+    R = np.asarray(R, dtype=float)[-WINDOW:]
+    w = np.asarray(weights, dtype=float)
+    if R.ndim != 2 or R.shape[1] != len(w) or len(w) == 0:
+        raise ValueError("weights and returns do not line up")
+    if (w < 0).any() or cash < 0 or w.sum() + cash <= 0:
+        raise ValueError("long-only weights expected")
+    total = w.sum() + cash
+    w, cash = w / total, cash / total
+    if fits is None:
+        mr = None if market_returns is None else np.asarray(market_returns, dtype=float).reshape(-1)[-WINDOW:]
+        fits = fit(R, market, mr, seed)
+    rng = np.random.default_rng(seed)
+    Z, par, mu, beta = fits["Z"], fits["par"], fits["mu"], fits["beta"]
+    a, g, b, om = par[:, 0], par[:, 1], par[:, 2], par[:, 3]
+    T, N = Z.shape
+    has_m = fits["has_market"]
+    if has_m:
+        Zm = fits["Zm"]
+        am, gm, bm, omm, vm0 = fits["par_m"]
+        vm = np.full(n, vm0)
+    v = np.tile(par[:, 4], (n, 1))
+    logp = np.zeros((n, N))
+    peak = np.ones(n)
+    worst = np.zeros(n)                        # deepest drop from a running high, as a negative fraction
+    daily_cash = (1 + cash_rate) ** (1 / 252) - 1
+    at, path = {}, []
+    for t in range(1, days + 1):
+        day = rng.integers(0, T, n)
+        eps = np.sqrt(v) * Z[day]
+        step = mu + eps
+        if has_m:
+            em = np.sqrt(vm) * Zm[day]
+            step = step + beta * em[:, None]
+            vm = omm + (am + gm * (em < 0)) * em * em + bm * vm
+        logp += np.clip(step, -MAX_ABS_RETURN, MAX_ABS_RETURN)
+        v = om + (a + g * (eps < 0)) * eps * eps + b * v
+        value = cash * (1 + daily_cash) ** t + np.exp(logp) @ w
+        peak = np.maximum(peak, value)
+        worst = np.minimum(worst, value / peak - 1)
+        if t in HORIZONS:
+            at[t] = value - 1.0
+        if t % path_every == 0 or t == days:
+            path.append([t] + [float(x) for x in np.percentile(value - 1.0, (5, 25, 50, 75, 95))])
+    final = value - 1.0
+    stock_ret = np.exp(logp) - 1.0
+
+    horizons = {}
+    for h, x in at.items():
+        cut = np.percentile(x, TAIL * 100)
+        horizons[str(h)] = {"pct": {str(p): float(q) for p, q in zip(PCTS, np.percentile(x, PCTS))},
+                            "prob_loss": float(np.mean(x < 0)), "var95": float(cut),
+                            "cvar95": float(x[x <= cut].mean())}
+    # Each holding's part of the average loss in the worst 5% of years (expected-shortfall allocation):
+    # the parts add up to the portfolio's own tail loss, so shares compare directly with weights.
+    bad = final <= np.percentile(final, TAIL * 100)
+    part = stock_ret[bad].mean(axis=0) * w
+    tail_total = float(part.sum())
+    vol = np.sqrt(fits["var_total"] * 252)
+    port_daily = float(np.nanstd(np.nansum(np.where(np.isfinite(R), R, 0.0) * w, axis=1)) * sqrt(252))
+    with np.errstate(all="ignore"):
+        C = np.ma.corrcoef(np.ma.masked_invalid(R), rowvar=False) if N > 1 else None
+    off = C[np.triu_indices(N, 1)] if N > 1 else np.ma.array([])
+    return {
+        "days": days, "paths": n, "window": int(T), "cash": float(cash),
+        "horizons": horizons,
+        "drawdown": {str(p): float(q) for p, q in zip((50, 25, 10, 5), np.percentile(worst, (50, 25, 10, 5)))},
+        "path": path,
+        "holdings": [{"weight": float(w[j]), "vol": float(vol[j]), "beta": float(beta[j]) if has_m else None,
+                      "tail_part": float(part[j]), "tail_share": float(part[j] / tail_total) if tail_total < 0 else None,
+                      "p5": float(np.percentile(stock_ret[:, j], 5)), "proxy": bool(fits["proxy"][j])} for j in range(N)],
+        "weighted_vol": float(vol @ w), "portfolio_vol": port_daily,
+        "avg_correlation": float(off.mean()) if off.size and off.count() else None,
+    }
+
+
+def pct(x, digits=1):
+    return None if x is None or not np.isfinite(x) else round(float(x) * 100, digits)
+
+
+def summary(sim: dict) -> dict:
+    """What the pages show of one simulation, in percent."""
+    return {
+        "horizons": {h: {"p5": pct(v["pct"]["5"]), "p25": pct(v["pct"]["25"]), "p50": pct(v["pct"]["50"]),
+                         "p75": pct(v["pct"]["75"]), "p95": pct(v["pct"]["95"]), "prob_loss": pct(v["prob_loss"], 0),
+                         "cvar95": pct(v["cvar95"])} for h, v in sim["horizons"].items()},
+        "worst_drop": {"typical": pct(sim["drawdown"]["50"]), "bad": pct(sim["drawdown"]["5"])},
+        "path": [[int(p[0])] + [pct(x) for x in p[1:]] for p in sim["path"]],
+        "cash_pct": pct(sim["cash"], 0),
+    }
+
+
+def deepest_drop(values) -> float:
+    """The largest fall from an earlier high along a series of values, as a negative fraction."""
+    values = np.asarray(values, dtype=float)
+    return float(np.min(values / np.maximum.accumulate(values) - 1))
+
+
+def hold_values(prices) -> np.ndarray:
+    """Value by day of an equal-weight portfolio bought on the first row and held (a missing price keeps the last one)."""
+    seg = np.asarray(prices, dtype=float).copy()
+    for t in range(1, len(seg)):
+        bad = ~np.isfinite(seg[t])
+        seg[t, bad] = seg[t - 1, bad]
+    return (seg / seg[0]).mean(axis=1)

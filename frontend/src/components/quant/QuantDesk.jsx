@@ -12,6 +12,7 @@ import './quant.css'
 import SimpleView from './SimpleView'
 import SplitTrend from './SplitTrend'
 import StockRating from './StockRating'
+import PortfolioRisk from './PortfolioRisk'
 import { STALE, staleDays } from './simpleText'
 
 const MODE_KEY = 'bfs_quant_mode'
@@ -576,6 +577,7 @@ export default function QuantDesk({ lang, onOpenAuth }) {
         <SplitTrend split={t.split} live={t.split?.live} reviewAfter={d.live?.next_review_after} zh={lang === 'zh'} />
       </section>
 
+      {d.portfolio_risk && <PortfolioRisk data={d.portfolio_risk} lang={lang} kind="model" />}
       <Ranking d={d} L={L} F={F} zh={lang === 'zh'} />
       {d.live && <Live live={d.live} L={L} />}
       {d.validation && <Validation v={d.validation} L={L} />}
