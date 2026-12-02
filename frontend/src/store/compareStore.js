@@ -11,7 +11,7 @@ export const US_VIEWS = new Set(['summary', 'statistics', 'history', 'holders', 
 // Every view a URL may name (/stock/us/AAPL?view=statistics)
 export const VIEW_KEYS = new Set([
   'summary', 'statistics', 'fundamentals', 'history', 'holders', 'analysts',
-  'sideBySide', 'overlay', 'analysis', 'monteCarlo', 'backtest', 'moves', 'score', 'radar', 'similar',
+  'sideBySide', 'overlay', 'pairs', 'analysis', 'monteCarlo', 'backtest', 'moves', 'score', 'radar', 'similar',
   'factor', 'financial', 'news', 'global_news', 'earnings', 'calendar', 'sectors', 'comments',
 ])
 /** The tab a stock opens on: the Yahoo-style summary for US stocks, the chart elsewhere */
@@ -21,7 +21,7 @@ export const defaultView = (market) => (market === 'us' ? 'summary' : 'sideBySid
 // only; factor, financial and the events calendar read A-share sources; the quote tabs are US only.
 export function viewsFor(market) {
   const hkjp = market === 'hk' || market === 'jp'
-  const v = ['sideBySide', 'overlay', 'monteCarlo', 'global_news', 'earnings', 'sectors', 'comments']
+  const v = ['sideBySide', 'overlay', 'pairs', 'monteCarlo', 'global_news', 'earnings', 'sectors', 'comments']
   if (market === 'us') v.push(...US_VIEWS, 'fundamentals')
   if (!hkjp) v.push('analysis', 'backtest', 'moves', 'score', 'radar', 'similar', 'news')
   if (market === 'cn') v.push('factor', 'financial', 'calendar')

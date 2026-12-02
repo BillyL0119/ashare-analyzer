@@ -200,6 +200,7 @@ export const T = {
     scoreTab: '股票打分',
     fundamentalsTab: '财务报表',
     backtestTab: '策略回测',
+    pairsTab: '配对交易',
     // News Sentiment
     newsSentiment: '新闻舆情',
     newsLoading: '正在抓取新闻并分析舆情...',
@@ -702,6 +703,7 @@ export const T = {
     scoreTab: 'Score',
     fundamentalsTab: 'Financials',
     backtestTab: 'Backtest',
+    pairsTab: 'Pairs trading',
     // News Sentiment
     newsSentiment: 'News Sentiment',
     newsLoading: 'Fetching news and analyzing sentiment...',
@@ -1204,6 +1206,7 @@ export const T = {
     scoreTab: 'スコア',
     fundamentalsTab: '財務',
     backtestTab: 'バックテスト',
+    pairsTab: 'ペアトレード',
     // News Sentiment
     newsSentiment: 'ニュース感情分析',
     newsLoading: 'ニュース取得・感情分析中...',
@@ -1706,6 +1709,7 @@ export const T = {
     scoreTab: '점수',
     fundamentalsTab: '재무제표',
     backtestTab: '백테스트',
+    pairsTab: '페어 트레이딩',
     // News Sentiment
     newsSentiment: '뉴스 감성 분석',
     newsLoading: '뉴스 수집 및 감성 분석 중...',
@@ -2208,6 +2212,7 @@ export const T = {
     scoreTab: 'Score',
     fundamentalsTab: 'États financiers',
     backtestTab: 'Backtest',
+    pairsTab: 'Trading de paires',
     // News Sentiment
     newsSentiment: 'Sentiment des actualités',
     newsLoading: 'Récupération des actualités et analyse du sentiment...',

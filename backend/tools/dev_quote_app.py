@@ -53,6 +53,25 @@ app.dependency_overrides[_auth.require_admin] = lambda: {"email": "dev-admin@loc
 # Account routes (watchlist sync, alerts) for one fixed dev account; files go to backend/data/accounts as on the server.
 # Delete data/accounts/ and data/push/ after testing.
 from routers.me import router as me_router  # noqa: E402
+from routers.pairs import router as pairs_router  # noqa: E402
+app.include_router(pairs_router, prefix="/api/pairs")
+# Tencent's K-line feed often gives nothing outside China: on a dev machine fall back to production's history route
+from routers import us_stocks as _us  # noqa: E402
+_real_history = _us._tencent_history
+
+
+def _history_or_production(sym, days=365):
+    rows = _real_history(sym, days)
+    if rows:
+        return rows
+    import requests
+    try:
+        return requests.get(f"{PROD}/api/us/stock/{sym}/history", params={"count": 1000}, timeout=20).json().get("data") or []
+    except Exception:
+        return []
+
+
+_us._tencent_history = _history_or_production
 app.include_router(me_router, prefix="/api/me")
 app.dependency_overrides[_auth.current_identity] = lambda: {"id": "dev-user", "email": "dev-user@localhost", "confirmed": True}
 

@@ -1,0 +1,48 @@
+/* Pairs trading lab (PairsLab.jsx): the site's tokens, text first, three charts */
+.pl { display: flex; flex-direction: column; gap: 16px; color: var(--text-primary); }
+.pl-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.pl-head p { margin: 6px 0 0; max-width: 84ch; font-size: 14px; line-height: 1.65; color: var(--text-secondary); }
+.pl-pick, .pl-step { padding: 18px 20px; border: 1px solid var(--border-primary); border-radius: 14px; background: var(--card-bg); }
+.pl-pick h3, .pl-step h3 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+.pl-pick h4 { margin: 18px 0 8px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.pl-pair { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 17px; }
+.pl-link { margin-left: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--accent-blue); cursor: pointer; }
+.pl-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+.pl-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-width: 460px; }
+.pl-form label { font-size: 13px; color: var(--text-secondary); }
+.pl-form-row { display: flex; gap: 8px; }
+.pl-form input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; font: inherit; font-size: 15px; color: var(--text-primary);
+  background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: 10px; }
+.pl-btn { height: 38px; padding: 0 18px; font: inherit; font-size: 14px; font-weight: 500; color: #fff; background: var(--accent-fill); border: 0; border-radius: 10px; cursor: pointer; }
+.pl-btn:disabled { opacity: 0.55; cursor: default; }
+.pl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-chip { height: 32px; padding: 0 12px; font: inherit; font-size: 13px; color: var(--text-primary); background: transparent;
+  border: 1px solid var(--border-primary); border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.pl-chip:hover { background: var(--bg-hover); }
+.pl-form input:focus-visible, .pl-btn:focus-visible, .pl-chip:focus-visible, .pl-link:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+.pl-period { margin: 0 0 10px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pl-verdict { margin: 0 0 8px; padding-left: 12px; border-left: 3px solid var(--text-muted); max-width: 84ch; font-size: 15px; line-height: 1.6; color: var(--text-primary); }
+.pl-verdict.is-strong, .pl-verdict.is-yes { border-left-color: var(--green-bright); }
+.pl-verdict.is-weak { border-left-color: var(--accent-gold, #d9a441); }
+.pl-verdict.is-no { border-left-color: var(--red-bright); }
+.pl-text { margin: 0 0 8px; max-width: 84ch; font-size: 14px; line-height: 1.65; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pl-muted { color: var(--text-muted); font-size: 13px; }
+.pl-error { margin: 0; font-size: 14px; color: var(--red-bright); }
+.pl-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 8px 0 4px; }
+.pl-facts > div { padding: 12px 14px; border: 1px solid var(--border-primary); border-radius: 12px; background: var(--bg-primary); }
+.pl-facts dt { font-size: 12px; color: var(--text-secondary); }
+.pl-facts dd { margin: 4px 0 0; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pl-facts dd.pl-fact-note { font-size: 12px; font-weight: 400; color: var(--text-muted); line-height: 1.45; }
+.pl-chart { margin: 14px 0 0; }
+.pl-chart figcaption { margin-bottom: 2px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.pl-note { margin: 2px 0 0; font-size: 12px; color: var(--text-muted); }
+.pl-table { margin-top: 12px; }
+.pl-table td.up { color: var(--green-bright); }
+.pl-table td.down { color: var(--red-bright); }
+.pl-read ul { margin: 4px 0 0; padding-left: 20px; max-width: 86ch; font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+.pl-read li { margin-bottom: 6px; }
+.pl-foot { margin: 0; font-size: 12px; color: var(--text-muted); }
+@media (max-width: 720px) {
+  .pl-facts { grid-template-columns: 1fr 1fr; }
+  .pl-pick, .pl-step { padding: 14px; }
+}

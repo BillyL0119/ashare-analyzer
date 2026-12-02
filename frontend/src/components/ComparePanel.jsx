@@ -24,6 +24,7 @@ const StockDetailPage  = lazy(() => import('./StockDetailPage'))
 const ScorePanel       = lazy(() => import('./ScorePanel'))
 const FundamentalsPanel = lazy(() => import('./FundamentalsPanel'))
 const BacktestPanel    = lazy(() => import('./BacktestPanel'))
+const PairsLab         = lazy(() => import('./pairs/PairsLab'))   // pairs trading: cointegration test + z-score rule
 const GlobalNewsPanel  = lazy(() => import('./GlobalNewsPanel'))
 const CommentsPanel    = lazy(() => import('./CommentsPanel'))
 const SectorRotation   = lazy(() => import('./SectorRotation'))
@@ -37,7 +38,7 @@ const QuoteAnalysts    = lazy(() => import('./quotepage/QuoteAnalysts'))
 const PanelFallback = () => <div className="skeleton" style={{ height: 360, borderRadius: 8 }} aria-hidden="true" />
 
 // View modes where the date range is irrelevant
-const _NO_DATE_MODES = new Set(['summary', 'statistics', 'history', 'holders', 'analysts', 'moves', 'fundamentals', 'news', 'global_news', 'calendar', 'earnings', 'sectors', 'comments', 'backtest', 'score', 'radar', 'similar'])
+const _NO_DATE_MODES = new Set(['summary', 'statistics', 'history', 'holders', 'analysts', 'moves', 'fundamentals', 'news', 'global_news', 'calendar', 'earnings', 'sectors', 'comments', 'backtest', 'score', 'radar', 'similar', 'pairs'])
 
 export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
   useThemeStore((s) => s.theme) // re-render on theme toggle
@@ -133,6 +134,7 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
           [
             { key: 'sideBySide', label: t.sideBySide },
             { key: 'overlay', label: t.overlay },
+            { key: 'pairs', label: t.pairsTab },
             // Hong Kong / Japan: charts, AI K-line reading and Monte Carlo run on price history alone;
             // the research tabs below need US or A-share data sources
             ...(!hkjp ? [{ key: 'analysis', label: t.analysis }] : []),
@@ -275,6 +277,8 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
         </div>
       ) : viewMode === 'score' ? (
         <ScorePanel stocks={selectedSymbols} />
+      ) : viewMode === 'pairs' ? (
+        <PairsLab key={`${market}-${selectedSymbols.map((x) => x.code).join('-')}`} stocks={selectedSymbols} market={market} lang={lang} />
       ) : viewMode === 'backtest' ? (
         <BacktestPanel stocks={selectedSymbols} />
       ) : viewMode === 'sectors' ? (

@@ -5,16 +5,20 @@ import { getBacktest } from '../api/stockApi'
 import { THEME } from '../utils/chartHelpers'
 import useThemeStore from '../store/themeStore'
 import useCompareStore from '../store/compareStore'
+import MaGrid from './backtest/MaGrid'
 
 const ACCENT = '#4f86f7'
 const ACCENT2 = '#7f77c2'
 
 const STRATEGIES = [
-  { key: 'ma',   zh: '双均线 (MA5/MA20)', en: 'MA Crossover (MA5/MA20)' },
+  { key: 'ma',   zh: '均线交叉', en: 'MA Crossover' },
   { key: 'rsi',  zh: 'RSI 超买超卖',       en: 'RSI Overbought/Oversold' },
   { key: 'macd', zh: 'MACD 金叉死叉',      en: 'MACD Golden/Death Cross' },
   { key: 'boll', zh: '布林带策略',         en: 'Bollinger Band Breakout' },
 ]
+
+// fast / slow averages offered for the crossover (backend: services/backtest_engine.MA_PRESETS)
+const MA_PRESETS = [[5, 20], [10, 50], [20, 60], [50, 200]]
 
 const PERIODS = [
   { key: '1y', zh: '1年', en: '1 Year' },
@@ -24,7 +28,7 @@ const PERIODS = [
 ]
 
 const STRATEGY_DESC = {
-  ma:   { zh: 'MA5上穿MA20买入，下穿卖出。跟随中期趋势，适合趋势行情。', en: 'Buy when MA5 crosses above MA20, sell when below. Follows medium-term trends.' },
+  ma:   { zh: '快线在慢线上方就持有，跌到下方就卖出（上穿买入、下穿卖出）。50/200 日就是常说的“金叉”“死叉”。', en: 'Hold while the fast average is above the slow one, sell when it drops below (buy on the cross up, sell on the cross down). 50/200 days is the well-known “golden cross / death cross”.' },
   rsi:  { zh: 'RSI<30时买入（超卖反弹），RSI>70时卖出（超买回调）。逆势策略。', en: 'Buy when RSI<30 (oversold), sell when RSI>70 (overbought). Mean-reversion strategy.' },
   macd: { zh: 'MACD金叉买入，死叉卖出。动量策略，信号滞后但可靠。', en: 'Buy on MACD golden cross, sell on death cross. Momentum strategy with lagging signals.' },
   boll: { zh: '价格触及布林带下轨买入，触及上轨卖出。震荡行情表现较好。', en: 'Buy at lower Bollinger band, sell at upper. Works well in ranging markets.' },
@@ -53,6 +57,7 @@ function EquityChart({ data, isCN, us }) {
   const dates = data.dates || []
   const equity = data.equity || []
   const benchmark = data.benchmark_equity || []
+  const hold = data.hold_equity || []
   const bm_name = isCN ? data.benchmark_name : data.benchmark_name_en
 
   const series = [
@@ -67,6 +72,13 @@ function EquityChart({ data, isCN, us }) {
       areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: 'rgba(79,134,247,0.15)' }, { offset: 1, color: 'rgba(79,134,247,0.01)' }] } },
     },
   ]
+
+  if (hold.length > 0) {
+    series.push({
+      name: isCN ? '一直拿着不动' : 'Buy and hold', type: 'line', data: hold, smooth: true, showSymbol: false,
+      lineStyle: { color: '#d9a441', width: 1.5 }, itemStyle: { color: '#d9a441' },
+    })
+  }
 
   if (benchmark.length > 0) {
     series.push({
@@ -201,6 +213,7 @@ export default function BacktestPanel({ stocks }) {
 
   const [strategy, setStrategy] = useState('ma')
   const [period, setPeriod] = useState('1y')
+  const [ma, setMa] = useState(MA_PRESETS[0])
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -213,14 +226,14 @@ export default function BacktestPanel({ stocks }) {
     if (!stock) return
     setLoading(true); setError(null); setResult(null)
     try {
-      const r = await getBacktest(stock.code, strategy, period)
+      const r = await getBacktest(stock.code, strategy, period, ma[0], ma[1])
       setResult(r.data)
     } catch (e) {
       setError(e.response?.data?.detail || e.message)
     } finally {
       setLoading(false)
     }
-  }, [stock, strategy, period])
+  }, [stock, strategy, period, ma])
 
   // Run straight away so the tab opens on a result instead of an empty form.
   useEffect(() => { run() }, [run])
@@ -283,6 +296,17 @@ export default function BacktestPanel({ stocks }) {
             </button>
           ))}
         </div>
+
+        {strategy === 'ma' && (
+          <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>{isCN ? '快线 / 慢线：' : 'Fast / slow:'}</span>
+            {MA_PRESETS.map((p) => (
+              <button key={p.join('-')} onClick={() => { setMa(p); setResult(null) }} aria-pressed={ma === p} style={btnStyle(ma === p)}>
+                {isCN ? `${p[0]} 日 / ${p[1]} 日` : `${p[0]} / ${p[1]} days`}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Strategy description */}
         <div style={{
@@ -348,6 +372,14 @@ export default function BacktestPanel({ stocks }) {
               value={`${result.cagr >= 0 ? '+' : ''}${result.cagr?.toFixed(2)}%`}
               color={result.cagr >= 0 ? '#3fb67a' : '#e5484d'}
             />
+            {result.hold_return != null && (
+              <MetricCard
+                label={isCN ? '一直拿着不动' : 'Buy and hold'}
+                value={`${result.hold_return >= 0 ? '+' : ''}${result.hold_return.toFixed(2)}%`}
+                sub={isCN ? `最大回撤 -${result.hold_max_drawdown?.toFixed(1)}%` : `max drawdown -${result.hold_max_drawdown?.toFixed(1)}%`}
+                color={result.hold_return >= 0 ? '#3fb67a' : '#e5484d'}
+              />
+            )}
             {bm_ret != null && (
               <MetricCard
                 label={isCN ? `${result.benchmark_name}收益` : `${result.benchmark_name_en} Return`}
@@ -368,10 +400,21 @@ export default function BacktestPanel({ stocks }) {
             <MetricCard
               label={isCN ? '胜率' : 'Win Rate'}
               value={`${result.win_rate?.toFixed(1)}%`}
-              sub={`${result.total_trades} ${isCN ? '次交易' : 'trades'}`}
+              sub={`${result.total_trades} ${isCN ? '次交易' : 'trades'}${result.time_in_market != null ? (isCN ? ` · 持仓 ${result.time_in_market}% 的时间` : ` · invested ${result.time_in_market}% of the time`) : ''}`}
               color={result.win_rate >= 50 ? '#3fb67a' : '#e5484d'}
             />
           </div>
+
+          {result.hold_return != null && (
+            <div style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-secondary)', padding: '10px 14px', borderRadius: 10, border: `1px solid ${THEME.border}`, background: THEME.gridBg }}>
+              {(() => {
+                const d = ret - result.hold_return
+                const dd = result.hold_max_drawdown - result.max_drawdown
+                if (isCN) return `这段时间里，这条规则比“买了一直拿着”${d >= 0 ? '多' : '少'}赚 ${Math.abs(d).toFixed(1)} 个百分点，最大回撤${dd >= 0 ? '浅' : '深'} ${Math.abs(dd).toFixed(1)} 个百分点。择时规则要打败的是“拿着不动”，不是大盘。${result.open_position ? '期末仍持有，未卖出的这一笔不计入胜率。' : ''}`
+                return `Over this period the rule made ${Math.abs(d).toFixed(1)} points ${d >= 0 ? 'more' : 'less'} than buying and holding, with a maximum drawdown ${Math.abs(dd).toFixed(1)} points ${dd >= 0 ? 'shallower' : 'deeper'}. A timing rule has to beat holding the stock, not the index.${result.open_position ? ' Still invested at the end; that open trade is not in the win rate.' : ''}`
+              })()}
+            </div>
+          )}
 
           {/* Equity curve */}
           <div style={{ background: THEME.gridBg, border: `1px solid ${THEME.border}`, borderRadius: 12, padding: '14px 16px' }}>
@@ -389,10 +432,12 @@ export default function BacktestPanel({ stocks }) {
             <TradeTable trades={result.trades || []} isCN={isCN} />
           </div>
 
+          {strategy === 'ma' && <MaGrid symbol={stock.code} period={period === '1y' || period === '2y' ? '5y' : period} lang={lang} active={ma} />}
+
           <div style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'right' }}>
             {isCN
-              ? `* 回测仅为历史模拟，不代表未来收益。${result.is_cn ? 'A股已按T+1规则处理。' : ''}`
-              : `* Backtest is historical simulation only, not a guarantee of future returns.`
+              ? `* 回测仅为历史模拟，不代表未来收益。信号在收盘后才知道，所以按第二天的收盘价成交，已扣手续费。${result.is_cn ? 'A股已按T+1规则处理。' : ''}`
+              : `* A historical simulation, not a guarantee of future returns. A signal is only known after the close, so it trades at the next day’s close, after fees.`
             }
           </div>
         </div>

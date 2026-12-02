@@ -77,8 +77,17 @@ export const getKnowledgeToday = () =>
 export const getStockScore = (symbol) =>
   api.get(`/stock/score/${symbol}`)
 
-export const getBacktest = (symbol, strategy, period) =>
-  api.get(`/stock/backtest/${symbol}`, { params: { strategy, period } })
+export const getBacktest = (symbol, strategy, period, fast, slow) =>
+  api.get(`/stock/backtest/${symbol}`, { params: { strategy, period, ...(strategy === 'ma' ? { fast, slow } : {}) } })
+
+export const getMaGrid = (symbol, period) =>
+  api.get(`/stock/backtest/${symbol}/ma-grid`, { params: { period } })
+
+export const getPairsLab = (market, a, b) =>
+  api.get('/pairs/lab', { params: { market, a, b } })
+
+export const getPairsIdeas = (market) =>
+  api.get('/pairs/ideas', { params: { market } })
 
 export const getHotStocks = (market = 'cn') =>
   api.get('/stocks/hot', { params: { market } })

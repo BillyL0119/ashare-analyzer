@@ -14,7 +14,7 @@ export const TIMING = {
     pair: (p) => `配对交易：过去一年走势最像它的同行是 ${p.ticker}（相关 ${p.corr.toFixed(2)}）。它现在比这个同行${p.z >= 0 ? '贵' : '便宜'} ${Math.abs(p.z).toFixed(1)} 个标准差${Math.abs(p.z) >= 2 ? '，是少见的偏离。做配对的人会赌它收敛，但只买不卖空的人没法直接用。' : '，在平常范围里。'}`,
     pairNone: '配对交易：过去一年没有走势足够像的同行（相关都低于 0.6），做不了配对。',
     note: (t) => `均线和配对在 2000–2020 年的数据上各只检验了一次，标准事先写好：预测力的 t 值要到 2。结果是 ${t.ma} 和 ${t.pair}；拿来过滤买入，模型每年变化 ${t.maFilter} 和 ${t.pairFilter}。都没通过，所以只显示、不参与排名。`,
-    backtest: '看它的均线策略回测',
+    backtest: '看它的均线策略回测', pairsLab: (a, b) => `在配对实验室里检验 ${a} ↔ ${b}`,
   },
   en: {
     title: 'Three reference lines (they do not change the level)',
@@ -24,7 +24,7 @@ export const TIMING = {
     pair: (p) => `Pairs trading: the peer that moved most like it over the last year is ${p.ticker} (correlation ${p.corr.toFixed(2)}). It is ${Math.abs(p.z).toFixed(1)} standard deviations ${p.z >= 0 ? 'rich' : 'cheap'} against that peer${Math.abs(p.z) >= 2 ? ', an unusual gap. A pairs trader would bet on it closing; a long-only holder cannot use it directly.' : ', within the usual range.'}`,
     pairNone: 'Pairs trading: no peer moved closely enough with it over the last year (all correlations under 0.6).',
     note: (t) => `The crossover and the pair spread were each tested once on 2000–2020, with the bar written down first: a predictive t-stat of 2. They scored ${t.ma} and ${t.pair}; used as a filter on new buys they changed the model by ${t.maFilter} and ${t.pairFilter} a year. Neither passed, so they are shown and never ranked on.`,
-    backtest: 'Open its moving-average back-test',
+    backtest: 'Open its moving-average back-test', pairsLab: (a, b) => `Test ${a} ↔ ${b} in the pairs lab`,
   },
 }
 

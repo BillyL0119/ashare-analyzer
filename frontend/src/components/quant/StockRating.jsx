@@ -125,6 +125,13 @@ export default function StockRating({ d, lang }) {
               </ul>
               {verdict && <p>{TM.note(verdict)}</p>}
               <button type="button" className="qr-open" onClick={() => open(row, 'backtest')}>{TM.backtest} →</button>
+              {row.timing.pair && (
+                <button type="button" className="qr-open" style={{ marginLeft: 16 }} onClick={() => {
+                  open(row)
+                  useCompareStore.getState().addSymbol({ code: row.timing.pair.ticker, name: row.timing.pair.ticker })
+                  useCompareStore.getState().setViewMode('pairs')
+                }}>{TM.pairsLab(row.ticker, row.timing.pair.ticker)} →</button>
+              )}
             </div>
           )}
 
