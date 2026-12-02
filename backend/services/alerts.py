@@ -496,4 +496,5 @@ def start() -> None:
         return
     _started = True
     threading.Thread(target=_loop, daemon=True, name="alerts").start()
-    log.info("alerts checker started: prices every %d s while a market trades, earnings reminders from 17:00 ET", CHECK_EVERY)
+    # print, not log.info: the backend has no logging config, so INFO lines never reach the pm2 log
+    print(f"alerts checker started: prices every {CHECK_EVERY} s while a market trades, earnings reminders from 17:00 ET", flush=True)
