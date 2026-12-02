@@ -14,6 +14,7 @@ split-adjusted, ten years). Cash is counted at no return: uninvested brokerage c
 """
 import numpy as np
 
+from services import market_history
 from services import portfolio_mc as pmc
 
 MARKET = "SPY"
@@ -30,6 +31,11 @@ GFC_INDEX_DROP = -0.55
 # real drop was deeper than the estimate by this many points).
 GFC_ERROR = ((1.5, 16, 30), (2.5, 12, 21), (4.0, 10, 15), (7.0, 8, 11), (12.0, 7, 7), (float("inf"), 6, 3))
 MAX_HOLDINGS = 60
+# The market part remembers back to here, as in the replays whose calibration the card quotes
+# (research/portfolio_mc_study.py, small_portfolio_mc_study.py). SPY's prices cover ten years; the years before them
+# come from services/market_history.py. Until 2026-12-02 the journal ran on the ten years alone, a setting nobody had
+# replayed: when it was, the deepest drop went beyond the bad case 6.5% of the time against 5.2% with this memory.
+MEMORY_FROM = "1998-12-31"
 PATHS = 4000
 
 
@@ -56,11 +62,12 @@ def _matrix(symbols, history):
 def _fit(symbols, history):
     days, P, m = _matrix(symbols, history)
     R = pmc.log_return_matrix(P[-(pmc.WINDOW + 1):])
-    Rm = pmc.log_return_matrix(m)[:, 0]                   # SPY's whole ten years: the market keeps a long memory
+    Rm = pmc.log_return_matrix(m)[:, 0]                   # SPY's ten years, day for day with the holdings
+    long = market_history.extend(days[1], Rm, since=MEMORY_FROM)     # ... and the market's years before them
     seed = int(days[-1].replace("-", ""))
-    fits = pmc.fit(R, "us", None, seed, market_long=Rm)
+    fits = pmc.fit(R, "us", None, seed, market_long=long)
     # no holding counts as safer in a crash than it was on the market's worst days of these ten years
-    return days, P, m, R, Rm, seed, pmc.crisis_fit(fits, pmc.log_return_matrix(P), Rm)
+    return days, P, m, R, long, seed, pmc.crisis_fit(fits, pmc.log_return_matrix(P), Rm)
 
 
 def gfc_estimate(values, betas) -> dict:
@@ -106,20 +113,21 @@ def analyse(positions: dict, cash: float, history, n: int = PATHS) -> dict:
         raise RiskError("no holdings")
     if len(symbols) > MAX_HOLDINGS:
         raise RiskError("too many holdings")
-    days, P, m, R, Rm, seed, fits = _fit(symbols, history)
+    days, P, m, R, long, seed, fits = _fit(symbols, history)
     values = np.array([positions[s] for s in symbols], dtype=float)
     cash = max(0.0, float(cash))
     sim = pmc.simulate(R, values, cash=cash, n=n, seed=seed, fits=fits)
     gfc = gfc_estimate(values, [h["beta"] for h in sim["holdings"]])
     out = {"as_of": days[-1], "paths": n, "window_days": int(fits["T"]), "risk": pmc.summary(sim),
-           "index": pmc.summary(pmc.simulate(Rm[:, None], [1.0], n=n, seed=seed, window=len(Rm))),
+           "index": pmc.summary(pmc.simulate(long[:, None], [1.0], n=n, seed=seed, window=len(long))),
            "spread": {"average_stock_vol": pmc.pct(sim["weighted_vol"] / max(1e-9, 1 - sim["cash"])),
                       "portfolio_vol": pmc.pct(sim["portfolio_vol"]),
                       "average_correlation": None if sim["avg_correlation"] is None else round(sim["avg_correlation"], 2)},
            "holdings": sorted(({"ticker": s, "weight": pmc.pct(h["weight"]), "tail_share": pmc.pct(h["tail_share"]),
                                 "vol": pmc.pct(h["vol"], 0), "beta": round(h["beta"], 2), "short_history": h["proxy"]}
                                for s, h in zip(symbols, sim["holdings"])), key=lambda x: -(x["tail_share"] or 0)),
-           "stress": [gfc] + _stress(days, P, m, values), "calibration": pmc.CALIBRATION, "market_history_from": days[0]}
+           "stress": [gfc] + _stress(days, P, m, values), "calibration": pmc.CALIBRATION,
+           "market_history_from": MEMORY_FROM if len(long) > len(days) else days[0]}
     return out
 
 
@@ -130,7 +138,7 @@ def compare(positions: dict, cash: float, symbol: str, cost: float, history, n: 
     symbols = sorted(set(held) | {symbol})
     if len(symbols) > MAX_HOLDINGS or cost <= 0 or cost > cash + 0.01:
         raise RiskError("not comparable")
-    days, P, m, R, Rm, seed, fits = _fit(symbols, history)
+    days, P, m, R, _, seed, fits = _fit(symbols, history)
     j = symbols.index(symbol)
     if fits["proxy"][j]:
         raise RiskError("not enough history for the stock")

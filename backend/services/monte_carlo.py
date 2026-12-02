@@ -41,6 +41,33 @@ _GRID = np.array([(a, g, b) for a in (0.0, 0.02, 0.04, 0.06, 0.08, 0.12) for g i
                   for b in np.arange(0.70, 0.985, 0.02) if 0 < a + g and a + g / 2 + b < 0.995])
 
 
+# The deepest drop on the way (simulate()'s "worst"): which simulated percentile is the page's "bad case".
+# The plain 5% line is too mild: for US large caps picked at random (which includes the ones that later collapsed)
+# the real drop went beyond it 6.4%, 7.7% and 10.5% of the time over 3, 6 and 12 months. Three calm years of one
+# stock's prices cannot imagine what a crisis year does to it. research/single_stock_drop_study.py chose, on start
+# dates before 2016, the percentile that was beaten closest to 5% of the time, and checked it on the later ones:
+#   3 months   3%     beaten 5.1% before 2016, 4.0% from 2016
+#   6 months   1.5%          5.0%              3.6%
+#   12 months  1%            7.6%              3.8%      (2008 is still too much for it)
+# The middle path needs no such help (real drops beyond it 45-47% of the time, ideal 50%).
+DROP_BAD_LEVEL = {63: 3.0, 126: 1.5, 252: 1.0}
+# How often the real deepest drop went beyond the "bad case" read that way and beyond the middle path, in percent:
+# "us" from research/single_stock_drop_study.py (7,500 forecasts 2005-2025, 30 random large caps a month); the other
+# markets from tools/backtest_monte_carlo.py (today's large companies and index funds, so somewhat flattering).
+DROP_CHECK: dict = {
+    "us": {"63": {"bad": 4.5, "typical": 46.7, "n": 7500}, "126": {"bad": 4.3, "typical": 45.9, "n": 7500}, "252": {"bad": 5.8, "typical": 44.5, "n": 7500}},
+    "cn": {"63": {"bad": 3.0, "typical": 45.8, "n": 7941}, "126": {"bad": 2.0, "typical": 45.5, "n": 7941}, "252": {"bad": 2.6, "typical": 43.9, "n": 7941}},
+    "hk": {"63": {"bad": 4.6, "typical": 49.8, "n": 4435}, "126": {"bad": 3.7, "typical": 48.8, "n": 4435}, "252": {"bad": 4.7, "typical": 48.5, "n": 4435}},
+    "all": {"63": {"bad": 3.3, "typical": 46.7, "n": 20906}, "126": {"bad": 2.4, "typical": 45.3, "n": 20906}, "252": {"bad": 2.9, "typical": 43.6, "n": 20906}},
+}
+
+
+def drop_bad_level(days: int) -> float:
+    """The simulated percentile read as the bad case of the deepest drop over `days` trading days."""
+    ks = sorted(DROP_BAD_LEVEL)
+    return float(np.interp(days, ks, [DROP_BAD_LEVEL[k] for k in ks]))
+
+
 def clean_mask(r: np.ndarray) -> np.ndarray:
     """Which daily log returns to keep: not a split-sized jump, and not a one-day bad price (a jump of
     over 30% that is undone the next day)."""
@@ -98,10 +125,11 @@ def drift(r: np.ndarray, var_lr: float, market: str) -> float:
 
 
 def simulate(r: np.ndarray, days: int, n: int, market: str, code: str = "", seed: Optional[int] = 42,
-             fit: Optional[dict] = None) -> dict:
+             fit: Optional[dict] = None, drawdown_at: tuple = ()) -> dict:
     """Simulate n paths of `days` trading days of log price change. Returns the percentiles of the log
     change for each day (shape days x 7, PERCENTILES order), the share of paths above today's price for
-    each day, and the final log changes."""
+    each day, the final log changes, and each path's deepest drop from an earlier high along the way
+    ("worst": a fraction, 0 or below; "worst_at"[d] is the same after d days, for the days asked for)."""
     fit = fit or fit_garch(r)
     mu = drift(r, fit["var_lr"], market)
     lim = daily_limit(market, code)
@@ -114,6 +142,9 @@ def simulate(r: np.ndarray, days: int, n: int, market: str, code: str = "", seed
     m, half = len(z), (n + 1) // 2
     v = np.full(n, fit["var_next"])
     logp = np.zeros(n)
+    peak = np.zeros(n)                    # the highest log price so far (today's price counts)
+    worst = np.zeros(n)                   # the deepest log drop below it so far
+    worst_at = {}
     pct = np.empty((days, len(PERCENTILES)))
     up = np.empty(days)
     for t in range(days):
@@ -123,31 +154,35 @@ def simulate(r: np.ndarray, days: int, n: int, market: str, code: str = "", seed
         if lim is not None:
             step = np.clip(step, -lim, lim)
         logp += step
+        np.maximum(peak, logp, out=peak)
+        np.minimum(worst, logp - peak, out=worst)
+        if t + 1 in drawdown_at:
+            worst_at[t + 1] = np.expm1(worst)
         pct[t] = np.percentile(logp, PERCENTILES)
         up[t] = float(np.mean(logp > 0))
         v = omega + (alpha + gamma * (eps < 0)) * eps * eps + beta * v
-    return {"pct": pct, "up": up, "final": logp, "fit": fit, "mu": mu}
+    return {"pct": pct, "up": up, "final": logp, "fit": fit, "mu": mu, "worst": np.expm1(worst), "worst_at": worst_at}
 
 
-# Printed by tools/backtest_monte_carlo.py (run 2026-11-10): the share of real outcomes inside the
+# Printed by tools/backtest_monte_carlo.py (run again 2026-12-02 on refetched prices): the share of real outcomes inside the
 # P25–P75, P10–P90 and P5–P95 bands (ideal 50, 80, 90) by horizon in trading days, over monthly start
 # dates. The model before it (one fixed volatility, bell-curve shocks) put 59% inside its "50%" band
 # at one week and 85% inside its "80%" band, and its pinball loss was 1.6–2.8% higher at every horizon.
 BACKTEST: dict = {
     "all": {"stocks": 111, "years": "2006–2025", "h": {
-        "5": {"cov50": 51, "cov80": 81, "cov90": 90, "n": 20837}, "21": {"cov50": 51, "cov80": 81, "cov90": 90, "n": 20837},
-        "63": {"cov50": 52, "cov80": 81, "cov90": 91, "n": 20837}, "126": {"cov50": 52, "cov80": 81, "cov90": 90, "n": 20837},
-        "252": {"cov50": 52, "cov80": 80, "cov90": 89, "n": 20837}}},
+        "5": {"cov50": 51, "cov80": 81, "cov90": 90, "n": 20906}, "21": {"cov50": 51, "cov80": 81, "cov90": 90, "n": 20906},
+        "63": {"cov50": 52, "cov80": 81, "cov90": 91, "n": 20906}, "126": {"cov50": 52, "cov80": 81, "cov90": 90, "n": 20906},
+        "252": {"cov50": 52, "cov80": 80, "cov90": 89, "n": 20906}}},
     "cn": {"stocks": 45, "years": "2007–2025", "h": {
-        "5": {"cov50": 51, "cov80": 81, "cov90": 90, "n": 7907}, "21": {"cov50": 51, "cov80": 81, "cov90": 90, "n": 7907},
-        "63": {"cov50": 52, "cov80": 80, "cov90": 89, "n": 7907}, "126": {"cov50": 51, "cov80": 80, "cov90": 89, "n": 7907},
-        "252": {"cov50": 51, "cov80": 78, "cov90": 87, "n": 7907}}},
+        "5": {"cov50": 51, "cov80": 81, "cov90": 90, "n": 7941}, "21": {"cov50": 51, "cov80": 81, "cov90": 90, "n": 7941},
+        "63": {"cov50": 52, "cov80": 80, "cov90": 90, "n": 7941}, "126": {"cov50": 51, "cov80": 80, "cov90": 89, "n": 7941},
+        "252": {"cov50": 51, "cov80": 78, "cov90": 87, "n": 7941}}},
     "hk": {"stocks": 20, "years": "2006–2025", "h": {
-        "5": {"cov50": 49, "cov80": 78, "cov90": 88, "n": 4429}, "21": {"cov50": 50, "cov80": 80, "cov90": 89, "n": 4429},
-        "63": {"cov50": 50, "cov80": 79, "cov90": 88, "n": 4429}, "126": {"cov50": 48, "cov80": 78, "cov90": 88, "n": 4429},
-        "252": {"cov50": 50, "cov80": 78, "cov90": 88, "n": 4429}}},
+        "5": {"cov50": 49, "cov80": 78, "cov90": 88, "n": 4435}, "21": {"cov50": 50, "cov80": 80, "cov90": 89, "n": 4435},
+        "63": {"cov50": 50, "cov80": 79, "cov90": 88, "n": 4435}, "126": {"cov50": 49, "cov80": 78, "cov90": 88, "n": 4435},
+        "252": {"cov50": 50, "cov80": 78, "cov90": 88, "n": 4435}}},
     "us": {"stocks": 46, "years": "2006–2025", "h": {
-        "5": {"cov50": 51, "cov80": 81, "cov90": 91, "n": 8501}, "21": {"cov50": 51, "cov80": 81, "cov90": 91, "n": 8501},
-        "63": {"cov50": 52, "cov80": 84, "cov90": 93, "n": 8501}, "126": {"cov50": 55, "cov80": 84, "cov90": 92, "n": 8501},
-        "252": {"cov50": 55, "cov80": 84, "cov90": 92, "n": 8501}}},
+        "5": {"cov50": 51, "cov80": 81, "cov90": 91, "n": 8530}, "21": {"cov50": 51, "cov80": 82, "cov90": 91, "n": 8530},
+        "63": {"cov50": 52, "cov80": 84, "cov90": 93, "n": 8530}, "126": {"cov50": 55, "cov80": 84, "cov90": 92, "n": 8530},
+        "252": {"cov50": 55, "cov80": 84, "cov90": 92, "n": 8530}}},
 }

@@ -57,7 +57,18 @@ CRISIS_HISTORY = 2520                         # trading days of history crisis b
 # portfolios of 3 to 12 large caps with uneven weights; without it their worst drop went beyond the bad case 6.2% of
 # the time, 8.4% for low-beta ones). Its price: the one-month band is a little wide now (92.7% inside the 90% band).
 # 2008 is still the hardest case: real drop about -50%, simulated bad case -38% to -47%.
-# In calm stretches the one-year band is a little wide (2016 on: 96% inside the 90% band).
+# In calm stretches the one-year band is a little wide (2016 on: 96% inside the 90% band), and the "half the cases"
+# band is wide at every horizon (64% inside it at 12 months).
+#
+# Tried on 2026-12-02 and NOT adopted, each against a rule written before its run (the studies have the numbers):
+#   a century of market memory (1926 on, services/market_history.py) instead of the index's years since 1998: better
+#     score and bands almost exactly right (12-month "half" band 56%), but the deepest drop went beyond the bad case
+#     8.8% of the time (7.2% for small portfolios), nearly all of it the months before the 2020 crash;
+#   own shocks paired with market days of like severity instead of at random: no change;
+#   a slow second volatility component (research/market_vol_study.py): fits the past better, forecasts worse;
+#   a capped reaction to one-day shocks: 0.1-0.4% better on the market alone, nothing on single stocks.
+# "market_century" below is the market part's own model on the market alone, each month-end from 1936 with all the
+# history to that day (research/market_vol_study.py): a century says the model class is sound.
 CALIBRATION = {
     "starts": 263, "years": "2005-2025",
     "h": {"21": {"in50": 54.2, "in90": 92.7, "below5": 3.4}, "63": {"in50": 56.2, "in90": 94.6, "below5": 2.7},
@@ -65,6 +76,10 @@ CALIBRATION = {
     "worst_drop_beyond_bad_case": 4.4,
     "crisis_2008": {"real": -50, "simulated_from": -38, "simulated_to": -47},
     "from_2016": {"252": {"in50": 71.2, "in90": 95.8, "below5": 0.0}, "worst_drop_beyond_bad_case": 0.0},
+    "market_century": {"starts": 1076, "years": "1936-2025",
+                       "h": {"21": {"in50": 43.4, "in90": 89.6, "below5": 5.2}, "63": {"in50": 48.3, "in90": 89.5, "below5": 4.7},
+                             "126": {"in50": 47.2, "in90": 89.6, "below5": 4.6}, "252": {"in50": 49.8, "in90": 91.0, "below5": 4.0}},
+                       "worst_drop_beyond_bad_case": 3.8},
     "small": {"portfolios": 1044, "sizes": "3-12",
               "h": {"21": {"in50": 57.9, "in90": 95.3, "below5": 2.6}, "252": {"in50": 62.7, "in90": 93.8, "below5": 4.4}},
               "worst_drop_beyond_bad_case": 5.2},

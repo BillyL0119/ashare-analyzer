@@ -33,10 +33,11 @@ export const METHOD = {
       ] },
       { h: '蒙特卡洛价格区间', body: [
         '用过去 3 年的每日收益率，建立一个会随市场忽高忽低变化的波动率模型（GJR-GARCH），再从历史上真实出现过的涨跌幅里反复抽样，模拟几千到两万条可能的价格路径，最后给出价格落在不同区间的可能性。',
-        '我们用 2006–2025 年 111 只股票、两万多次历史预测检验过：标成"80% 区间"的范围，事后真实价格落在里面的比例大约是 80%。它能说明可能的波动有多大，但不能预测涨还是跌。',
+        '我们用 2006–2025 年 111 只股票、两万多次历史预测检验过：标成"80% 区间"的范围，事后真实价格落在里面的比例大约是 80%。2026 年 12 月又用 7,500 次预测重新检验（每个月随机抽 30 家当时的美国大公司，包括后来衰落的），并试了两种更复杂的模型，都没有比现在的更准，所以没有换。它能说明可能的波动有多大，但不能预测涨还是跌。',
+        '页面还给出"途中最深会跌多少"：每条模拟路径上，从期间内的高点到之后低点的最大跌幅。"一般情况"是中间那条路径。"坏情况"如果直接取模拟里最差的 5%，回测显示偏轻（一年期里，真实跌幅比它更深的占一成），所以改取更靠尾部的一档：3 个月取 3%，6 个月取 1.5%，一年取 1%。这三档是在 2016 年以前的数据上选定、再用之后的数据验证的。',
       ] },
       { h: '策略回测', body: [
-        '用过去 1–5 年的真实价格，按固定的规则（均线交叉、RSI、MACD、布林带）模拟买卖，算出收益曲线、交易记录和最大回撤。A 股按 T+1 规则，手续费买入 0.03%、卖出 0.13%；美股每次 0.1%。过去的表现不代表未来。',
+        '用最多十年的真实价格（美股把分红再投入），按固定的规则（均线交叉、RSI、MACD、布林带）模拟买卖：信号在收盘时出现，下一个交易日收盘成交。结果和"一直拿着不动"放在一起比，给出收益曲线、交易记录和最大回撤。A 股按 T+1 规则，手续费买入 0.03%、卖出 0.13%；美股和日股每次 0.1%，港股 0.2%。美股空仓时现金按国库券利率计息，也可以选做空（借券费按年化 1% 算）。美股页面下方还有同一条规则放到几百只标普 500 股票上的统计。过去的表现不代表未来。',
       ] },
       { h: '相似走势', body: [
         '用同行业公司的每日收益率和这只股票做皮尔逊相关系数，按相关程度从高到低排序。相关性高只说明过去走势像，不说明将来也会一起涨跌。',
@@ -95,10 +96,11 @@ export const METHOD = {
       ] },
       { h: 'Monte Carlo price ranges', body: [
         'Three years of daily returns feed a volatility model that lets calm and stormy periods follow each other (GJR-GARCH). We then resample the stock’s own past moves to simulate thousands of possible price paths and report the chance of ending in each range.',
-        'Checked on more than twenty thousand past forecasts for 111 stocks from 2006 to 2025: the range labelled "80%" held the real outcome about 80% of the time. It shows how much prices may swing; it cannot say whether they will go up or down.',
+        'Checked on more than twenty thousand past forecasts for 111 stocks from 2006 to 2025: the range labelled "80%" held the real outcome about 80% of the time. In December 2026 it was checked again on 7,500 forecasts (30 US large companies drawn at random each month, including ones that later declined) and two more elaborate models were tried; neither was more accurate, so the model stayed. It shows how much prices may swing; it cannot say whether they will go up or down.',
+        'The page also gives the "deepest drop on the way": on each simulated path, the largest fall from a high inside the period to a later low. The "middle case" is the middle path. Reading the "bad case" at the worst 5% of the simulation proved too mild in backtests (over a year the real drop went beyond it one time in ten), so it is read further out: at 3% for three months, 1.5% for six and 1% for a year. Those three levels were chosen on data before 2016 and then checked on later data.',
       ] },
       { h: 'Strategy back-tests', body: [
-        'Fixed rules (moving-average cross, RSI, MACD, Bollinger bands) are traded on one to five years of real prices, giving an equity curve, the trades and the maximum drawdown. A-shares follow T+1 with fees of 0.03% to buy and 0.13% to sell; US stocks pay 0.1% each way. Past results do not predict the future.',
+        'Fixed rules (moving-average cross, RSI, MACD, Bollinger bands) are traded on up to ten years of real prices (US prices with dividends reinvested): a signal appears at a close and is traded at the next day’s close. The result is shown next to simply holding the stock, with an equity curve, the trades and the maximum drawdown. A-shares follow T+1 with fees of 0.03% to buy and 0.13% to sell; US and Japanese stocks pay 0.1% each way, Hong Kong 0.2%. For US stocks, cash earns the Treasury bill rate while out of the market, and a short side can be switched on (borrowing fee 1% a year). Under the US page the same rule is counted over several hundred S&P 500 stocks. Past results do not predict the future.',
       ] },
       { h: 'Similar trends', body: [
         'Companies in the same industry are ranked by the Pearson correlation of their daily returns with this stock’s. A high correlation means the prices moved alike in the past, not that they will in future.',

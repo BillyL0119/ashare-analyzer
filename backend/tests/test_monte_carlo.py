@@ -79,3 +79,27 @@ def test_a_share_daily_limit_caps_one_day_moves():
     assert main["final"].max() <= math.log(1.1) + 1e-12 and main["final"].min() >= -math.log(1.1) - 1e-12
     assert star["final"].max() > math.log(1.1)                # STAR board allows +-20%
     assert mc.daily_limit("us", "AAPL") is None
+
+
+def test_the_deepest_drop_on_the_way_is_tracked_per_path():
+    r = np.random.default_rng(4).standard_t(5, 756) * 0.013
+    s = mc.simulate(r, 252, 4000, "us", "", seed=3, drawdown_at=(63, 252))
+    worst = s["worst"]
+    assert worst.shape == (4000,) and (worst <= 0).all() and (worst > -1).all()
+    assert (worst <= np.minimum(0.0, np.expm1(s["final"])) + 1e-12).all()        # never shallower than the loss at the end
+    assert (s["worst_at"][252] == worst).all() and (s["worst_at"][63] >= worst).all()   # a longer wait only deepens it
+    assert np.median(worst) < np.median(s["worst_at"][63]) < 0
+    again = mc.simulate(r, 252, 4000, "us", "", seed=3)
+    assert (again["final"] == s["final"]).all() and (again["worst"] == worst).all() and again["worst_at"] == {}   # tracking it changes nothing else
+    flat = mc.simulate(np.full(756, 0.001) + np.random.default_rng(1).standard_normal(756) * 1e-6, 60, 500, "us", "", seed=1)
+    assert flat["worst"].max() <= 0 and flat["worst"].min() > -0.001              # a stock that only rises has no drop to speak of
+
+
+def test_the_bad_case_of_the_deepest_drop_reads_a_deeper_percentile_the_longer_the_period():
+    assert mc.drop_bad_level(63) == 3.0 and mc.drop_bad_level(126) == 1.5 and mc.drop_bad_level(252) == 1.0
+    assert mc.drop_bad_level(20) == 3.0 and mc.drop_bad_level(1260) == 1.0        # outside the checked periods: the nearest one
+    assert 1.5 < mc.drop_bad_level(100) < 3.0 and 1.0 < mc.drop_bad_level(200) < 1.5
+    for market in ("us", "cn", "hk", "all"):                                      # every market's check has the three periods
+        check = mc.DROP_CHECK[market]
+        assert set(check) == {"63", "126", "252"} and all(0 < v["bad"] < 8 and 35 < v["typical"] < 55 and v["n"] > 4000 for v in check.values())
+    assert set(mc.BACKTEST) == {"all", "cn", "hk", "us"} and mc.BACKTEST["all"]["h"]["252"]["n"] > 20000

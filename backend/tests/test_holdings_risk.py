@@ -116,6 +116,29 @@ def test_three_calm_years_do_not_make_a_holding_crash_proof():
     assert out["calibration"]["small"]["portfolios"] == 1044
 
 
+def test_the_market_part_remembers_the_years_before_the_price_history(monkeypatch):
+    """SPY's prices start a few years back; the market's years before them come from the stored century."""
+    from services import market_history
+    hist = make_history(years=5)
+    short = HR.analyse({"MID": 5000.0}, 0.0, hist, n=1500)
+    assert short["market_history_from"] > "2020-01-01"                      # no stored file: the prices' own first day
+    rng = np.random.default_rng(21)
+    wild = rng.standard_normal(2500) * 0.022                                # older years that were far stormier
+    seen = {}
+
+    def before(first_day, since=None):
+        seen.update(first_day=first_day, since=since)
+        return wild
+    monkeypatch.setattr(market_history, "before", before)
+    long = HR.analyse({"MID": 5000.0}, 0.0, hist, n=1500)
+    assert seen["since"] == HR.MEMORY_FROM == long["market_history_from"] and seen["first_day"] > "2021-01-01"
+    assert long["risk"]["worst_drop"]["bad"] < short["risk"]["worst_drop"]["bad"] - 3      # a market that remembers storms
+    assert long["index"]["horizons"]["252"]["p5"] < short["index"]["horizons"]["252"]["p5"] - 3
+    assert long["holdings"][0]["beta"] == short["holdings"][0]["beta"]                      # the stock's own figures do not move
+    _, _, _, R, market, _, fits = HR._fit(["MID"], hist)
+    assert len(market) == 2500 + len(R) + (5 * 252 - 1 - len(R)) and fits["Tm"] == len(market)   # the holdings' days stay last
+
+
 def test_a_new_listing_is_counted_as_risky_and_left_out_of_old_crashes():
     out = HR.analyse({"CALM": 6000, "NEW": 4000}, 0.0, make_history(), n=1500)
     new = next(h for h in out["holdings"] if h["ticker"] == "NEW")

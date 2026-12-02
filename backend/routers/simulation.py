@@ -4,6 +4,9 @@ The model is in services/monte_carlo.py (GJR-GARCH volatility, the stock's own p
 panel and the iOS app both call this; without `market`, a numeric code is an A-share and anything
 else a US ticker (what the iOS app relies on).
 
+Besides the price ranges the answer carries the deepest drop on the way (stats.drawdown_typical / drawdown_bad) and
+how that held up in backtests (drop_check).
+
 Prices are total-return daily closes for about three years: Sina's ratio-adjusted series for
 A-shares, Tencent's forward-adjusted series for US stocks (by ratio), and for Hong Kong Tencent's
 unadjusted series adjusted here (services/total_return.py), because its forward-adjusted Hong Kong
@@ -18,7 +21,6 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from services import monte_carlo as mc
-from services.stock_service import get_stock_history
 
 router = APIRouter()
 
@@ -47,6 +49,7 @@ def _safe_float(val):
 def _closes(code: str, market: str) -> list:
     """Adjusted daily closes, oldest first, for about the last three years."""
     if market == "cn":
+        from services.stock_service import get_stock_history       # the A-share feeds (akshare): not needed for other markets
         end = datetime.now().strftime("%Y%m%d")
         start = (datetime.now() - timedelta(days=365 * 3 + 30)).strftime("%Y%m%d")
         df = get_stock_history(code, "daily", start, end, "qfq")
@@ -102,6 +105,11 @@ def run_simulation(code: str, body: SimulationRequest, market: Optional[str] = Q
     final_prices = current_price * np.exp(sim["final"])
     gains = final_prices / current_price - 1
     var_95 = float(np.percentile(final_prices, 5))
+    # The deepest drop from an earlier high somewhere inside the period: the middle path's and the bad case's. A
+    # period can end above today's price and still have been far under water on the way. The bad case reads a
+    # deeper simulated percentile than 5%, the one a backtest says real drops go beyond about 1 time in 20.
+    drop_level = mc.drop_bad_level(days)
+    drop_bad, drop_typical = (float(x) for x in np.percentile(sim["worst"], (drop_level, 50)))
     return {
         "code": code,
         "market": market,
@@ -120,6 +128,9 @@ def run_simulation(code: str, body: SimulationRequest, market: Optional[str] = Q
         "asymmetry": _safe_float(fit["gamma"]),                               # extra weight a falling day gets
         "history_days": int(len(r)),
         "backtest": mc.BACKTEST.get(market) or mc.BACKTEST.get("all"),
+        # "random": large caps drawn at random at each start date, later failures included; "large": today's large
+        # companies and index funds, which flatters the result a little
+        "drop_check": {"sample": "random" if market == "us" else "large", "h": mc.DROP_CHECK.get(market) or mc.DROP_CHECK.get("all")},
         "time_labels": list(range(days + 1)),
         "paths": paths,
         "stats": {
@@ -131,5 +142,8 @@ def run_simulation(code: str, body: SimulationRequest, market: Optional[str] = Q
             "min_price": _safe_float(float(final_prices.min())),
             "max_price": _safe_float(float(final_prices.max())),
             "median_price": _safe_float(float(np.median(final_prices))),
+            "drawdown_typical": _safe_float(drop_typical),
+            "drawdown_bad": _safe_float(drop_bad),
+            "drawdown_bad_level": drop_level,          # the simulated percentile behind it, in percent
         },
     }

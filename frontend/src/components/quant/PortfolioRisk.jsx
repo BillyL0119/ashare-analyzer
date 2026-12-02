@@ -148,7 +148,8 @@ export default function PortfolioRisk({ data, lang, kind = 'model', state = 'ok'
 
       {/* the data file is built weekly on another machine and can be older than this code: every figure is checked before use */}
       {['21', '63', '252'].every((h) => c?.h?.[h]) && (<><h4 className="qr-h4 pr-h4">{S.calTitle}</h4><p className="qd-note pr-cal">{S.cal(c)}</p>
-        {kind === 'account' && c.small?.h?.['252'] && <p className="qd-note pr-cal">{S.calSmall(c.small)}</p>}</>)}
+        {kind === 'account' && c.small?.h?.['252'] && <p className="qd-note pr-cal">{S.calSmall(c.small)}</p>}
+        {c.market_century?.h?.['252'] && c.market_century.h['21'] && <p className="qd-note pr-cal">{S.calMarket(c.market_century)}</p>}</>)}
       <p className="qd-foot">{S.foot}</p>
     </Wrap>
   )

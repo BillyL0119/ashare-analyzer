@@ -5,3 +5,14 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_stored_market_history(tmp_path, monkeypatch):
+    """Tests never read the century of market returns a developer's machine may have fetched
+    (data/market_long/): results must not depend on a file that is not in the repository."""
+    from services import market_history
+    monkeypatch.setattr(market_history, "PATH", str(tmp_path / "no-market-history.csv"))
+    monkeypatch.setattr(market_history, "_mem", {"mtime": None, "days": None, "returns": None})

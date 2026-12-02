@@ -25,7 +25,19 @@ function fromApi(d) {
     volLong: (d.vol_longrun_annual * 100).toFixed(1),
     priorPct: Math.round(d.prior_annual * 100),
     backtest: d.backtest || null,
+    dropCheck: d.drop_check || null,
+    // the deepest drop from a high inside the period (absent from answers cached before 2026-12-02)
+    dropTypical: d.stats.drawdown_typical == null ? null : (d.stats.drawdown_typical * 100).toFixed(1),
+    dropBad: d.stats.drawdown_bad == null ? null : (d.stats.drawdown_bad * 100).toFixed(1),
   }
+}
+
+// The backtest of the deepest drop for the period closest to the one shown
+function dropCheckFor(check, nDays) {
+  const hs = Object.keys(check || {}).map(Number)
+  if (!hs.length) return null
+  const h = hs.reduce((a, b) => (Math.abs(b - nDays) < Math.abs(a - nDays) ? b : a))
+  return { h, ...check[String(h)] }
 }
 
 // The backtest figure for the horizon closest to the one shown (keys are trading days)
@@ -208,6 +220,15 @@ function StockMC({ stock, color, nSims, nDays, trigger }) {
         </div>
       </div>
 
+      {/* The deepest drop on the way: a period can end in profit and still have been far under water */}
+      {result.dropBad != null && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px', padding: '0 4px', marginBottom: 14, fontSize: 13, color: 'var(--text-secondary)' }}>
+          <span style={{ color: 'var(--text-muted)' }}>{lang === 'zh' ? `这 ${nDays} 个交易日里，途中最深会跌多少` : `Deepest drop on the way, over these ${nDays} trading days`}</span>
+          <span>{lang === 'zh' ? '一般情况' : 'Middle case'} <b style={{ color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>{result.dropTypical.replace('-', '−')}%</b></span>
+          <span>{lang === 'zh' ? '坏情况（约 20 次里有 1 次比这更深）' : 'Bad case (deeper about 1 time in 20)'} <b style={{ color: down, fontVariantNumeric: 'tabular-nums' }}>{result.dropBad.replace('-', '−')}%</b></span>
+        </div>
+      )}
+
       {/* Chart */}
       <ReactECharts
         option={buildMCOption(result, stock.name, color, (data?.candles || []).map((c) => c.close), t, lang)}
@@ -222,11 +243,20 @@ function StockMC({ stock, color, nSims, nDays, trigger }) {
         {(() => {
           const b = backtestFor(result.backtest, nDays)
           if (!b) return null
+          const dc = result.dropBad != null ? dropCheckFor(result.dropCheck?.h, nDays) : null
+          const random = result.dropCheck?.sample === 'random'      // large caps drawn at random at each start date, or today's large companies
           return (
             <div style={{ marginTop: 4 }}>
               {lang === 'zh'
                 ? `回测：用 ${b.stocks} 只股票和指数 ${b.years} 年的真实价格，每月做一次预测（共 ${b.n.toLocaleString()} 次）。${b.h} 个交易日后，真实价格有 ${b.cov90}% 落在 90% 区间内（理想 90%），${b.cov50}% 落在 50% 区间内（理想 50%）。`
                 : `Backtest: a forecast every month on real prices for ${b.stocks} stocks and indices over ${b.years} (${b.n.toLocaleString()} forecasts). ${b.h} trading days later the real price was inside the 90% band ${b.cov90}% of the time (ideal 90%) and inside the 50% band ${b.cov50}% of the time (ideal 50%).`}
+              {dc && (
+                <div style={{ marginTop: 4 }}>
+                  {lang === 'zh'
+                    ? `“途中最深会跌多少”说的是：从这段时间里的某个高点，到之后最低点的最大跌幅。期末没亏，途中也可能跌这么多。${random ? '用当时随机抽取的美国大公司做回测（包括后来衰落的）' : '用今天的大公司和指数做回测（结果会偏乐观一些）'}：${dc.h} 个交易日、${dc.n.toLocaleString()} 次预测里，真实的最深跌幅比“坏情况”更深的占 ${dc.bad}%（理想 5%），比“一般情况”更深的占 ${dc.typical}%（理想 50%）。这里的“坏情况”取的是模拟结果里更靠尾部的一档：直接取最差的 5% 那一档，回测显示偏轻。`
+                    : `“Deepest drop on the way” is the largest fall from a high inside the period to a later low: a period can end in profit and still have been this far down. ${random ? 'Backtested on US large caps drawn at random at each date (including ones that later declined)' : 'Backtested on today’s large companies and index funds (which flatters the result a little)'}: over ${dc.h} trading days and ${dc.n.toLocaleString()} forecasts the real deepest drop went beyond the “bad case” ${dc.bad}% of the time (ideal 5%) and beyond the “middle case” ${dc.typical}% of the time (ideal 50%). The “bad case” here is read further out in the simulated results than the worst 5%, which the backtest showed to be too mild.`}
+                </div>
+              )}
             </div>
           )
         })()}

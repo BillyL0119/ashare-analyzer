@@ -14,7 +14,16 @@ The volatility model's settings are the single-stock engine's (tools/backtest_mo
 were made here, on 2026-12-02 (the second: the market part's volatility model and pool of past days use the whole
 index history up to the start date, not three years; `--window-only` replays the version before it. The third: each
 stock's market part is floored at its crisis beta, judged first on small portfolios in small_portfolio_mc_study.py;
-`--no-floor` replays the version before it). The first: a first version without the market part (each stock's volatility on its own) put the
+`--no-floor` replays the version before it). A fourth is on trial with `--century`: the market part remembers a
+century (services/market_history.py: every US stock since 1926) instead of the index's own years since 1998. Its rule,
+written before the run: adopted if, here AND on the small portfolios, the pinball loss (the score for quantile
+forecasts, averaged over the seven quantiles and four horizons) is not higher than with the shorter memory and the
+12-month share under the 5% line and the share of deepest drops beyond the bad case both stay within 2 points of 5%.
+(First run: the century alone scored better and put the bands almost exactly right, but the deepest drop went beyond
+the bad case 8.8% of the time here, against 4.4%: not adopted as it stood. Nearly all of the extra misses are the
+eleven month-ends before the 2020 crash. Pairing a simulated crash day with the stocks' own shocks from a window
+day of like severity, instead of a random one, was tried next and changed nothing: 8.8% again, pinball 292.6.)
+The first: a first version without the market part (each stock's volatility on its own) put the
 real 12-month result below its 5% line 10.8% of the time and the worst drop beyond its bad case 17% of the time,
 because a market-wide scare did not spread. The version with the market part is what runs now; start dates from
 2016 on are reported separately as the check. Yearly windows from monthly starts overlap, so 250 starts are worth about 20
@@ -31,12 +40,24 @@ from research.factor_study import run
 from research.portfolio_study import STEPS, choose, composite, sector_codes_of
 from research.sharadar_data import COMPACT
 from research.trend_timing import daily_index
+from services import market_history
 from services import portfolio_mc as pmc
 
 TOP_N = 50
 PATHS = 2000
 LONG = "--window-only" not in sys.argv   # adopted 2026-12-02: the market part remembers its whole history
 FLOOR = "--no-floor" not in sys.argv     # adopted 2026-12-02: each stock's market part at least its crisis beta
+CENTURY = "--century" in sys.argv        # on trial 2026-12-02: the market's memory starts in 1926, not 1998
+QUANTILES = ("5", "10", "25", "50", "75", "90", "95")
+
+
+def pinball(q: dict, x: float) -> float:
+    """The quantile (pinball) loss of the simulated quantiles against the real outcome, averaged over the quantiles."""
+    total = 0.0
+    for name in QUANTILES:
+        u, d = int(name) / 100.0, x - q[name]
+        total += u * d if d >= 0 else (u - 1) * d
+    return total / len(QUANTILES)
 
 
 def forward_values(adj, i, cols, days):
@@ -62,6 +83,10 @@ def main():
     # known at each month-end, so nothing here looks ahead)
     level = daily_index(P, np.load(os.path.join(COMPACT, "valuation_monthly.npz")))
     first = int(np.argmax(level != level[0])) - 1          # the index starts moving when valuations begin (1998)
+    d0 = str(P.dates[first + 1])
+    century = market_history.before(f"{d0[:4]}-{d0[4:6]}-{d0[6:]}") if CENTURY else np.empty(0)
+    if CENTURY and not len(century):
+        sys.exit("no century file: run tools/market_history_fetch.py first")
     rows, chosen_by_year = [], {}
     for month, liquid, large, signed, later in months:
         y = month // 10000
@@ -83,7 +108,7 @@ def main():
             Rm = np.diff(np.log(level[i - pmc.WINDOW: i + 1]))
         if LONG:                                        # the market's whole past up to that day, not only three years
             with np.errstate(all="ignore"):
-                long = np.diff(np.log(level[first: i + 1]))
+                long = np.concatenate([century, np.diff(np.log(level[first: i + 1]))])
             fits = pmc.fit(R, "us", None, int(P.dates[i]), market_long=long)
             if FLOOR:                                   # crisis betas from up to ten years before that day
                 lo = max(first, i - pmc.CRISIS_HISTORY)
@@ -99,7 +124,7 @@ def main():
             if len(real) > h:
                 q = sim["horizons"][str(h)]["pct"]
                 x = float(real[h] - 1)
-                row["h"][h] = {"real": x, "in50": q["25"] <= x <= q["75"], "in80": q["10"] <= x <= q["90"],
+                row["h"][h] = {"real": x, "pinball": pinball(q, x), "in50": q["25"] <= x <= q["75"], "in80": q["10"] <= x <= q["90"],
                                "in90": q["5"] <= x <= q["95"], "below5": x < q["5"], "above95": x > q["95"],
                                "below_median": x < q["50"]}
         if len(real) > 252:
@@ -119,7 +144,9 @@ def main():
             it = [r["h"][h] for r in sel if h in r["h"]]
             out["h"][str(h)] = {"n": len(it), "in50": share(it, "in50"), "in80": share(it, "in80"), "in90": share(it, "in90"),
                                 "below5": share(it, "below5"), "above95": share(it, "above95"),
-                                "below_median": share(it, "below_median")}
+                                "below_median": share(it, "below_median"),
+                                "pinball": round(1e4 * float(np.mean([x["pinball"] for x in it])), 1) if it else None}
+        out["pinball"] = round(float(np.mean([out["h"][str(h)]["pinball"] for h in pmc.HORIZONS])), 1)
         dd = [r["dd"] for r in sel if "dd" in r]
         out["drawdown"] = {"n": len(dd), "worse_than_p5": share(dd, "worse_than_p5"), "worse_than_p25": share(dd, "worse_than_p25"),
                            "worse_than_median": share(dd, "worse_than_median")}
@@ -138,13 +165,14 @@ def main():
                                       "sim_bad_case_drop": round(r["dd"]["p5"] * 100, 1)}
                                      for r in rows if 252 in r["h"] and r["h"][252]["real"] < -0.20),
                                     key=lambda x: x["real_12m"])[:12]}
-    name = "portfolio_mc_study_window_only.json" if not LONG else "portfolio_mc_study.json" if FLOOR else "portfolio_mc_study_no_floor.json"
+    name = ("portfolio_mc_study_window_only.json" if not LONG else "portfolio_mc_study_no_floor.json" if not FLOOR
+            else "portfolio_mc_study_century.json" if CENTURY else "portfolio_mc_study.json")
     path = os.path.join(COMPACT, "..", "reports", name)
     with open(path, "w") as fh:
         json.dump(report, fh, indent=1)
     for name in ("all", "before_2016", "from_2016"):
         b = report[name]
-        print(f"\n{name}: {b['starts']} start dates   (ideal: 50 / 80 / 90 inside, 5 below, 5 above)")
+        print(f"\n{name}: {b['starts']} start dates   (ideal: 50 / 80 / 90 inside, 5 below, 5 above)   pinball {b['pinball']}")
         for h, s in b["h"].items():
             print(f"  {h:>3}d  n={s['n']:3}  in50 {s['in50']}  in80 {s['in80']}  in90 {s['in90']}  below5 {s['below5']}  "
                   f"above95 {s['above95']}  below median {s['below_median']}")

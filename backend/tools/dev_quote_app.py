@@ -79,6 +79,8 @@ def _history_or_production(sym, days=365):
 
 _us._tencent_history = _history_or_production
 app.include_router(me_router, prefix="/api/me")
+from routers import simulation as _simulation  # noqa: E402      (US, HK and Japan run here; A-shares need akshare)
+app.include_router(_simulation.router, prefix="/api/simulation")
 app.dependency_overrides[_auth.current_identity] = lambda: {"id": "dev-user", "email": "dev-user@localhost", "confirmed": True}
 
 _client = httpx.AsyncClient(timeout=40, follow_redirects=False)

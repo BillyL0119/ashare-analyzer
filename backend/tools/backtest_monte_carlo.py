@@ -20,6 +20,9 @@ Method: a start date every 21 trading days; the model sees only the 756 trading 
 production; outcomes 5, 21, 63, 126 and 252 trading days later. For each, the share of outcomes inside
 the P25–P75, P10–P90 and P5–P95 bands (ideal 50%, 80%, 90%), the average pinball loss over the seven
 percentiles (a proper score: lower is better) and the Brier score of the predicted chance of a gain.
+Also the deepest drop from a high inside the period (the page's "deepest drop on the way"): how often the real one
+went beyond the simulated bad case (services/monte_carlo.drop_bad_level, ideal 5%), the 25% line and the middle
+case (ideal 50%).
 `--compare` scores the model used before November 2026 (one volatility from 3 years, normal shocks,
 drift toward 8% US / 6% elsewhere) on the same dates.
 """
@@ -38,6 +41,7 @@ from services import monte_carlo as mc  # noqa: E402
 from services import total_return as tr  # noqa: E402
 
 W, STEP, HORIZONS, NPATH = 756, 21, [5, 21, 63, 126, 252], 1000
+DD_DAYS = (63, 126, 252)      # the deepest drop inside the period is checked for the periods the page offers (60, 125, 252)
 TAUS = np.array(mc.PERCENTILES) / 100
 Z = np.array([-1.6448536, -1.2815516, -0.6744898, 0.0, 0.6744898, 1.2815516, 1.6448536])
 OLD_PRIOR = {"us": 0.08, "cn": 0.06, "hk": 0.06}
@@ -192,11 +196,17 @@ def _run_series(args):
     hmax = max(HORIZONS)
     r = mc.log_returns(d["close"])
     code = sym if sym.isdigit() else ""
-    rows = []
+    rows, drops = [], []
     for o in range(W, len(r) - hmax, STEP):
         win = r[o - W:o]
         fut = np.cumsum(r[o:o + hmax])
-        sim = mc.simulate(win, hmax, NPATH, d["market"], code, seed=o)
+        sim = mc.simulate(win, hmax, NPATH, d["market"], code, seed=o, drawdown_at=DD_DAYS)
+        path = np.exp(np.concatenate([[0.0], fut]))
+        for dd in DD_DAYS:
+            seg = path[: dd + 1]
+            x = float(np.min(seg / np.maximum.accumulate(seg) - 1))
+            bad, p25, p50 = np.percentile(sim["worst_at"][dd], (mc.drop_bad_level(dd), 25, 50))
+            drops.append((dd, x < bad, x < p25, x < p50))
         models = {"new": {h: (sim["pct"][h - 1], float(sim["up"][h - 1])) for h in HORIZONS}}
         if compare:
             models["old"] = _old_model(win, d["market"])
@@ -206,7 +216,7 @@ def _run_series(args):
     # years covered: the first and last start dates (returns are one shorter than the cleaned closes)
     dates = d["dates"]
     span = (str(dates[min(W + 1, len(dates) - 1)])[:4], str(dates[max(0, len(dates) - hmax - 1)])[:4])
-    return sym, d["market"], rows, span
+    return sym, d["market"], rows, span, drops
 
 
 def evaluate(path: str, compare: bool) -> None:
@@ -214,10 +224,13 @@ def evaluate(path: str, compare: bool) -> None:
     jobs = [(sym, d, compare) for sym, d in data.items()]
     with Pool(max(1, (os.cpu_count() or 2) - 1)) as pool:
         results = pool.map(_run_series, jobs, chunksize=1)
-    acc, spans, count = {}, {}, {}
-    for sym, market, rows, span in results:
+    acc, spans, count, dd = {}, {}, {}, {}
+    for sym, market, rows, span, drops in results:
         if not rows:
             continue
+        for d, *beyond in drops:
+            for scope in ("all", market):
+                dd.setdefault(scope, {}).setdefault(d, []).append(beyond)
         count[market] = count.get(market, 0) + 1
         for scope in ("all", market):
             lo, hi = spans.get(scope, ("9999", "0000"))
@@ -242,6 +255,18 @@ def evaluate(path: str, compare: bool) -> None:
                                         "cov80": round(float(np.mean([x[1] for x in acc[key][h]])) * 100),
                                         "cov90": round(float(np.mean([x[2] for x in acc[key][h]])) * 100),
                                         "n": len(acc[key][h])} for h in HORIZONS}}
+        # the deepest drop inside the period: share of real ones beyond the simulated bad case, 25% line and middle
+        result[scope]["dd"] = {str(d): {"bad": round(float(np.mean([x[0] for x in dd[scope][d]])) * 100, 1),
+                                        "q25": round(float(np.mean([x[1] for x in dd[scope][d]])) * 100, 1),
+                                        "typical": round(float(np.mean([x[2] for x in dd[scope][d]])) * 100, 1),
+                                        "n": len(dd[scope][d])} for d in DD_DAYS}
+    print("\ndeepest drop inside the period, real beyond the simulated bad case / 25% line / middle (ideal 5 / 25 / 50):")
+    for scope in result:
+        print(f"  {scope:4s} " + "   ".join(f"{d}d {v['bad']} / {v['q25']} / {v['typical']}" for d, v in result[scope]["dd"].items()))
+    print("DROP_CHECK (all but 'us', which comes from research/single_stock_drop_study.py) =",
+          json.dumps({k: v["dd"] for k, v in result.items()}, ensure_ascii=False))
+    for v in result.values():
+        del v["dd"]
     print("BACKTEST =", json.dumps(result, ensure_ascii=False))
 
 
