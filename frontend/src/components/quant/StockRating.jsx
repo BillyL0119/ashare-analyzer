@@ -48,6 +48,17 @@ export default function StockRating({ d, lang }) {
   const TM = TIMING[zh ? 'zh' : 'en']
   const verdict = timingVerdict(d.timing)
   const oneMonth = res['1'] || {}
+  // The basket's own record (signals.validation): one stock is a coin flip, the rule is judged on the 50 together.
+  // The data file is built on another machine and can be older than this code, so every figure is checked.
+  const basket = (() => {
+    const v = d.validation
+    const dm = v?.dev?.['model (step E)']?.cagr, di = v?.dev?.index?.cagr
+    const hm = v?.holdout?.['model (step E)']?.cagr, hi = v?.holdout?.index?.cagr
+    const [behind, years] = String(v?.holdout?.['model (step E)']?.years_behind_cap_weight || '').split('/').map(Number)
+    if (![dm, di, hm, hi, behind, years].every(Number.isFinite)) return null
+    const one = (x) => x.toFixed(1)
+    return { devModel: one(dm), devIndex: one(di), hoModel: one(hm), hoIndex: one(hi), behind, years }
+  })()
 
   return (
     <section className="qp-card qr-card" aria-labelledby="qr-title">
@@ -148,6 +159,7 @@ export default function StockRating({ d, lang }) {
           {study && (
             <>
               <h4 className="qr-h4">{R.evTitle(level)}</h4>
+              <p className="qd-sub">{R.evWho(level)}</p>
               <div className="fl-table-wrap">
                 <table className="fl-table qr-table">
                   <thead>
@@ -189,6 +201,7 @@ export default function StockRating({ d, lang }) {
                 </table>
               </div>
               <p className="qd-foot">{R.evNote}</p>
+              {basket && <p className="qr-market">{R.basket(basket)}</p>}
             </>
           )}
 
