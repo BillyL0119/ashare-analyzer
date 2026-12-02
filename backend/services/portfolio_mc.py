@@ -37,6 +37,7 @@ MIN_OBS = 120                                 # daily returns needed to fit a st
 WINDOW = 756                                  # three years of trading days, as the single-stock engine uses
 TAIL = 0.05
 PROXY_BETA = 1.3
+CRASH_DAYS = 0.10                             # the market's worst tenth of days: what crisis_betas() looks at
 
 # Printed by research/portfolio_mc_study.py (run 2026-12-02 with the market's long memory): 263 month-end starts
 # 2005-2025, the desk's top 50 at each, equal weight, bought and held. Share of real outcomes inside the P25-P75 and
@@ -235,6 +236,30 @@ def simulate(R, weights, *, days: int = 252, n: int = 4000, market: str = "us", 
         "weighted_vol": float(vol @ w), "portfolio_vol": port_daily,
         "avg_correlation": float(off.mean()) if off.size and off.count() else None,
     }
+
+
+def crisis_betas(R_long, m_long, ordinary, min_days: int = 40) -> np.ndarray:
+    """How hard each stock moves with the market when the market falls hard: over the market's worst tenth of days in
+    the history given, sum(stock x market) / sum(market^2), and never less than the stock's ordinary beta (which is
+    used alone when the stock has too few of those days). R_long: days x stocks log returns (NaN allowed), m_long:
+    the market's on the same days, ordinary: the betas fit() measured.
+
+    A beta measured over three calm years calls a stock that sat still through them safe, and it then falls with
+    everything else. research/crisis_beta_study.py tried the candidates on 2008, 2020 and 2022 with only the prices
+    known the day each crash began: this one guessed a portfolio's deepest drop with the smallest bias and the fewest
+    badly-too-mild guesses."""
+    R = np.asarray(R_long, dtype=float)
+    m = np.asarray(m_long, dtype=float).reshape(-1)
+    out = np.array(ordinary, dtype=float)
+    okm = np.isfinite(m)
+    if R.ndim != 2 or len(m) != len(R) or R.shape[1] != len(out) or okm.sum() < min_days / CRASH_DAYS:
+        return out
+    bad = okm & (m <= np.quantile(m[okm], CRASH_DAYS))
+    for j in range(R.shape[1]):
+        ok = bad & np.isfinite(R[:, j])
+        if ok.sum() >= min_days:
+            out[j] = max(out[j], float(R[ok, j] @ m[ok] / (m[ok] @ m[ok])))
+    return out
 
 
 def pct(x, digits=1):

@@ -50,6 +50,7 @@ def test_analyse_holdings():
     gfc = out["stress"][0]                                                           # older than the prices: estimated from beta
     assert gfc["name"] == "gfc_2008" and gfc["estimate"] and gfc["index"] == -55.0
     assert 1.0 < gfc["beta"] < 1.5 and -75 < gfc["portfolio"] < -55                      # beta above 1: worse than the index
+    assert gfc["effective_holdings"] == 2.0 and (gfc["error"], gfc["deeper"]) == (12, 21)   # two equal holdings: a wide margin
     calm = HR.analyse({"CALM": 5000}, 0.0, hist, n=1000)["stress"][0]
     assert calm["beta"] < 0.7 and -45 < calm["portfolio"] < -20
     assert out["market_history_from"] < "2020-01-01"
@@ -57,6 +58,31 @@ def test_analyse_holdings():
         HR.analyse({}, 100.0, hist)
     with pytest.raises(HR.RiskError):
         HR.analyse({"CALM": 100.0}, 0.0, lambda s: [])
+
+
+def test_a_stock_that_only_follows_the_market_down_is_not_called_safe():
+    from services import portfolio_mc as pmc
+    rng = np.random.default_rng(8)
+    T = 2400
+    m = rng.standard_normal(T) * 0.01
+    crash = m <= np.quantile(m, 0.10)
+    sleepy = rng.standard_normal(T) * 0.006
+    sleepy[crash] += m[crash]                                  # ignores the market on ordinary days, falls with it on its worst
+    steady = 0.8 * m + rng.standard_normal(T) * 0.006
+    R = np.column_stack([sleepy, steady])
+    mm = m - m.mean()
+    ordinary = np.array([mm @ (R[:, j] - R[:, j].mean()) / (mm @ mm) for j in range(2)])
+    crisis = pmc.crisis_betas(R, m, ordinary)
+    assert ordinary[0] < 0.6 and 0.9 < crisis[0] < 1.1                                  # the everyday beta misses the crash
+    assert 0 <= crisis[1] - ordinary[1] < 0.1                                           # a steady follower: nothing changes
+    assert list(pmc.crisis_betas(R[:200], m[:200], ordinary)) == list(ordinary)         # too few bad days to measure: unchanged
+    P = 50 * np.exp(np.cumsum(np.vstack([np.zeros(2), R]), axis=0))
+    one = HR.gfc_estimate([1000.0, 1.0], P, m, ordinary)
+    assert one["beta"] > one["ordinary_beta"] + 0.3 and -58 < one["portfolio"] < -50    # about the index's own fall, not half of it
+    assert one["effective_holdings"] == 1.0 and (one["error"], one["deeper"]) == (16, 30)
+    wide = np.tile(P[:, 1:], (1, 20)) * (1 + rng.standard_normal((T + 1, 20)) * 1e-4)
+    many = HR.gfc_estimate([1.0] * 20, wide, m, [ordinary[1]] * 20)
+    assert many["effective_holdings"] == 20.0 and (many["error"], many["deeper"]) == (6, 3)
 
 
 def test_a_new_listing_is_counted_as_risky_and_left_out_of_old_crashes():

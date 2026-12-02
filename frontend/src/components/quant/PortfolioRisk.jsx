@@ -54,6 +54,7 @@ export default function PortfolioRisk({ data, lang, kind = 'model', state = 'ok'
     : [[S.rows.account, data.risk], [S.rows.spy, data.index]]
   const top = (data.holdings || []).slice(0, 6)
   const evenWeight = kind === 'model' ? 100 / data.stocks : null
+  const invested = 1 - cash / 100                               // the part of the money that is in stocks
   const c = data.calibration
   return (
     <Wrap className={bare ? 'pr' : 'qp-card pr'} aria-label={S.title[kind]}>
@@ -96,7 +97,7 @@ export default function PortfolioRisk({ data, lang, kind = 'model', state = 'ok'
       {data.stress?.length > 0 && (
         <>
           <h4 className="qr-h4 pr-h4">{S.stressTitle}</h4>
-          <p className="qd-sub pr-sub">{S.stressSub[kind]}</p>
+          <p className="qd-sub pr-sub">{S.stressSub[kind](data.stress.find((s) => s.estimate))}</p>
           <div className="fl-table-wrap">
             <table className="fl-table pr-table">
               <thead><tr>{S.stressCols.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
@@ -118,18 +119,19 @@ export default function PortfolioRisk({ data, lang, kind = 'model', state = 'ok'
       {top.length > 0 && (
         <>
           <h4 className="qr-h4 pr-h4">{S.shareTitle}</h4>
-          <p className="qd-sub pr-sub">{S.shareSub[kind]}</p>
+          <p className="qd-sub pr-sub">{S.shareSub[kind](+((evenWeight || 0) * invested).toFixed(1), Math.round(cash))}</p>
           <div className="fl-table-wrap">
             <table className="fl-table pr-table">
               <thead><tr>{S.shareCols.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
               <tbody>
                 {top.map((h) => {
-                  const w = h.weight ?? evenWeight * (1 - cash / 100)
+                  const w = h.weight ?? evenWeight * invested
+                  const fair = invested > 0 ? w / invested : w          // its share of the money that is in stocks: cash carries none of the loss
                   return (
                     <tr key={h.ticker}>
                       <td><b>{h.ticker}</b>{h.short_history && <span className="pr-flag">{S.shortHistory}</span>}</td>
                       <td>{w.toFixed(1)}%</td>
-                      <td className={h.tail_share > w * 1.5 ? 'neg' : ''}>{h.tail_share != null ? `${h.tail_share.toFixed(1)}%` : '—'}</td>
+                      <td className={h.tail_share > fair * 1.5 ? 'neg' : ''}>{h.tail_share != null ? `${h.tail_share.toFixed(1)}%` : '—'}</td>
                       <td>{h.beta != null ? h.beta.toFixed(2) : '—'}</td>
                       <td>{h.vol != null ? `${h.vol}%` : '—'}</td>
                     </tr>

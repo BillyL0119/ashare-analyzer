@@ -94,7 +94,7 @@ export const PAIRS = {
     years: (y) => `Results over ${y.toFixed(1)} years.`,
     cashNote: 'With no position open the money earns the Treasury bill rate, so there is a return even without a single trade.',
     noPass: 'No half-year passed the test, so by the rules nothing should have been traded. The trades below only show what trading every half-year anyway would have done.',
-    detail: (s) => (s.closed ? `Of ${s.closed} closed trades ${s.wins} made money, ${s.stopped} were given up as the gap kept widening and ${s.period_end} were closed because the half-year ended; average holding ${s.avg_days} trading days.` : 'The spread never reached the entry line: no trades.'),
+    detail: (s) => (s.closed ? `Closed trades: ${s.closed}. Made money: ${s.wins}. Given up as the gap kept widening: ${s.stopped}. Closed because the half-year ended: ${s.period_end}. Average holding: ${s.avg_days} trading days.` : 'The spread never reached the entry line: no trades.'),
     tradesOf: { strict: 'Latest trades (only half-years that passed)', every: 'Latest trades (every half-year)' },
     cols: ['Direction', 'Opened', 'Closed', 'Days held', 'Gain / loss', 'Outcome'],
     side: { long_a: (a, b) => `Buy ${a} / short ${b}`, short_a: (a, b) => `Short ${a} / buy ${b}` },

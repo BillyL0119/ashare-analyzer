@@ -1,5 +1,6 @@
 // Words for the portfolio risk card (PortfolioRisk.jsx): the desk's model portfolio and the journal's real holdings.
 // The numbers come from services/portfolio_mc.py; nothing here is a forecast or advice.
+const minus = (v) => `${v < 0 ? '−' : ''}${Math.abs(v)}`        // the same minus sign as the figures on the card
 
 export const RISK = {
   zh: {
@@ -19,17 +20,20 @@ export const RISK = {
     cmpCols: ['', '坏情况', '中间', '好情况', '年内最深回撤（坏情况）', '亏钱的可能'],
     rows: { now: (cash) => `模型 ${100 - cash}% + 现金 ${cash}%（现在）`, full: '模型 50 只，全部买入', index: '只买大盘指数', account: '我的持仓', spy: '只买标普 500（SPY）' },
     stressTitle: '历史压力测试：同样这些股票放回当年',
-    stressSub: { model: '不靠模拟，直接看当年的真实价格。今天这 50 只都是活过那几年的公司，所以这个结果只会偏乐观。', account: '不靠模拟，直接看当年的真实价格（按现在的持仓比例）。价格记录只有十年，所以 2008 年那一行是按持仓跟大盘的幅度（β）估算的。' },
+    stressSub: {
+      model: () => '不靠模拟，直接看当年的真实价格。今天这 50 只都是活过那几年的公司，所以这个结果只会偏乐观。',
+      account: (g) => `不靠模拟，直接看当年的真实价格（按现在的持仓比例）。价格记录只有十年，所以 2008 年那一行是估算：看每只股票在大盘大跌的日子里跟着跌多少（不低于它近三年的 β），再套上当年大盘的跌幅。${g?.error ? `这种估算在真实的 2008 年上检验过：按现在的集中程度（相当于 ${g.effective_holdings} 只股票平分），估算和实际平均相差 ${g.error} 个百分点，十次里有一次实际比估算还深 ${g.deeper} 个点以上。` : ''}`,
+    },
     stressCols: ['那一次', '这个组合最深跌了', '大盘最深跌了', '当时已上市'],
     stressName: { gfc_2008: '2008 金融危机', covid_2020: '2020 疫情崩盘', bear_2022: '2022 熊市' },
-    stressOf: (a, b) => `${a} / ${b} 只`, stressNone: '当时上市的太少，没法算', estimateTag: '（估算）', estimateNote: (b) => `按 β ${b} 估算`,
+    stressOf: (a, b) => `${a} / ${b} 只`, stressNone: '当时上市的太少，没法算', estimateTag: '（估算）', estimateNote: (b) => `按危机时的 β ${b} 估算`,
     shareTitle: '谁给组合带来的风险最多',
-    shareSub: { model: '每只股票占 2% 的钱。"占坏情况"是指：在最差的 5% 的年份里，亏的钱有多少来自它。', account: '"占坏情况"是指：在最差的 5% 的年份里，亏的钱有多少来自它。比"占资金"高很多，说明它的风险比它的仓位大。' },
+    shareSub: { model: (w, cash) => `每只股票占 ${w}% 的钱${cash ? `，另外 ${cash}% 是现金` : ''}。"占坏情况"是指：在最差的 5% 的年份里，亏的钱有多少来自它。`, account: () => '"占坏情况"是指：在最差的 5% 的年份里，亏的钱有多少来自它。比"占资金"高很多，说明它的风险比它的仓位大。' },
     shareCols: ['股票', '占资金', '占坏情况', '跟大盘的幅度（β）', '年波动'],
     shortHistory: '上市不久，按高风险估算',
     spread: (avg, port, corr) => `单只股票平均年波动 ${avg}%，放在一起是 ${port}%：分散确实有用，但股票之间平均相关 ${corr}，大盘一跌它们还是会一起跌。`,
     calTitle: '这些范围准不准',
-    cal: (c) => `用 ${c.years} 年里 ${c.starts} 个起点回放检验过：九成区间在 1 个月、3 个月、12 个月实际装住了 ${c.h['21'].in90}%、${c.h['63'].in90}%、${c.h['252'].in90}% 的真实结果（理想是 90%）；一年的“坏情况”本该只有 5% 的年份被跌破，实际是 ${c.h['252'].below5}%；年内最深回撤超出“坏情况”的有 ${c.worst_drop_beyond_bad_case}%（理想 5%）。大盘那一部分记住了全部历史，所以以前的危机在模拟里仍然可能发生。最难的还是 2008 年：实际跌了约 ${Math.abs(c.crisis_2008.real)}%，模拟的坏情况是 ${c.crisis_2008.simulated_from}% 到 ${c.crisis_2008.simulated_to}%。所以“坏情况”不是底线，真正的危机可以更糟：上面的历史压力测试就是为这个准备的。`,
+    cal: (c) => `用 ${c.years} 年里 ${c.starts} 个起点回放检验过：九成区间在 1 个月、3 个月、12 个月实际装住了 ${c.h['21'].in90}%、${c.h['63'].in90}%、${c.h['252'].in90}% 的真实结果（理想是 90%）；一年的“坏情况”本该只有 5% 的年份被跌破，实际是 ${c.h['252'].below5}%；年内最深回撤超出“坏情况”的有 ${c.worst_drop_beyond_bad_case}%（理想 5%）。大盘那一部分记住了全部历史，所以以前的危机在模拟里仍然可能发生。最难的还是 2008 年：实际跌了约 ${Math.abs(c.crisis_2008.real)}%，模拟的坏情况是 ${minus(c.crisis_2008.simulated_from)}% 到 ${minus(c.crisis_2008.simulated_to)}%。所以“坏情况”不是底线，真正的危机可以更糟：上面的历史压力测试就是为这个准备的。`,
     foot: '风险计算里每只股票都用同一个长期预期收益（每年约 10%），不因为过去涨得多就算它更安全。这是风险的估计，不是收益的承诺。',
     loading: '正在模拟…', empty: '还没有持仓，记下第一笔买入后这里会显示组合风险。', failed: '暂时算不出来，请稍后再试。',
   },
@@ -50,17 +54,20 @@ export const RISK = {
     cmpCols: ['', 'Bad case', 'Middle', 'Good case', 'Deepest drop (bad case)', 'Chance of a loss'],
     rows: { now: (cash) => `Model ${100 - cash}% + cash ${cash}% (now)`, full: 'Model, 50 stocks, fully invested', index: 'The large-cap index alone', account: 'My holdings', spy: 'The S&P 500 alone (SPY)' },
     stressTitle: 'Stress test: the same stocks put back into past crashes',
-    stressSub: { model: 'No simulation, the real prices of those years. Today’s 50 are companies that survived them, so this can only flatter.', account: 'No simulation, the real prices of those years at today’s weights. Prices go back ten years, so the 2008 row is an estimate from how much the holdings move with the market (β).' },
+    stressSub: {
+      model: () => 'No simulation, the real prices of those years. Today’s 50 are companies that survived them, so this can only flatter.',
+      account: (g) => `No simulation, the real prices of those years at today’s weights. Prices go back ten years, so the 2008 row is an estimate: how hard each holding fell on the market’s worst days (never less than its three-year β), applied to the index’s fall of that time.${g?.error ? ` The method was checked on the real 2008: for money spread like this (the same as ${g.effective_holdings} equal holdings) the estimate was off by ${g.error} points on average, and one time in ten the real drop was more than ${g.deeper} points deeper.` : ''}`,
+    },
     stressCols: ['Episode', 'This portfolio’s deepest drop', 'The market’s deepest drop', 'Listed at the time'],
     stressName: { gfc_2008: '2008 financial crisis', covid_2020: '2020 COVID crash', bear_2022: '2022 bear market' },
-    stressOf: (a, b) => `${a} of ${b}`, stressNone: 'too few were listed then', estimateTag: ' (estimate)', estimateNote: (b) => `from β ${b}`,
+    stressOf: (a, b) => `${a} of ${b}`, stressNone: 'too few were listed then', estimateTag: ' (estimate)', estimateNote: (b) => `from a crisis β of ${b}`,
     shareTitle: 'Which holdings carry the most risk',
-    shareSub: { model: 'Each stock is 2% of the money. "Share of bad cases" is how much of the loss in the worst 5% of years comes from it.', account: '"Share of bad cases" is how much of the loss in the worst 5% of years comes from it. Far above its share of the money means its risk is larger than its position.' },
+    shareSub: { model: (w, cash) => `Each stock is ${w}% of the money${cash ? `, and ${cash}% is cash` : ''}. "Share of bad cases" is how much of the loss in the worst 5% of years comes from it.`, account: () => '"Share of bad cases" is how much of the loss in the worst 5% of years comes from it. Far above its share of the money means its risk is larger than its position.' },
     shareCols: ['Stock', 'Share of money', 'Share of bad cases', 'Moves with the market (β)', 'Yearly volatility'],
     shortHistory: 'recently listed, counted as high risk',
     spread: (avg, port, corr) => `One stock on its own swings about ${avg}% a year; held together they swing ${port}%. Spreading helps, but their average correlation is ${corr}: when the market falls they still fall together.`,
     calTitle: 'How honest are these ranges',
-    cal: (c) => `Replayed from ${c.starts} start dates over ${c.years}: the nine-in-ten band held ${c.h['21'].in90}%, ${c.h['63'].in90}% and ${c.h['252'].in90}% of real outcomes at 1, 3 and 12 months (ideal 90%); the one-year “bad case” should be breached in 5% of years and was in ${c.h['252'].below5}%; the deepest drop went beyond its bad case in ${c.worst_drop_beyond_bad_case}% (ideal 5%). The market part remembers its whole history, so the crashes of earlier years stay possible in the simulation. 2008 is still the hardest: the real drop was about ${Math.abs(c.crisis_2008.real)}%, the simulated bad case ${c.crisis_2008.simulated_from}% to ${c.crisis_2008.simulated_to}%. So the “bad case” is not a floor; a real crisis can be worse, which is what the stress test above is for.`,
+    cal: (c) => `Replayed from ${c.starts} start dates over ${c.years}: the nine-in-ten band held ${c.h['21'].in90}%, ${c.h['63'].in90}% and ${c.h['252'].in90}% of real outcomes at 1, 3 and 12 months (ideal 90%); the one-year “bad case” should be breached in 5% of years and was in ${c.h['252'].below5}%; the deepest drop went beyond its bad case in ${c.worst_drop_beyond_bad_case}% (ideal 5%). The market part remembers its whole history, so the crashes of earlier years stay possible in the simulation. 2008 is still the hardest: the real drop was about ${Math.abs(c.crisis_2008.real)}%, the simulated bad case ${minus(c.crisis_2008.simulated_from)}% to ${minus(c.crisis_2008.simulated_to)}%. So the “bad case” is not a floor; a real crisis can be worse, which is what the stress test above is for.`,
     foot: 'Every stock gets the same long-run expected return here (about 10% a year); a stock is not counted as safer for having risen. This estimates risk; it promises no return.',
     loading: 'Simulating…', empty: 'No holdings yet. After your first recorded buy the portfolio’s risk appears here.', failed: 'Could not compute it right now. Try again later.',
   },
