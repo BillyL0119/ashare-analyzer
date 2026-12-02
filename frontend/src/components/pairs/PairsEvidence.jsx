@@ -15,7 +15,7 @@ const gap = (v) => Math.abs(v).toFixed(1)
 const S = {
   zh: {
     title: (n) => `不只看这一对：标普 500 里的 ${n} 对同行业股票`,
-    how: (d) => `做法：${d.stocks} 只股票，每只在自己的行业里找出前半段（${d.from} 起，到 ${d.split} 之前）涨跌最同步的那一只，去掉重复的、去掉同一家公司的两种股份之后，共 ${d.pairs} 对。谁和谁配对只看前半段。后半段（${d.split} 到 ${d.to}）分成 ${d.periods} 个半年，每个半年都是先学一年、再照规则交易半年。`,
+    how: (d) => `做法：${d.stocks} 只股票，每只在自己的行业里找出前半段（${d.from} 起，到 ${d.split} 之前）涨跌最同步的那一只，去掉重复的、去掉同一家公司的两种股份之后，共 ${d.pairs} 对。谁和谁配对只看前半段。之后从 ${d.by_period[0].from} 到 ${d.to} 分成 ${d.periods} 个半年（每年 1 月、7 月初换一次），每个半年都是先学一年、再照规则交易半年。`,
     luck: (d) => `${d.pairs} 对 × ${d.periods} 个半年，一共做了 ${d.tests} 次协整检验，通过 ${d.tests_passed} 次（${d.pass_rate}%）。用 5% 的门槛，就算没有一对真的绑在一起，也会有大约 ${d.expected_by_luck} 次碰巧通过。${d.tests_passed <= d.expected_by_luck * 1.2 ? '通过的次数和纯靠运气差不多：从这份数据里，看不出哪些配对是真的绑在一起。' : `比碰运气多出 ${d.tests_passed - d.expected_by_luck} 次。`}`,
     again: (d) => (d.pass_again?.n ? `通过之后呢？这些通过的检验里，紧接着的下一年还通过的占 ${d.pass_again.share}%（所有检验的平均通过率是 ${d.pass_rate}%）${d.pass_again.share < 50 ? '：这一年绑在一起，下一年多半就不是了。' : '。'}` : ''),
     cellTitle: '通过检验的半年，照规则做得更好吗',
@@ -41,7 +41,7 @@ const S = {
   },
   en: {
     title: (n) => `Not just this pair: ${n} same-sector pairs from the S&P 500`,
-    how: (d) => `How: ${d.stocks} stocks, each matched with the stock of its own sector whose daily moves were closest to its own in the first half (from ${d.from} until ${d.split}); ${d.pairs} pairs after removing repeats and two share classes of one company. Who is paired with whom is decided on the first half alone. The second half (${d.split} to ${d.to}) is cut into ${d.periods} half-years, each traded after a year of learning.`,
+    how: (d) => `How: ${d.stocks} stocks, each matched with the stock of its own sector whose daily moves were closest to its own in the first half (from ${d.from} until ${d.split}); ${d.pairs} pairs after removing repeats and two share classes of one company. Who is paired with whom is decided on the first half alone. After that, ${d.by_period[0].from} to ${d.to} is cut into ${d.periods} half-years (a new one each January and July), each traded after a year of learning.`,
     luck: (d) => `${d.pairs} pairs × ${d.periods} half-years make ${d.tests} cointegration tests, of which ${d.tests_passed} pass (${d.pass_rate}%). At the 5% level about ${d.expected_by_luck} would pass by luck even if no pair were truly tied together. ${d.tests_passed <= d.expected_by_luck * 1.2 ? 'The passes are about as many as luck alone would give: this data does not show which pairs, if any, are truly tied together.' : `That is ${d.tests_passed - d.expected_by_luck} more than luck would give.`}`,
     again: (d) => (d.pass_again?.n ? `And after a pass? Of those passes, ${d.pass_again.share}% passed again the year after (the pass rate over all tests is ${d.pass_rate}%)${d.pass_again.share < 50 ? ': tied together this year, most often not the next.' : '.'}` : ''),
     cellTitle: 'Does the rule do better in half-years that passed the test',

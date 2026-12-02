@@ -47,24 +47,35 @@ def test_each_half_year_learns_on_the_year_before_it_and_on_nothing_later():
     dates, pa, pb = make()
     r = pairs.analyse(dates, pa, pb)
     ps = r["periods"]
-    assert r["trade_index"] == 252 and r["trade_from"] == dates[252] and r["periods_total"] == len(ps) == 14
-    assert (ps[0]["learn_from"], ps[0]["from"], ps[0]["to"]) == (dates[0], dates[252], dates[377])
-    assert (ps[1]["learn_from"], ps[1]["from"]) == (dates[126], dates[378]) and ps[-1]["to"] == dates[-1]
+    jan, jul = dates.index("2019-01-01"), dates.index("2019-07-01")            # the made-up calendar has no holidays
+    assert r["trade_index"] == jan and r["trade_from"] == "2019-01-01" and r["periods_total"] == len(ps) == 14
+    assert (ps[0]["learn_from"], ps[0]["from"], ps[0]["to"]) == (dates[jan - 252], "2019-01-01", "2019-06-28")
+    assert (ps[1]["learn_from"], ps[1]["from"]) == (dates[jul - 252], "2019-07-01") and ps[-1]["to"] == dates[-1]
+    assert [p["from"][5:7] for p in ps] == ["01", "07"] * 7                    # every January and every July
     assert r["rule"]["learn_days"] == 252 and r["rule"]["trade_days"] == 126
+    assert pairs.half_year_starts(["2024-12-30", "2024-12-31", "2025-01-02", "2025-06-30", "2025-07-01"], 0) == [2, 4]
+    # one more day of prices moves nothing that is already past
+    longer = pairs.analyse(dates[1:], pa[1:], pb[1:])
+    assert [(p["from"], p["adf_t"], p["passed"], p["trades"], p["return_every"]) for p in longer["periods"]] == \
+           [(p["from"], p["adf_t"], p["passed"], p["trades"], p["return_every"]) for p in ps]
     # prices changed after day 900: every half-year that started by then keeps its parameters, and the account's
     # value up to that day is the same to the cent
     later = pa.copy()
     later[900:] *= np.linspace(1, 3, len(pa) - 900)
     q = pairs.analyse(dates, later, pb)
     started = [k for k, p in enumerate(ps) if p["from"] <= dates[900]]
-    assert len(started) == 6
+    assert len(started) == 5
     for k in started:
         assert all(ps[k][f] == q["periods"][k][f] for f in ("beta", "adf_t", "verdict", "half_life", "passed"))
     assert ps[-1]["beta"] != q["periods"][-1]["beta"]
     assert r["series"]["every"][:900] == q["series"]["every"][:900] and r["series"]["z"][:900] == q["series"]["z"][:900]
-    # the many-pair study starts trading later: the first learning year is the one just before `start`
+    # the many-pair study starts trading later: the first half-year at or after `start`
     late = pairs.analyse(dates, pa, pb, start=1000, series=False)
-    assert late["trade_index"] == 1000 and late["periods"][0]["learn_from"] == dates[748] and late["periods_total"] == 8
+    first = dates.index("2022-01-03")
+    assert dates[1000] < "2022-01-03" and late["trade_index"] == first and late["periods"][0]["learn_from"] == dates[first - 252]
+    assert late["periods_total"] == 8
+    with pytest.raises(pairs.PairError):                                       # a learning year fits, but nothing is left to trade
+        pairs.analyse(dates[:270], pa[:270], pb[:270])
 
 
 def test_a_tied_pair_pays_and_the_disciplined_way_trades_less():
@@ -80,8 +91,9 @@ def test_a_tied_pair_pays_and_the_disciplined_way_trades_less():
     whole = np.prod([1 + p["return_every"] / 100 for p in r["periods"]]) - 1
     assert abs(whole * 100 - every["total_return"]) < 0.3           # the half-years add up to the whole
     s = r["series"]
-    assert s["strict"][:252] == [None] * 252 and s["strict"][252] == 100.0 and s["hold"][252] == 100.0
-    assert s["z"][251] is None and s["z"][252] is not None and len(s["z"]) == len(s["dates"]) == 2000
+    first = r["trade_index"]
+    assert s["strict"][:first] == [None] * first and s["strict"][first] == 100.0 and s["hold"][first] == 100.0
+    assert s["z"][first - 1] is None and s["z"][first] is not None and len(s["z"]) == len(s["dates"]) == 2000
     assert s["period_starts"] == [p["from"] for p in r["periods"]]
     starts = sorted(dates.index(p["from"]) for p in r["periods"])
     for t in every["list"]:
@@ -101,9 +113,11 @@ def test_unrelated_and_broken_pairs_are_called_out():
     broke = pairs.analyse(*make(kind="breaks"))
     b = broke["backtest"]["every"]
     assert b["stopped"] >= 2 and b["total_return"] < tied["total_return"] - 30 and b["max_drawdown"] < tied["max_drawdown"]
-    assert broke["now"]["verdict"] == "no" and abs(broke["z_now"]) > 4                 # far outside anything the last year saw
+    assert broke["now"]["verdict"] == "no"
+    assert max(abs(z) for z in broke["series"]["z"] if z is not None) > 4              # far outside what its learning years saw
+    assert broke["z_now"] == broke["series"]["z"][-1] or abs(broke["z_now"] - broke["series"]["z"][-1]) < 0.006
     with pytest.raises(pairs.PairError):
-        pairs.analyse(*[x[:300] for x in make()])
+        pairs.analyse(*[x[:250] for x in make()])                                     # not even one learning year
     dates, pa, pb = make()
     opposite = pairs.analyse(dates, pa, 6000 / pb)                                    # moves against A: no long/short pair
     assert not any(p["tradable"] for p in opposite["periods"]) and opposite["backtest"]["every"]["trades"] == 0
@@ -125,9 +139,10 @@ def test_the_borrowed_leg_costs_money_and_cash_earns_interest():
     d, a, b = make(kind="apart")
     idle = pairs.analyse(d, a, b, cash_daily=[0.0001] * len(d))
     quiet = [p for p in idle["periods"] if p["trades"] == 0]
-    assert len(quiet) >= 8 and all(abs(p["return_every"] - p["cash"]) < 0.011 and 1.2 < p["cash"] < 1.3 for p in quiet[:-1])
+    assert len(quiet) >= 8 and all(abs(p["return_every"] - p["cash"]) < 0.011 and 1.25 < p["cash"] < 1.35 for p in quiet[:-1])
     with_cash = pairs.analyse(dates, pa, pb, cash_daily=[0.0001] * len(dates))["backtest"]
     rich = with_cash["every"]
     assert rich["total_return"] > paid["total_return"] + 15 and rich["trades"] == paid["trades"]
-    assert with_cash["cash_return"] == pytest.approx((1.0001 ** 1747 - 1) * 100, abs=0.01) and r["backtest"]["cash_return"] is None
+    days_traded = len(dates) - 1 - r["trade_index"]
+    assert with_cash["cash_return"] == pytest.approx((1.0001 ** days_traded - 1) * 100, abs=0.01) and r["backtest"]["cash_return"] is None
     assert idle["backtest"]["strict"]["total_return"] <= idle["backtest"]["cash_return"] + 0.01    # nothing traded: cash and no more

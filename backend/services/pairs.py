@@ -3,8 +3,11 @@ Pairs trading lab (routers/pairs.py): the statistical-arbitrage idea worked thro
 is done in the classic study (Gatev, Goetzmann and Rouwenhorst, 2006): learn on a year, trade the next half year,
 then learn again.
 
-  1. The history is cut into trading periods of about six months. Before each one comes its LEARNING WINDOW, the year
-     of prices just before it. Nothing inside a trading period is used to set anything for that period.
+  1. The history is cut into trading periods of half a calendar year: a new one begins on the first trading day of
+     each January and each July. Before each one comes its LEARNING WINDOW, the year of prices just before it.
+     Nothing inside a trading period is used to set anything for that period. (The periods follow the calendar, not
+     a count of days from the oldest price, so a past half-year's test and trades do not move when a new day of
+     prices arrives.)
   2. On each learning window: least squares of log price A on log price B gives the hedge ratio (beta) and the
      "spread", what is left of A after B's part. An Engle-Granger test (an augmented Dickey-Fuller regression on the
      spread) asks whether the spread kept returning to its average over that year (the two prices were
@@ -41,8 +44,9 @@ ENTRY, EXIT, STOP = 2.0, 0.0, 4.0
 COST = 0.001                      # 10 bp of the traded value on each leg, each time a position is opened or closed
 BORROW = 0.01                     # a year, on the value of the leg sold short, for as long as the position is open
 FORMATION = 252                   # trading days in a learning window (a year)
-TRADING = 126                     # trading days in a trading period (half a year)
+TRADING = 126                     # trading days in a trading period, about: half a calendar year
 MIN_DAYS = FORMATION + TRADING    # common trading days needed: one learning window and one trading period
+MIN_TRADED = 20                   # days that must be left to trade after the first learning window
 # Engle-Granger critical values for two series with a constant (MacKinnon 2010, large-sample)
 EG_CRIT = {"1": -3.90, "5": -3.34, "10": -3.04}
 
@@ -120,6 +124,16 @@ def fit_window(y: np.ndarray, x: np.ndarray) -> dict:
     hl = half_life(resid)
     return {"alpha": alpha, "beta": beta, "sd": float(resid.std()), "adf_t": t, "verdict": verdict(t),
             "half_life": hl, "z_last": float(resid[-1] / resid.std()) if resid.std() > 0 else 0.0}
+
+
+def half_year_starts(dates: list, earliest: int) -> list:
+    """Indexes of the first trading day of each calendar half-year (January, July) at or after index `earliest`."""
+    out = []
+    for i in range(max(1, earliest), len(dates)):
+        a, b = dates[i - 1], dates[i]
+        if a[:4] != b[:4] or (a[5:7] <= "06") != (b[5:7] <= "06"):
+            out.append(i)
+    return out
 
 
 def _trade(dates, z, ra, rb, wa, wb, allowed, last_of_period, first, entry, exit_, stop, cost, borrow, cash) -> dict:
@@ -206,17 +220,16 @@ def _trade(dates, z, ra, rb, wa, wb, allowed, last_of_period, first, entry, exit
 
 
 def analyse(dates: list, pa: np.ndarray, pb: np.ndarray, *, entry: float = ENTRY, exit_: float = EXIT, stop: float = STOP,
-            cost: float = COST, borrow: float = BORROW, formation: int = FORMATION, trading: int = TRADING,
+            cost: float = COST, borrow: float = BORROW, formation: int = FORMATION,
             start: int = None, cash_daily=None, series: bool = True) -> dict:
-    """start: index of the first trading day (default: right after the first learning window). Used by the many-pair
-    study, which picks its pairs on the first half of the history and trades only the second.
-    cash_daily: what cash earns on each date (aligned with dates); None = nothing."""
+    """dates: 'YYYY-MM-DD', oldest first. start: no trading period begins before this index (default: as soon as a
+    learning window fits). Used by the many-pair study, which picks its pairs on the first half of the history and
+    trades only the second. cash_daily: what cash earns on each date (aligned with dates); None = nothing."""
     n = len(dates)
-    if n < formation + trading:
+    starts = half_year_starts(dates, formation if start is None else max(formation, int(start)))
+    if not starts or n - starts[0] < MIN_TRADED:
         raise PairError("too_short")
-    first = formation if start is None else max(formation, int(start))
-    if n - first < 20:
-        raise PairError("too_short")
+    first = starts[0]
     y, x = np.log(pa), np.log(pb)
     ra, rb = np.diff(pa) / pa[:-1], np.diff(pb) / pb[:-1]
     cash = np.zeros(n) if cash_daily is None else np.asarray(cash_daily, dtype=float)
@@ -225,11 +238,7 @@ def analyse(dates: list, pa: np.ndarray, pb: np.ndarray, *, entry: float = ENTRY
     tradable, passed, last = np.zeros(n, bool), np.zeros(n, bool), np.zeros(n, bool)
     period_of = np.zeros(n, int)
     periods = []
-    s = first
-    while s < n:
-        e = min(s + trading, n)
-        if n - e < 20:                             # a stub of a few days joins the last period
-            e = n
+    for s, e in zip(starts, starts[1:] + [n]):     # the last period is the half-year still running
         w = fit_window(y[s - formation: s], x[s - formation: s])
         ok = w["beta"] > 0 and w["sd"] > 0
         if w["sd"] > 0:
@@ -244,7 +253,6 @@ def analyse(dates: list, pa: np.ndarray, pb: np.ndarray, *, entry: float = ENTRY
                         "beta": round(w["beta"], 3), "adf_t": round(w["adf_t"], 2) if np.isfinite(w["adf_t"]) else None,
                         "verdict": w["verdict"], "passed": bool(ok and passes(w["verdict"])), "tradable": bool(ok),
                         "half_life": None if w["half_life"] is None else round(w["half_life"], 1)})
-        s = e
     every = _trade(dates, z, ra, rb, wa, wb, tradable, last, first, entry, exit_, stop, cost, borrow, cash)
     strict = _trade(dates, z, ra, rb, wa, wb, passed, last, first, entry, exit_, stop, cost, borrow, cash)
     for p in periods:
@@ -275,7 +283,7 @@ def analyse(dates: list, pa: np.ndarray, pb: np.ndarray, *, entry: float = ENTRY
         "periods": periods, "periods_passed": n_pass, "periods_total": len(periods),
         "critical": EG_CRIT,
         "rule": {"entry": entry, "exit": exit_, "stop": stop, "cost_bp": round(cost * 1e4), "borrow_pct": round(borrow * 100, 2),
-                 "learn_days": formation, "trade_days": trading},
+                 "learn_days": formation, "trade_days": TRADING},
         "backtest": {"every": every["stats"], "strict": strict["stats"],
                      "cash_return": None if cash_daily is None else round(float(np.prod(1 + cash[first + 1:]) - 1) * 100, 2),
                      "hold_both_return": round(float(hold[-1] - 1) * 100, 2),

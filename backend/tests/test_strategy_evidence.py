@@ -66,8 +66,9 @@ def test_pairs_are_chosen_on_the_first_half_only_and_traded_half_year_by_half_ye
     assert p["expected_by_luck"] == round(0.05 * p["tests"]) and 0 < p["pass_rate"] < 100
     assert sum(top[k]["passed"] for k in tied) > sum(r["passed"] for k, r in top.items() if k not in tied)   # the test finds the tied ones
     assert p["pass_again"]["n"] > 0 and 0 <= p["pass_again"]["share"] <= 100
-    for row in p["by_period"]:                                        # 126 days of cash at 0.01% a day
-        assert row["from"] >= w["dates"][850] and (1.2 < row["cash"] < 1.3 or row is p["by_period"][-1])
+    assert [row["from"][5:7] for row in p["by_period"]] == ["07", "01"] * 3 + ["07"]    # calendar half-years after the split
+    for row in p["by_period"]:                                        # about 130 days of cash at 0.01% a day
+        assert row["from"] >= w["dates"][850] and (1.25 < row["cash"] < 1.36 or row is p["by_period"][-1])
     grown = np.prod([1 + row["strict"] / 100 for row in p["by_period"]]) - 1
     assert abs(grown * 100 - p["portfolio"]["strict"]) < 0.11 and p["portfolio"]["cash"] > 8
     c = p["cells"]["passed"]
