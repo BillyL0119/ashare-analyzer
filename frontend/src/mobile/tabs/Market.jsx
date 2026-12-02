@@ -16,6 +16,8 @@ import IntlMarket from '../IntlMarket'
 import MacroEvents from '../MacroEvents'
 import { Icon } from '../icons'
 import QuoteBanner from '../../components/QuoteBanner'
+import useAuthStore from '../../store/authStore'
+import useAlertsStore from '../../store/alertsStore'
 const open = (nav, market, code) => nav(`/stock/${market}/${code}`)
 
 function useRecent() {
@@ -336,6 +338,20 @@ function QuoteOfDay() {
   return <div className="m-quote"><QuoteBanner lang={lang} /></div>
 }
 
+function AlertsLink() {
+  const t = useT()
+  const nav = useNavigate()
+  const user = useAuthStore((s) => s.user)
+  const unread = useAlertsStore((s) => s.unread)
+  if (!user) return null
+  const label = unread ? `${t('提醒')} · ${unread}` : t('提醒')
+  return (
+    <button className="m-iconbtn m-bell" onClick={() => nav('/alerts')} aria-label={label}>
+      {Icon.bell}{unread > 0 && <span className="m-bell-dot" aria-hidden="true" />}
+    </button>
+  )
+}
+
 export default function Market({ onSettings }) {
   const t = useT()
   const [mode, setMode] = useMode()
@@ -345,7 +361,10 @@ export default function Market({ onSettings }) {
     <div className="m-stack" style={{ gap: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <h1 className="m-title">{t('行情')}</h1>
-        <button className="m-iconbtn" onClick={onSettings} aria-label={t('关于')}>{Icon.more}</button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <AlertsLink />
+          <button className="m-iconbtn" onClick={onSettings} aria-label={t('关于')}>{Icon.more}</button>
+        </div>
       </div>
       <QuoteOfDay />
       <SearchBox />

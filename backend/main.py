@@ -140,6 +140,8 @@ async def warmup_caches():
     _case_pages.start()                          # frontend/dist/cases/<id>.html, rewritten after every build
     from services import daily_events as _daily_events
     _daily_events.start()                        # 今日大事 on the news page: built after the US close
+    from services import alerts as _alerts
+    _alerts.start()                              # price alerts every 2 min, earnings reminders at 17:00 ET
 
 from security import SecurityMiddleware, allowed_origins
 
@@ -495,6 +497,8 @@ from routers import home_lesson
 from routers.daily_events import router as daily_events_router
 from routers.contact import router as contact_router, admin_router as contact_admin_router
 app.include_router(contact_router, prefix="/api/contact", tags=["contact"])
+from routers.me import router as me_router
+app.include_router(me_router, prefix="/api/me", tags=["account"])
 app.include_router(contact_admin_router, prefix="/api/admin/contact", tags=["contact"])
 app.include_router(daily_events_router, prefix="/api/home/events", tags=["daily_events"])
 from routers.heatmap import router as heatmap_router

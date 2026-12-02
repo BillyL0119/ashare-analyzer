@@ -5,6 +5,7 @@ import { extendedSessionNow } from './session'
 import { isNum, fmtPrice, fmtSigned, fmtSignedPct, fmtShortDate, changeColor } from './format'
 import summaryStrings, { fill } from './summaryStrings'
 import useWatchlistStore from '../../store/watchlistStore'
+import AlertButton from '../alerts/AlertButton'
 import { T } from '../../i18n/translations'
 import './quotepage.css'
 import './summary.css'
@@ -84,7 +85,10 @@ export function QuoteHeaderView({ d, lang }) {
       <div className="qs-title-row">
         <CompanyLogo symbol={d.symbol} size={36} className="qs-logo" wide placeholder={false} />
         <h2 className="qs-name">{d.name || d.symbol}<span className="sym">{d.symbol}</span></h2>
-        <WatchButton symbol={d.symbol} name={d.name} lang={lang} />
+        <div className="qs-head-actions">
+          <AlertButton market="us" code={d.symbol} name={d.name} price={d.price} lang={lang} />
+          <WatchButton symbol={d.symbol} name={d.name} lang={lang} />
+        </div>
       </div>
       <div className="qs-exch">{fill(S.exchangeLine, { exchange: d.exchange || '', currency: d.currency || 'USD' })}</div>
       <div className="qs-price-row" ref={priceRef}>

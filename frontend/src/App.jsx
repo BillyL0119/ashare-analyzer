@@ -36,6 +36,7 @@ const EventsCalendarPage = lazy(() => import('./components/events/EventsCalendar
 const AITeacherPage      = lazy(() => import('./components/AITeacherPage'))
 const PrivacyPage        = lazy(() => import('./components/PrivacyPage'))
 const SitePage           = lazy(() => import('./components/site/SitePage'))       // /about /terms /methodology /contact
+const AlertsPage         = lazy(() => import('./components/alerts/AlertsPage'))   // /alerts: price alerts, earnings reminders
 const AdminMessages      = lazy(() => import('./components/site/AdminMessages'))  // /admin/messages: contact-form messages
 import SiteNav from './components/nav/SiteNav'
 import MarketLesson from './components/home/MarketLesson'
@@ -45,6 +46,8 @@ import useCompareStore, { VIEW_KEYS, defaultView } from './store/compareStore'
 import useLangStore, { rememberLang } from './store/langStore'
 import useThemeStore from './store/themeStore'
 import useWatchlistStore from './store/watchlistStore'
+import useAccountSync from './hooks/useAccountSync'
+import AlertBell from './components/alerts/AlertBell'
 import { T } from './i18n/translations'
 import { useMobile } from './hooks/useMobile'
 import { trackVisit, trackFeature } from './utils/analytics'
@@ -90,6 +93,7 @@ const TAB_PATHS = {
   terms:        '/terms',
   methodology:  '/methodology',
   contact:      '/contact',
+  alerts:       '/alerts',
 }
 const FOOTER_NOTE = {
   zh: '仅供学习，不构成投资建议。数据来源可能存在延迟。',
@@ -125,8 +129,7 @@ export default function App() {
   const { lang, setLang } = useLangStore()
   const { theme, toggleTheme, setTheme } = useThemeStore()
   const { user, role, init: initAuth, signOut,
-          setLangPreference, setThemePreference,
-          setWatchlistPreference } = useAuthStore()
+          setLangPreference, setThemePreference } = useAuthStore()
   const t = T[lang]
   const isMobile = useMobile()
   const location = useLocation()
@@ -165,12 +168,10 @@ export default function App() {
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 2200) }
   const watchlist      = useWatchlistStore((s) => s.list)
   const watchlistCount = watchlist.length
-  const setWatchlistList = useWatchlistStore((s) => s.setList)
   const watchlistBtnRef   = useRef(null)
   const langDropdownRef   = useRef(null)
   const userMenuRef       = useRef(null)
   const mobileMenuRef     = useRef(null)
-  const watchlistSyncRef  = useRef(null) // tracks last saved serialized value
   // Height of the sticky header, as --chrome-h, so the home page's top section can end exactly at
   // the bottom of the first screen
   const chromeRef = useRef(null)
@@ -278,6 +279,7 @@ export default function App() {
       terms:        'BestFriendStock | 用户协议与免责声明',
       methodology:  'BestFriendStock | 计算方法与数据来源',
       contact:      'BestFriendStock | 联系我们',
+      alerts:       'BestFriendStock | 价格和财报提醒',
       ai_teacher:   'BestFriendStock | AI经济学老师 - 免费AI经济学与股票辅导',
     }
     const titlesEn = {
@@ -305,13 +307,14 @@ export default function App() {
       terms:        'Best Friend Stock | Terms of use and disclaimer',
       methodology:  'Best Friend Stock | Methods and data sources',
       contact:      'Best Friend Stock | Contact us',
+      alerts:       'Best Friend Stock | Price and earnings alerts',
       ai_teacher:   'Best Friend Stock | AI Economics Teacher',
     }
     // Crawlers get Chinese unless the link asks for ?lang=en (see langStore); the English versions are indexed too
     const set = lang === 'zh' ? titles : titlesEn
     if (!caseRouteMatch) document.title = set[appTab] || set.analysis   // a case's page sets its own (CasesPage)
     const robots = document.querySelector('meta[name="robots"]')
-    if (robots) robots.setAttribute('content', (appTab === 'admin' || appTab === 'quant' || appTab === 'journal' || appTab === 'messages') ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large')
+    if (robots) robots.setAttribute('content', (appTab === 'admin' || appTab === 'quant' || appTab === 'journal' || appTab === 'messages' || appTab === 'alerts') ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large')
     let canonical = document.querySelector('link[rel="canonical"]')
     if (canonical) {
       // the English versions of the main pages live at ?lang=en (tools/route_pages.mjs): keep that in their canonical
@@ -348,23 +351,14 @@ export default function App() {
     }
   }, [selectedSymbols, viewMode]) // eslint-disable-line
 
-  // Watchlist cloud sync: load from account on login, save on every change
+  // Watchlist on every device + alert notifications (hooks/useAccountSync.js). Components that need a signed-in
+  // visitor (the Alert button) ask for the sign-in panel with a bfs:open-auth event.
+  useAccountSync(lang)
   useEffect(() => {
-    if (!user) { watchlistSyncRef.current = null; return }
-    if (watchlistSyncRef.current === null && user.user_metadata?.watchlist?.length) {
-      // First login: restore cloud watchlist, skip next save (same data)
-      setWatchlistList(user.user_metadata.watchlist)
-      watchlistSyncRef.current = JSON.stringify(user.user_metadata.watchlist)
-    }
-  }, [user]) // eslint-disable-line
-
-  useEffect(() => {
-    if (!user) return
-    const serialized = JSON.stringify(watchlist)
-    if (serialized === watchlistSyncRef.current) return
-    watchlistSyncRef.current = serialized
-    setWatchlistPreference(watchlist)
-  }, [watchlist]) // eslint-disable-line
+    const open = () => setShowAuth(true)
+    window.addEventListener('bfs:open-auth', open)
+    return () => window.removeEventListener('bfs:open-auth', open)
+  }, [])
 
   const handleTabChange = (tab) => {
     navigate(TAB_PATHS[tab] || '/')
@@ -602,6 +596,7 @@ export default function App() {
               )}
             </div>
           ))}
+          {user && <AlertBell lang={lang} />}
 
           {/* ⋯ Mobile overflow menu — mobile only */}
           {isMobile && (
@@ -842,6 +837,8 @@ export default function App() {
             <ClassPage lang={lang} code={classRouteMatch?.[1]} onOpenAuth={() => setShowAuth(true)} />
           ) : appTab === 'about' || appTab === 'terms' || appTab === 'methodology' || appTab === 'contact' ? (
             <SitePage kind={appTab} lang={lang} />
+          ) : appTab === 'alerts' ? (
+            <AlertsPage lang={lang} />
           ) : appTab === 'messages' ? (
             <AdminMessages lang={lang} />
           ) : appTab === 'universities' ? (

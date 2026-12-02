@@ -8,6 +8,7 @@ import Market from './tabs/Market'
 import { trackFeature, trackVisit } from '../utils/analytics'
 import useAuthStore from '../store/authStore'
 import useLangStore from '../store/langStore'
+import useAccountSync from '../hooks/useAccountSync'
 
 const StockDetail = lazy(() => import('./tabs/StockDetail'))
 const Learning = lazy(() => import('./tabs/Learning'))
@@ -20,6 +21,7 @@ const Governor = lazy(() => import('./tabs/Governor'))
 const Classes = lazy(() => import('./tabs/Classes'))
 const Quant = lazy(() => import('./tabs/Quant'))   // admin-only research desk, simple mode
 const JournalPage = lazy(() => import('../components/journal/JournalPage'))   // admin's own trades (same page as desktop)
+const AlertsPage = lazy(() => import('../components/alerts/AlertsPage'))     // price alerts (same page as desktop)
 
 // Tab titles, the same wording as the desktop site (a stock page sets its own)
 const TITLES = {
@@ -86,6 +88,12 @@ export default function MobileApp() {
   const section = loc.pathname === '/' ? 'analysis' : loc.pathname.startsWith('/study') ? 'study' : loc.pathname === '/paper' ? 'paper_trading' : loc.pathname === '/time-machine' ? 'time_machine' : loc.pathname.startsWith('/cases') ? 'cases' : loc.pathname === '/diagrams' ? 'diagrams' : loc.pathname === '/governor' ? 'governor' : loc.pathname.startsWith('/class') ? 'class' : loc.pathname === '/ai-teacher' ? 'ai_tutor' : null
   useEffect(() => { if (section) trackFeature(section) }, [section])
   const lang = useLangStore((st) => st.lang)
+  useAccountSync(lang)
+  useEffect(() => {
+    const open = () => setSettings(true)
+    window.addEventListener('bfs:open-auth', open)
+    return () => window.removeEventListener('bfs:open-auth', open)
+  }, [])
   const casePage = /^\/cases\/./.test(loc.pathname)   // a case's own page sets its title (CasesPage)
   useEffect(() => {
     if (section && !casePage) document.title = (lang === 'zh' ? TITLES.zh : TITLES.en)[section]
@@ -109,6 +117,7 @@ export default function MobileApp() {
           <Route path="/class/:code" element={<Page><Classes /></Page>} />
           <Route path="/admin/quant" element={<Page><Quant /></Page>} />
           <Route path="/admin/journal" element={<Page><div className="m-journal"><JournalPage lang={lang} onOpenAuth={() => setSettings(true)} /></div></Page>} />
+          <Route path="/alerts" element={<Page><AlertsPage lang={lang} phone /></Page>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

@@ -1,0 +1,137 @@
+# The backend: main copy on 8001; the standby on 8002 answers only while 8001 restarts (tools/restart_backend.sh).
+upstream bfs_backend {
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002 backup;
+}
+
+map $http_user_agent $is_bot {
+    default 0;
+    ~*(googlebot|bingbot|duckduckbot|baiduspider|yandexbot|slurp|facebookexternalhit|twitterbot|linkedinbot|whatsapp|applebot) 1;
+}
+
+# English versions of the main pages: /factors?lang=en -> factors.en.html (frontend/tools/route_pages.mjs).
+# Only known values, so the query string never reaches a file path.
+map $arg_lang $bfs_lang_sfx {
+    default "";
+    en ".en";
+}
+
+server {
+    server_name bestfriendstock.com www.bestfriendstock.com;
+
+    root /root/ashare-analyzer/frontend/dist;
+    index index.html;
+    limit_conn conn_per_ip 100;
+
+    # Hashed assets: cache 1 year
+    location ~* /assets/.*\.(js|css)$ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        include /etc/nginx/snippets/sec-headers.conf;
+    }
+
+    # index.html: always revalidate
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        include /etc/nginx/snippets/sec-headers.conf;
+    }
+
+    # per-stock SEO meta (US tickers)
+    location ~ "^/stock/us/[A-Za-z0-9.\-]{1,10}$" {
+        rewrite ^/stock/us/(.*)$ /seo/stock/us/$1 break;
+        limit_req zone=pages_per_ip burst=30 nodelay;
+        limit_req_status 429;
+        proxy_pass http://bfs_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        include /etc/nginx/snippets/sec-headers.conf;
+    }
+
+    # Logo, favicons and the share image keep the same file names between deploys, so browsers may
+    # keep them for 30 days (a changed logo should get a new file name)
+    location ~* ^/(logo-header|logo-dark|logo-light|og-image|apple-touch-icon|favicon-32)\.png$ {
+        add_header Cache-Control "public, max-age=2592000";
+        include /etc/nginx/snippets/sec-headers.conf;
+    }
+    location = /favicon.ico {
+        add_header Cache-Control "public, max-age=2592000";
+        include /etc/nginx/snippets/sec-headers.conf;
+    }
+
+    # the home page in Chinese (default) or English (?lang=en), with its own hreflang tags
+    location = / {
+        try_files /_home$bfs_lang_sfx.html /index.html;
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        include /etc/nginx/snippets/sec-headers.conf;
+    }
+
+    location / {
+        try_files $uri $uri$bfs_lang_sfx.html $uri.html /index.html;
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        include /etc/nginx/snippets/sec-headers.conf;
+    }
+
+    location = /_bot_render_ {
+        internal;
+        proxy_pass http://bfs_backend/bot-render;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location = /sitemap.xml {
+        limit_req zone=pages_per_ip burst=10 nodelay;
+        limit_req_status 429;
+        proxy_pass http://bfs_backend;
+    }
+
+    location = /robots.txt {
+        limit_req zone=pages_per_ip burst=10 nodelay;
+        limit_req_status 429;
+        proxy_pass http://bfs_backend;
+    }
+
+    location /api/ {
+        limit_req zone=api_per_ip burst=120 nodelay;
+        limit_req_status 429;
+        limit_conn conn_per_ip 40;
+        client_max_body_size 512k;
+        proxy_pass http://bfs_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        # 10-second cache for public data (see conf.d/20-dos.conf for what is never cached)
+        proxy_cache api_cache;
+        proxy_cache_methods GET HEAD;
+        proxy_cache_key $scheme$request_method$host$request_uri;
+        proxy_cache_valid 200 10s;
+        proxy_cache_lock on;
+        proxy_cache_lock_timeout 20s;
+        proxy_cache_use_stale updating error timeout http_500 http_502 http_503 http_504;
+        proxy_cache_background_update on;
+        proxy_cache_bypass $api_skip_cache $api_personal $http_authorization;
+        proxy_no_cache $api_skip_cache $api_personal $http_authorization;
+        add_header X-Cache $upstream_cache_status always;
+    }
+
+    # global: hide version, deny hidden files
+    location ~ /\.(?!well-known) { deny all; return 404; }
+
+    listen 443 ssl http2; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/bestfriendstock.com/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/bestfriendstock.com/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+}
+
+server {
+    if ($host = www.bestfriendstock.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+    if ($host = bestfriendstock.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+    listen 80;
+    server_name bestfriendstock.com www.bestfriendstock.com;
+    return 404; # managed by Certbot
+}

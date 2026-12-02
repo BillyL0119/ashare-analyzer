@@ -22,6 +22,7 @@ import { useMobile } from '../hooks/useMobile'
 import KLineTip from './KLineTip'
 import { CUR, localName } from '../utils/markets'
 import Icon from './Icon'
+import AlertButton from './alerts/AlertButton'
 import './stockCard.css'
 
 export default function StockCard({ stock }) {
@@ -121,6 +122,8 @@ export default function StockCard({ stock }) {
           <button type="button" className="sc-ghost" onClick={() => window.open(`/api/export/pdf/${code}`, '_blank')} title={t.exportTooltip}>
             {t.exportBtn}
           </button>
+
+          <AlertButton market={market} code={code} name={displayName || code} price={quote?.price} lang={lang} />
 
           <button type="button" className={`sc-icon${inWatchlist ? ' is-on' : ''}`}
             onClick={() => inWatchlist ? wlRemove(code) : wlAdd({ ...stock, market })}

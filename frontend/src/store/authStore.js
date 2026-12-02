@@ -70,12 +70,6 @@ const useAuthStore = create((set) => ({
     if (!error && user) set({ user })
   },
 
-  // Sync watchlist to account
-  setWatchlistPreference: async (watchlist) => {
-    const { data: { user }, error } = await (await getAuth()).updateUser({ data: { watchlist } })
-    if (!error && user) set({ user })
-  },
-
   // Sync study progress to account (object keyed by exam)
   setStudyProgressPreference: async (study_progress) => {
     const { data: { user }, error } = await (await getAuth()).updateUser({ data: { study_progress } })

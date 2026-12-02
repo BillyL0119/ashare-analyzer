@@ -50,6 +50,11 @@ app.include_router(quant_router, prefix="/api/admin/quant")
 from routers.journal import journal_router  # noqa: E402
 app.include_router(journal_router, prefix="/api/admin/journal")
 app.dependency_overrides[_auth.require_admin] = lambda: {"email": "dev-admin@localhost"}
+# Account routes (watchlist sync, alerts) for one fixed dev account; files go to backend/data/accounts as on the server.
+# Delete data/accounts/ and data/push/ after testing.
+from routers.me import router as me_router  # noqa: E402
+app.include_router(me_router, prefix="/api/me")
+app.dependency_overrides[_auth.current_identity] = lambda: {"id": "dev-user", "email": "dev-user@localhost", "confirmed": True}
 
 _client = httpx.AsyncClient(timeout=40, follow_redirects=False)
 _PASS_HEADERS = ("accept", "accept-language", "user-agent")

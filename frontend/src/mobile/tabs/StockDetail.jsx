@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import ReactECharts from '../../lib/echarts'
 import useWatchlistStore from '../../store/watchlistStore'
+import AlertButton from '../../components/alerts/AlertButton'
 import { useT } from '../i18n'
 import { useAPI, num, pct } from '../data'
 import { trackSearch } from '../../utils/analytics'
@@ -323,6 +324,7 @@ export default function StockDetail() {
         <button className="m-iconbtn" onClick={() => (window.history.length > 1 ? nav(-1) : nav('/'))} aria-label={t('返回')}>{Icon.back}</button>
         <div className="m-nav-title"><div style={{ fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
           {price != null && <small className="m-num" style={{ color: c }}>{num(price)} {pct(p)}</small>}</div>
+        <AlertButton variant="phone" market={market} code={code} name={name} price={price} lang={lang} />
         <button className="m-iconbtn" onClick={() => (watched ? remove(code) : add({ code, name, market }))} aria-label={watched ? t('移出自选') : t('加入自选')}>{watched ? Icon.starFill : Icon.star}</button>
       </div>
 

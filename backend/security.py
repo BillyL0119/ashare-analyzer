@@ -50,6 +50,8 @@ RATE_RULES = [
     ("/api/export",          "*",    20, 60),    # PDF/Excel generation is CPU heavy
     ("/api/backtest",        "*",    40, 60),
     ("/api/simulation",      "POST", 30, 60),    # Monte Carlo: CPU work per call
+    ("/api/me/push/test",    "POST", 10, 3600),  # each one sends a real notification
+    ("/api/me",              "*",   240, 60),    # watchlist sync, alerts, notifications
     ("/api/",                "*",   900, 60),    # everything else
 ]
 

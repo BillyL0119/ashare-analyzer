@@ -20,6 +20,7 @@ WEB_ONLY = {
     "加载失败": ("Failed to load", "読み込みに失敗しました", "불러오기 실패", "Échec du chargement"),
     "未找到相关股票": ("No stocks found", "該当する銘柄がありません", "검색 결과가 없습니다", "Aucune action trouvée"),
     "返回": ("Back", "戻る", "뒤로", "Retour"),
+    "提醒": ("Alerts", "アラート", "알림", "Alertes"),
     "日K": ("Daily", "日足", "일봉", "Jour"),
     "周K": ("Weekly", "週足", "주봉", "Semaine"),
     "月K": ("Monthly", "月足", "월봉", "Mois"),

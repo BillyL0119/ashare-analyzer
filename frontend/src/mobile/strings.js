@@ -373,6 +373,24 @@ export const STR = {
   "선두: %@",
   "Meneur : %@"
  ],
+ "近三个月": [
+  "Last three months",
+  "過去3か月",
+  "최근 3개월",
+  "Trois derniers mois"
+ ],
+ "热门股里涨跌最大的": [
+  "Biggest movers among popular stocks",
+  "人気銘柄の値動きが大きい順",
+  "인기 종목 중 가장 크게 움직인 종목",
+  "Plus fortes variations parmi les valeurs suivies"
+ ],
+ "日股行情约延迟 20 分钟（免费数据源的交易所规定）": [
+  "Japanese quotes are delayed about 20 minutes (exchange rule for free data)",
+  "日本株の株価は約20分遅れです（無料データの取引所ルール）",
+  "일본 주가는 약 20분 지연됩니다 (무료 데이터의 거래소 규정)",
+  "Les cours japonais sont différés d’environ 20 minutes (règle de la bourse pour les données gratuites)"
+ ],
  "热门股票": [
   "Trending",
   "人気銘柄",
@@ -3858,6 +3876,12 @@ export const STR = {
   "戻る",
   "뒤로",
   "Retour"
+ ],
+ "提醒": [
+  "Alerts",
+  "アラート",
+  "알림",
+  "Alertes"
  ],
  "日K": [
   "Daily",
