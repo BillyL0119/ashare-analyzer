@@ -175,6 +175,30 @@ async def sitemap():
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://bestfriendstock.com/about</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://bestfriendstock.com/methodology</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://bestfriendstock.com/terms</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://bestfriendstock.com/privacy</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
     <loc>https://bestfriendstock.com/ai-teacher</loc>
     <lastmod>{today}</lastmod>
     <changefreq>weekly</changefreq>
@@ -469,6 +493,9 @@ from routers.quant import quant_router, health_router
 from routers.journal import journal_router
 from routers import home_lesson
 from routers.daily_events import router as daily_events_router
+from routers.contact import router as contact_router, admin_router as contact_admin_router
+app.include_router(contact_router, prefix="/api/contact", tags=["contact"])
+app.include_router(contact_admin_router, prefix="/api/admin/contact", tags=["contact"])
 app.include_router(daily_events_router, prefix="/api/home/events", tags=["daily_events"])
 from routers.heatmap import router as heatmap_router
 app.include_router(heatmap_router, prefix="/api/heatmap", tags=["heatmap"])

@@ -1,0 +1,131 @@
+// "计算方法与数据来源" (/methodology): where the numbers come from and how the site's own figures are made.
+// Each section matches the code it describes (backend/routers/score.py, radar.py, market.py sentiment,
+// services/monte_carlo.py, routers/backtest.py, similar.py, services/move_reasons.py, services/daily_events.py,
+// services/paper_engine.py). Update the text when the method changes.
+
+export const METHOD = {
+  zh: {
+    title: '计算方法与数据来源',
+    lead: '这一页说明网站上的数字从哪里来、我们自己算的指标是怎么算的。它们都是学习工具，不能预测股价，也不是投资建议。',
+    sections: [
+      { h: '数据来源与延迟', body: [
+        '行情和财务数据都来自免费的公开来源，可能有延迟。每个价格旁边都会显示数据截至的时间，请以那个时间为准。',
+        { list: [
+          '美股：报价来自腾讯财经；历史价格、财务报表、分红、拆股和分析师预期来自纳斯达克（Nasdaq）。',
+          'A 股：腾讯财经、新浪财经、AkShare；公司公告来自巨潮资讯。',
+          '港股和日股：腾讯财经、港交所和日本交易所的股票列表，日股历史价格来自金融时报（FT）。',
+          '新闻：BBC、CNBC、卫报（Guardian）、新浪财经等公开的新闻源。我们只显示标题和链接，正文请看原网站。',
+          '经济日历：纳斯达克的经济数据日历。',
+          '"当一次美联储主席"：美联储 FRB/US 数据库里的真实历史季度数据。',
+          '公司 logo 和照片：Wikimedia Commons 和各公司官网的网站图标，来源和授权见[图片来源](/logos/credits.html)。',
+        ] },
+      ] },
+      { h: '股票评分（0–100 分）', body: [
+        '从四个方面打分后加总：技术面 30 分（均线趋势、RSI、MACD），基本面 40 分（市盈率、市净率、净资产收益率、营收增长），情绪 15 分（成交量变化、新闻），风险 15 分（年化波动率、最大回撤）。',
+        '等级：90 分以上 A+，80–89 A，70–79 B+，60–69 B，50–59 C，50 分以下 D。评分每小时更新一次，只反映这些数字现在的样子，不代表未来会涨。',
+      ] },
+      { h: '雷达图', body: [
+        '六个维度都换算成 0–100 分：估值（市盈率越低分越高）、市净率（越低分越高）、动量（过去一年的涨幅）、稳定性（波动越小分越高）、成交量（近 30 天和全年平均相比）、和大盘的相关性（美股对比 SPY，A 股对比沪深 300）。',
+      ] },
+      { h: '市场情绪指数（0–100）', body: [
+        '美股情绪是几个分数的平均：大盘指数的 RSI；离 52 周最高点的距离（在最高点是 100 分，每低 1% 扣 5 分）；VIX 恐慌指数（VIX 为 20 时是 50 分，每高 1 点扣 5 分）。A 股情绪是指数的 RSI 和上涨家数占比的平均。',
+        '30 分以下是"极度恐慌"，30–45 "恐慌"，45–55 "中性"，55–70 "贪婪"，70 分以上"极度贪婪"。它描述的是市场现在的状态，不能预测接下来的涨跌。',
+      ] },
+      { h: '蒙特卡洛价格区间', body: [
+        '用过去 3 年的每日收益率，建立一个会随市场忽高忽低变化的波动率模型（GJR-GARCH），再从历史上真实出现过的涨跌幅里反复抽样，模拟几千到两万条可能的价格路径，最后给出价格落在不同区间的可能性。',
+        '我们用 2006–2025 年 111 只股票、两万多次历史预测检验过：标成"80% 区间"的范围，事后真实价格落在里面的比例大约是 80%。它能说明可能的波动有多大，但不能预测涨还是跌。',
+      ] },
+      { h: '策略回测', body: [
+        '用过去 1–5 年的真实价格，按固定的规则（均线交叉、RSI、MACD、布林带）模拟买卖，算出收益曲线、交易记录和最大回撤。A 股按 T+1 规则，手续费买入 0.03%、卖出 0.13%；美股每次 0.1%。过去的表现不代表未来。',
+      ] },
+      { h: '相似走势', body: [
+        '用同行业公司的每日收益率和这只股票做皮尔逊相关系数，按相关程度从高到低排序。相关性高只说明过去走势像，不说明将来也会一起涨跌。',
+      ] },
+      { h: '为什么涨跌', body: [
+        '找出一只股票过去一年里涨跌最大的几天，列出那天记录在案的事实：大盘和行业的涨跌、美国证监会（SEC）文件、美联储议息日、新闻标题、A 股的公司公告。只有在你点按钮时，AI 才会只根据这些事实写一段解释，并注明它可能出错。',
+      ] },
+      { h: '今日大事（新闻页）', body: [
+        '每天美股收盘后生成一次。我们把当天的指数和行业涨跌、涨跌最大的大公司、美国公布的经济数据和最近 24 小时的新闻标题编号交给 AI（DeepSeek），由它挑出四件最重要的事，并写出标题和说明。',
+        '保留之前会检查：每件事必须注明依据的是哪几条资料；文字里的每个数字都必须出现在资料里；不能有投资建议。检查不通过时，改用固定模板根据行情数据生成。配图只用免费授权的照片：讲某家公司时用这家公司在 Wikimedia 上的照片，其他用主题照片，从不用新闻社的照片。',
+      ] },
+      { h: 'AI 生成的内容', body: [
+        'AI 老师、新闻摘要、涨跌原因、经济学案例和今日大事由 DeepSeek 的模型生成。各功能都尽量只把事实交给 AI，并检查它的回答（例如数字必须一致、不能有承诺收益的说法）。但 AI 仍然可能出错，所有 AI 内容都会标明。',
+      ] },
+      { h: '模拟炒股的规则', body: [
+        { list: [
+          '初始虚拟资金：美股 10 万美元、A 股 100 万元人民币、港股 100 万港元、日股 1000 万日元。',
+          '订单类型：市价单、限价单、止损单、止损限价单、追踪止损单；限价类订单可以当日有效，或 90 天内有效。',
+          '手续费：A 股买入 0.03%、卖出 0.13%（含印花税），最低 5 元；美股卖出时收美国证监会规费；港股收 0.1% 印花税和交易所费用；日股不收。',
+          'A 股实行 T+1，委托价格必须在当天的涨跌停范围内；只有美股可以做空，做空需要冻结 1.5 倍的资金，股价至少 1 美元。',
+          '分红和拆股会按真实的公司行动计入账户。价格来自上面的数据源，可能有延迟。',
+        ] },
+      ] },
+      { h: '历史穿越交易与"当一次美联储主席"', body: [
+        '历史穿越交易使用当年真实的每日价格，一天一天往前推进，你只能看到"今天"以前的数据。"当一次美联储主席"使用美联储 FRB/US 数据库的真实历史数据，你改变利率后，模型估算通胀和失业相对历史会怎样变化。两者都是简化的教学模型。',
+      ] },
+      { h: '发现错误？', body: ['如果发现数字不对或说明不清楚，请通过[联系我们](/contact)告诉我们。'] },
+    ],
+  },
+  en: {
+    title: 'Methods and data sources',
+    lead: 'Where the numbers on this site come from and how our own measures are calculated. They are learning tools: they cannot predict prices and are not investment advice.',
+    sections: [
+      { h: 'Data sources and delays', body: [
+        'Market and financial data come from free public sources and can be delayed. Every price shows the time it is as of; go by that time.',
+        { list: [
+          'US stocks: quotes from Tencent Finance; price history, financial statements, dividends, splits and analyst estimates from Nasdaq.',
+          'China A-shares: Tencent Finance, Sina Finance and AkShare; company announcements from cninfo.',
+          'Hong Kong and Japan: Tencent Finance, the HKEX and JPX listings, and Japanese price history from the Financial Times.',
+          'News: public feeds from the BBC, CNBC, the Guardian, Sina Finance and others. We show headlines and links only; read the full story on the original site.',
+          'Economic calendar: Nasdaq’s economic calendar.',
+          '"Be the Fed chair": real historical quarterly data from the Federal Reserve’s FRB/US database.',
+          'Company logos and photos: Wikimedia Commons and companies’ own website icons; sources and licences are in [image credits](/logos/credits.html).',
+        ] },
+      ] },
+      { h: 'Stock score (0–100)', body: [
+        'Four parts are scored and added up: technicals 30 points (moving-average trend, RSI, MACD), fundamentals 40 (P/E, P/B, return on equity, revenue growth), sentiment 15 (volume trend, news) and risk 15 (annualised volatility, maximum drawdown).',
+        'Grades: 90 and above A+, 80–89 A, 70–79 B+, 60–69 B, 50–59 C, below 50 D. Scores refresh hourly. They describe the numbers as they are now, not whether the stock will rise.',
+      ] },
+      { h: 'Radar chart', body: [
+        'Six measures, each turned into 0–100: valuation (lower P/E scores higher), price-to-book (lower scores higher), momentum (one-year return), stability (lower volatility scores higher), volume (last 30 days against the year’s average) and correlation with the market (SPY for US stocks, the CSI 300 for A-shares).',
+      ] },
+      { h: 'Market sentiment index (0–100)', body: [
+        'US sentiment averages a few scores: the index’s RSI; distance from the 52-week high (100 at the high, minus 5 for every 1% below); and the VIX (50 when the VIX is 20, minus 5 for every point above). A-share sentiment averages the index RSI and the share of stocks that rose.',
+        'Below 30 is "extreme fear", 30–45 "fear", 45–55 "neutral", 55–70 "greed" and above 70 "extreme greed". It describes the market’s mood now; it does not predict the next move.',
+      ] },
+      { h: 'Monte Carlo price ranges', body: [
+        'Three years of daily returns feed a volatility model that lets calm and stormy periods follow each other (GJR-GARCH). We then resample the stock’s own past moves to simulate thousands of possible price paths and report the chance of ending in each range.',
+        'Checked on more than twenty thousand past forecasts for 111 stocks from 2006 to 2025: the range labelled "80%" held the real outcome about 80% of the time. It shows how much prices may swing; it cannot say whether they will go up or down.',
+      ] },
+      { h: 'Strategy back-tests', body: [
+        'Fixed rules (moving-average cross, RSI, MACD, Bollinger bands) are traded on one to five years of real prices, giving an equity curve, the trades and the maximum drawdown. A-shares follow T+1 with fees of 0.03% to buy and 0.13% to sell; US stocks pay 0.1% each way. Past results do not predict the future.',
+      ] },
+      { h: 'Similar trends', body: [
+        'Companies in the same industry are ranked by the Pearson correlation of their daily returns with this stock’s. A high correlation means the prices moved alike in the past, not that they will in future.',
+      ] },
+      { h: 'Why it moved', body: [
+        'The biggest daily moves of the past year are listed with the facts on record for each day: the market’s and the sector’s move, SEC filings, Fed decision days, headlines and, for A-shares, company announcements. Only when you press the button does AI write an explanation from those facts alone, marked as possibly wrong.',
+      ] },
+      { h: 'Today’s big events (news page)', body: [
+        'Made once a day after the US close. The day’s index and sector moves, the biggest large-company moves, US economic releases and the last 24 hours of headlines are numbered and given to an AI model (DeepSeek), which picks the four most important events and writes a title and explanation for each.',
+        'Before anything is kept: each event must name the facts it rests on, every number in the text must appear in those facts, and there must be no investment advice. If the checks fail, a plain version is made from the market data. Pictures are free-licence photos only: the company’s own photo on Wikimedia for a company event, otherwise a topic photo; never news-agency photos.',
+      ] },
+      { h: 'AI-written content', body: [
+        'The AI teacher, news summaries, "why it moved", the economics case library and today’s big events are written by DeepSeek models. Each feature gives the model facts and checks the answer (for example, numbers must match and promises of returns are refused). AI can still be wrong, and all AI content is labelled.',
+      ] },
+      { h: 'Paper trading rules', body: [
+        { list: [
+          'Starting virtual cash: US$100,000 for US stocks, ¥1,000,000 for A-shares, HK$1,000,000 for Hong Kong and ¥10,000,000 for Japan.',
+          'Order types: market, limit, stop, stop-limit and trailing stop; limit-type orders last for the day or up to 90 days.',
+          'Fees: A-shares 0.03% to buy and 0.13% to sell (including stamp duty), at least ¥5; US sales pay the SEC fee; Hong Kong pays 0.1% stamp duty plus exchange levies; Japan has none.',
+          'A-shares follow T+1 and orders must sit inside the day’s price limits. Only US stocks can be sold short; a short sets aside 1.5 times its value in cash, and the stock must trade at $1 or more.',
+          'Dividends and splits are applied from the real corporate actions. Prices come from the sources above and can be delayed.',
+        ] },
+      ] },
+      { h: 'Time machine and "Be the Fed chair"', body: [
+        'The time machine replays real daily prices from the period, one day at a time, showing only data up to "today". "Be the Fed chair" uses real history from the Fed’s FRB/US database: when you change the interest rate, a model estimates how inflation and unemployment would differ from history. Both are simplified teaching models.',
+      ] },
+      { h: 'Found a mistake?', body: ['If a number looks wrong or an explanation is unclear, please [tell us](/contact).'] },
+    ],
+  },
+}

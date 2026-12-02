@@ -35,6 +35,8 @@ const FactorLab = lazy(() => import('./components/factors/FactorLab'))   // /fac
 const EventsCalendarPage = lazy(() => import('./components/events/EventsCalendarPage'))   // /macro: economic, earnings, IPO, split and dividend calendar
 const AITeacherPage      = lazy(() => import('./components/AITeacherPage'))
 const PrivacyPage        = lazy(() => import('./components/PrivacyPage'))
+const SitePage           = lazy(() => import('./components/site/SitePage'))       // /about /terms /methodology /contact
+const AdminMessages      = lazy(() => import('./components/site/AdminMessages'))  // /admin/messages: contact-form messages
 import SiteNav from './components/nav/SiteNav'
 import MarketLesson from './components/home/MarketLesson'
 import PracticeGames from './components/home/PracticeGames'
@@ -83,6 +85,11 @@ const TAB_PATHS = {
   admin:        '/admin',
   quant:        '/admin/quant',
   journal:      '/admin/journal',
+  messages:     '/admin/messages',
+  about:        '/about',
+  terms:        '/terms',
+  methodology:  '/methodology',
+  contact:      '/contact',
 }
 const FOOTER_NOTE = {
   zh: '仅供学习，不构成投资建议。数据来源可能存在延迟。',
@@ -97,6 +104,11 @@ const ROLE_LABELS = {
 }
 const JOURNAL_LINK = { en: 'My investing journal', zh: '我的投资记录', ja: '投資記録', ko: '투자 기록', fr: 'Mon journal d’investissement' }
 const QUANT_LINK = { en: 'Quant desk', zh: '量化研究台', ja: 'クオンツ研究デスク', ko: '퀀트 리서치 데스크', fr: 'Bureau quant' }
+const MESSAGES_LINK = { en: 'Messages', zh: '用户留言', ja: 'メッセージ', ko: '메시지', fr: 'Messages' }
+const FOOTER_LINKS = {
+  zh: { about: '关于我们', terms: '用户协议', privacy: '隐私政策', methodology: '计算方法', contact: '联系我们', stats: '访问统计', credits: '图片来源' },
+  en: { about: 'About', terms: 'Terms', privacy: 'Privacy', methodology: 'Methods', contact: 'Contact', stats: 'Site stats', credits: 'Image credits' },
+}
 const ADMIN_LINK = { en: 'Admin dashboard', zh: '管理员看板', ja: '管理ダッシュボード', ko: '관리자 대시보드', fr: 'Tableau de bord admin' }
 const PATH_TABS = Object.fromEntries(Object.entries(TAB_PATHS).map(([k, v]) => [v, k]))
 
@@ -261,6 +273,11 @@ export default function App() {
       admin:        'BestFriendStock | Admin',
       quant:        'BestFriendStock | 量化研究台',
       journal:      'BestFriendStock | 我的投资记录',
+      messages:     'BestFriendStock | 用户留言',
+      about:        'BestFriendStock | 关于我们',
+      terms:        'BestFriendStock | 用户协议与免责声明',
+      methodology:  'BestFriendStock | 计算方法与数据来源',
+      contact:      'BestFriendStock | 联系我们',
       ai_teacher:   'BestFriendStock | AI经济学老师 - 免费AI经济学与股票辅导',
     }
     const titlesEn = {
@@ -283,13 +300,18 @@ export default function App() {
       admin:        'Best Friend Stock | Admin',
       quant:        'Best Friend Stock | Quant desk',
       journal:      'Best Friend Stock | Investing journal',
+      messages:     'Best Friend Stock | Messages',
+      about:        'Best Friend Stock | About',
+      terms:        'Best Friend Stock | Terms of use and disclaimer',
+      methodology:  'Best Friend Stock | Methods and data sources',
+      contact:      'Best Friend Stock | Contact us',
       ai_teacher:   'Best Friend Stock | AI Economics Teacher',
     }
     // Crawlers get Chinese unless the link asks for ?lang=en (see langStore); the English versions are indexed too
     const set = lang === 'zh' ? titles : titlesEn
     if (!caseRouteMatch) document.title = set[appTab] || set.analysis   // a case's page sets its own (CasesPage)
     const robots = document.querySelector('meta[name="robots"]')
-    if (robots) robots.setAttribute('content', (appTab === 'admin' || appTab === 'quant' || appTab === 'journal') ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large')
+    if (robots) robots.setAttribute('content', (appTab === 'admin' || appTab === 'quant' || appTab === 'journal' || appTab === 'messages') ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large')
     let canonical = document.querySelector('link[rel="canonical"]')
     if (canonical) {
       // the English versions of the main pages live at ?lang=en (tools/route_pages.mjs): keep that in their canonical
@@ -741,6 +763,16 @@ export default function App() {
                         {JOURNAL_LINK[lang] || JOURNAL_LINK.en}
                       </button>
                     )}
+                    {role === 'admin' && (
+                      <button
+                        onClick={() => { setShowUserMenu(false); navigate('/admin/messages') }}
+                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: 'var(--text-primary)', transition: 'background 0.12s' }}
+                        onMouseEnter={e => { e.currentTarget.style.background = 'var(--bg-hover)' }}
+                        onMouseLeave={e => { e.currentTarget.style.background = 'none' }}
+                      >
+                        {MESSAGES_LINK[lang] || MESSAGES_LINK.en}
+                      </button>
+                    )}
                     <button
                       onClick={async () => { setShowUserMenu(false); document.cookie = 'bfs_lang_hint=; path=/; max-age=0; SameSite=Lax'; await signOut() }}
                       style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: 'var(--red-bright)' }}
@@ -808,6 +840,10 @@ export default function App() {
             <GovernorPage lang={lang} />
           ) : appTab === 'class' ? (
             <ClassPage lang={lang} code={classRouteMatch?.[1]} onOpenAuth={() => setShowAuth(true)} />
+          ) : appTab === 'about' || appTab === 'terms' || appTab === 'methodology' || appTab === 'contact' ? (
+            <SitePage kind={appTab} lang={lang} />
+          ) : appTab === 'messages' ? (
+            <AdminMessages lang={lang} />
           ) : appTab === 'universities' ? (
             <UniversitiesPage lang={lang} />
           ) : appTab === 'news' ? (
@@ -889,23 +925,21 @@ export default function App() {
         <div style={{ marginBottom: 4, fontSize: 11, color: 'var(--text-muted)' }}>
           {FOOTER_NOTE[lang] || FOOTER_NOTE.en} {t.dataSource}
         </div>
-        <a
-          href="mailto:billyl090119@gmail.com"
-          style={{ color: '#9ca3af', textDecoration: 'none' }}
-        >
-          {t.contactLink}
-        </a>
-        {' · '}
-        <button
-          onClick={() => setShowStats(true)}
-          style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: '#9ca3af', cursor: 'pointer' }}
-        >
-          {lang === 'zh' ? '访问统计' : 'Site stats'}
-        </button>
-        {' · '}
-        <a href="/logos/credits.html" target="_blank" rel="noopener" style={{ color: '#9ca3af', textDecoration: 'none' }}>
-          {{ zh: '图片来源', ja: '画像クレジット', ko: '이미지 출처', fr: 'Crédits images' }[lang] || 'Image credits'}
-        </a>
+        <nav aria-label="Site" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px 14px' }}>
+          {[['about', '/about'], ['terms', '/terms'], ['privacy', '/privacy'], ['methodology', '/methodology'], ['contact', '/contact']].map(([k, href]) => (
+            <a key={k} href={href} onClick={(e) => { if (href === '/privacy' || e.metaKey || e.ctrlKey) return; e.preventDefault(); navigate(href); window.scrollTo(0, 0) }}
+              style={{ color: '#9ca3af', textDecoration: 'none' }}>{(FOOTER_LINKS[lang] || FOOTER_LINKS.en)[k]}</a>
+          ))}
+          <button
+            onClick={() => setShowStats(true)}
+            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: '#9ca3af', cursor: 'pointer' }}
+          >
+            {(FOOTER_LINKS[lang] || FOOTER_LINKS.en).stats}
+          </button>
+          <a href="/logos/credits.html" target="_blank" rel="noopener" style={{ color: '#9ca3af', textDecoration: 'none' }}>
+            {(FOOTER_LINKS[lang] || FOOTER_LINKS.en).credits}
+          </a>
+        </nav>
       </footer>
 
       <style>{`

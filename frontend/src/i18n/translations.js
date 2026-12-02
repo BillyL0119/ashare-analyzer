@@ -250,7 +250,7 @@ export const T = {
     tabHeatmap: '热力图',
     paperTradeBtn: '模拟买入',
     paperTradeHint: '用虚拟资金练习买入这只股票',
-    contactLink: '有问题请联系：billyl090119@gmail.com',
+    contactLink: '',
     progress: '学习进度',
     read: '已读',
     back: '返回列表',
@@ -497,7 +497,7 @@ export const T = {
     drMood: '市场情绪', drUSMarket: '美股', drCNMarket: 'A股',
     // MarketOverview
     moSlogan: '股市里，有我陪你', moStart: '开始分析',
-    moStudy: '学习中心', moContact: '网站有问题？请联系：billyl090119@gmail.com',
+    moStudy: '学习中心', moContact: '',
     // SearchBar
     sbHot: '热门股票',
   },
@@ -752,7 +752,7 @@ export const T = {
     tabHeatmap: 'Heatmap',
     paperTradeBtn: 'Paper trade',
     paperTradeHint: 'Practise buying this stock with virtual money',
-    contactLink: 'Contact: billyl090119@gmail.com',
+    contactLink: '',
     progress: 'Progress',
     read: 'read',
     back: 'Back',
@@ -999,7 +999,7 @@ export const T = {
     drMood: 'Market Mood', drUSMarket: 'US Market', drCNMarket: 'CN Market',
     // MarketOverview
     moSlogan: 'Your Best Friend in the Market', moStart: 'Start Analyzing',
-    moStudy: 'Study Center', moContact: 'Issues? Contact: billyl090119@gmail.com',
+    moStudy: 'Study Center', moContact: '',
     // SearchBar
     sbHot: 'Hot Stocks',
   },
@@ -1254,7 +1254,7 @@ export const T = {
     tabHeatmap: 'ヒートマップ',
     paperTradeBtn: '模擬購入',
     paperTradeHint: '仮想資金でこの銘柄の購入を練習',
-    contactLink: 'お問い合わせ: billyl090119@gmail.com',
+    contactLink: '',
     progress: '学習の進捗',
     read: '既読',
     back: '一覧に戻る',
@@ -1501,7 +1501,7 @@ export const T = {
     drMood: '市場ムード', drUSMarket: '米国市場', drCNMarket: '中国市場',
     // MarketOverview
     moSlogan: '株式市場のベストフレンド', moStart: '分析開始',
-    moStudy: '学習センター', moContact: 'お問い合わせ: billyl090119@gmail.com',
+    moStudy: '学習センター', moContact: '',
     // SearchBar
     sbHot: '人気銘柄',
   },
@@ -1756,7 +1756,7 @@ export const T = {
     tabHeatmap: '히트맵',
     paperTradeBtn: '모의 매수',
     paperTradeHint: '가상 자금으로 이 종목 매수 연습',
-    contactLink: '문의: billyl090119@gmail.com',
+    contactLink: '',
     progress: '학습 진도',
     read: '읽음',
     back: '목록으로',
@@ -2003,7 +2003,7 @@ export const T = {
     drMood: '시장 분위기', drUSMarket: '미국 시장', drCNMarket: '중국 시장',
     // MarketOverview
     moSlogan: '주식 시장의 베스트 프렌드', moStart: '분석 시작',
-    moStudy: '학습 센터', moContact: '문의: billyl090119@gmail.com',
+    moStudy: '학습 센터', moContact: '',
     // SearchBar
     sbHot: '인기 종목',
   },
@@ -2258,7 +2258,7 @@ export const T = {
     tabHeatmap: 'Carte thermique',
     paperTradeBtn: 'Acheter (fictif)',
     paperTradeHint: "S'entraîner à acheter cette action avec de l'argent fictif",
-    contactLink: 'Contact: billyl090119@gmail.com',
+    contactLink: '',
     progress: 'Progression',
     read: 'lu',
     back: 'Retour',
@@ -2505,7 +2505,7 @@ export const T = {
     drMood: 'Humeur du marché', drUSMarket: 'Marché US', drCNMarket: 'Marché CN',
     // MarketOverview
     moSlogan: 'Votre meilleur ami en bourse', moStart: "Commencer l'analyse",
-    moStudy: "Centre d'étude", moContact: 'Contact : billyl090119@gmail.com',
+    moStudy: "Centre d'étude", moContact: '',
     // SearchBar
     sbHot: 'Actions populaires',
   },
