@@ -67,9 +67,11 @@ def _load(symbol: str, bars: int):
     return [c["date"] for c in candles], [c["close"] for c in candles], is_cn, fund
 
 
-def _window(n_loaded: int, limit: int) -> int:
-    """Index of the first day of the back-test window: the bars before it are warm-up."""
-    return max(0, n_loaded - limit)
+def _window(n_loaded: int, limit: int, warm: int = 0) -> int:
+    """Index of the first day of the back-test window: the bars before it are warm-up. When the feed has fewer bars
+    than the period plus the warm-up (US prices stop at 1340 bars), the window is shortened so the slow average still
+    exists on its first day, as long as a year of trading days is left to test on."""
+    return max(0, n_loaded - limit, min(warm, n_loaded - 252))
 
 
 def _benchmark_closes(is_cn: bool, limit: int) -> list:
@@ -102,7 +104,7 @@ def ma_grid(symbol: str, period: str = Query("5y")):
         dates, closes, is_cn, fund = _load(symbol, limit + max(be.GRID_SLOW) + 5)
         if len(closes) < 120:
             raise HTTPException(status_code=400, detail="Insufficient price data for backtest")
-        result = be.ma_grid(dates, closes, is_cn, fund, _window(len(closes), limit))
+        result = be.ma_grid(dates, closes, is_cn, fund, _window(len(closes), limit, max(be.GRID_SLOW) + 1))
         result.update({"symbol": symbol, "period": period, "is_cn": is_cn, "fast_windows": list(be.GRID_FAST),
                        "slow_windows": list(be.GRID_SLOW)})
         _cache[key] = (now, result)
@@ -149,7 +151,7 @@ def backtest(
         dates, closes, is_cn, fund = _load(symbol, limit + warm)
         if len(closes) < 30:
             raise HTTPException(status_code=400, detail="Insufficient price data for backtest")
-        start = _window(len(closes), limit)
+        start = _window(len(closes), limit, warm)
 
         if strategy == "ma":
             result = be.run_ma(dates, closes, fast, slow, is_cn, fund, start)
