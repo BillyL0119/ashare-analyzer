@@ -5,6 +5,14 @@ const pct = (v) => {
   return `${digits === '0.0' ? '' : v > 0 ? '+' : '−'}${digits}%`            // no "−0.0%"
 }
 
+// The chance that at least k of n tests pass by luck alone when each passes 5% of the time (unrelated stocks).
+// Neighbouring learning years share half their days, so the tests are not quite independent: the page says "about".
+export const luckTail = (k, n, p = 0.05) => {
+  let below = 0, ways = 1
+  for (let i = 0; i < k; i++) { below += ways * p ** i * (1 - p) ** (n - i); ways = ways * (n - i) / (i + 1) }
+  return Math.max(0, 1 - below)
+}
+
 export const PAIRS = {
   zh: {
     title: '配对交易实验室',
@@ -24,8 +32,9 @@ export const PAIRS = {
     },
     history: (k, n) => `回头看过去 ${n} 个半年：开始前那一年通过检验（5% 门槛）的有 ${k} 个。`,
     historyNote: (k, n) => (k === 0 ? '一次都没通过：这段历史里，没有证据表明这两只股票的差距会合上。'
-      : k / n < 0.6 ? '通过和没通过交替出现：这种关系时有时无，上一年成立，不代表下一年还成立。'
-        : '大多数时候都通过：在这段历史里，这是一对比较稳定的配对。'),
+      : luckTail(k, n) > 0.1 ? `这和碰运气分不开：用 5% 的门槛检验 ${n} 次，就算两只股票毫无关系，碰巧通过至少 ${k} 次的机会也有约 ${Math.round(luckTail(k, n) * 100)}%。`
+        : k / n < 0.6 ? '这比碰运气多，但通过和没通过交替出现：这种关系时有时无，上一年成立，不代表下一年还成立。'
+          : '大多数时候都通过：在这段历史里，这是一对比较稳定的配对。'),
     corrNote: (c) => `最近一年的相关性是 ${c}。相关性说的是“每天是不是一起涨跌”；协整说的是“差距会不会合上”。配对交易要的是后者，相关性高并不够。`,
     periodCols: ['半年', '之前一年的 t 值', '检验', '对冲比例', '交易笔数', '这半年照规则做'],
     pass: { strong: '通过', yes: '通过', weak: '没通过（偏弱）', no: '没通过', unknown: '—' },
@@ -76,8 +85,9 @@ export const PAIRS = {
     },
     history: (k, n) => `Looking back over ${n} half-years: in ${k} of them the year before passed the test (5% level).`,
     historyNote: (k, n) => (k === 0 ? 'It never passed: this history gives no evidence that the gap between these two closes.'
-      : k / n < 0.6 ? 'Passes and failures alternate: the relationship comes and goes, and holding last year is no promise for the next.'
-        : 'It passed most of the time: over this history the pair was fairly stable.'),
+      : luckTail(k, n) > 0.1 ? `That cannot be told apart from luck: with a 5% bar and ${n} tests, two unrelated stocks would pass at least ${k === 1 ? 'once' : `${k} times`} with a chance of about ${Math.round(luckTail(k, n) * 100)}%.`
+        : k / n < 0.6 ? 'That is more than luck would give, but passes and failures alternate: the relationship comes and goes, and holding last year is no promise for the next.'
+          : 'It passed most of the time: over this history the pair was fairly stable.'),
     corrNote: (c) => `The correlation over the latest year is ${c}. Correlation says whether they rise and fall on the same days; cointegration says whether the gap closes. Pairs trading needs the second, and a high correlation is not enough.`,
     periodCols: ['Half-year', 't of the year before', 'Test', 'Hedge ratio', 'Trades', 'Trading the rule'],
     pass: { strong: 'passed', yes: 'passed', weak: 'failed (weak)', no: 'failed', unknown: '—' },
