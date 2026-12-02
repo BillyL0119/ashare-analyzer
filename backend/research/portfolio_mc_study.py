@@ -10,9 +10,11 @@ keeps its last price). If the ranges are honest, the real result lands inside th
 the 90% band nine times in ten, and below the "bad case" (5th percentile) one time in twenty. The same for the
 deepest drop inside the following year.
 
-The volatility model's settings are the single-stock engine's (tools/backtest_monte_carlo.py). Two structural choices
+The volatility model's settings are the single-stock engine's (tools/backtest_monte_carlo.py). Three structural choices
 were made here, on 2026-12-02 (the second: the market part's volatility model and pool of past days use the whole
-index history up to the start date, not three years; `--window-only` replays the version before it). The first: a first version without the market part (each stock's volatility on its own) put the
+index history up to the start date, not three years; `--window-only` replays the version before it. The third: each
+stock's market part is floored at its crisis beta, judged first on small portfolios in small_portfolio_mc_study.py;
+`--no-floor` replays the version before it). The first: a first version without the market part (each stock's volatility on its own) put the
 real 12-month result below its 5% line 10.8% of the time and the worst drop beyond its bad case 17% of the time,
 because a market-wide scare did not spread. The version with the market part is what runs now; start dates from
 2016 on are reported separately as the check. Yearly windows from monthly starts overlap, so 250 starts are worth about 20
@@ -34,6 +36,7 @@ from services import portfolio_mc as pmc
 TOP_N = 50
 PATHS = 2000
 LONG = "--window-only" not in sys.argv   # adopted 2026-12-02: the market part remembers its whole history
+FLOOR = "--no-floor" not in sys.argv     # adopted 2026-12-02: each stock's market part at least its crisis beta
 
 
 def forward_values(adj, i, cols, days):
@@ -81,7 +84,13 @@ def main():
         if LONG:                                        # the market's whole past up to that day, not only three years
             with np.errstate(all="ignore"):
                 long = np.diff(np.log(level[first: i + 1]))
-            sim = pmc.simulate(R, np.full(TOP_N, 1.0 / TOP_N), market_long=long, n=PATHS, seed=int(P.dates[i]))
+            fits = pmc.fit(R, "us", None, int(P.dates[i]), market_long=long)
+            if FLOOR:                                   # crisis betas from up to ten years before that day
+                lo = max(first, i - pmc.CRISIS_HISTORY)
+                with np.errstate(all="ignore"):
+                    ten = np.diff(np.log(level[lo: i + 1]))
+                fits = pmc.crisis_fit(fits, pmc.log_return_matrix(adj[lo: i + 1, cols]), ten)
+            sim = pmc.simulate(R, np.full(TOP_N, 1.0 / TOP_N), n=PATHS, seed=int(P.dates[i]), fits=fits)
         else:
             sim = pmc.simulate(R, np.full(TOP_N, 1.0 / TOP_N), market_returns=Rm, n=PATHS, seed=int(P.dates[i]))
         real = forward_values(adj, i, cols, 252)
@@ -129,7 +138,8 @@ def main():
                                       "sim_bad_case_drop": round(r["dd"]["p5"] * 100, 1)}
                                      for r in rows if 252 in r["h"] and r["h"][252]["real"] < -0.20),
                                     key=lambda x: x["real_12m"])[:12]}
-    path = os.path.join(COMPACT, "..", "reports", "portfolio_mc_study.json" if LONG else "portfolio_mc_study_window_only.json")
+    name = "portfolio_mc_study_window_only.json" if not LONG else "portfolio_mc_study.json" if FLOOR else "portfolio_mc_study_no_floor.json"
+    path = os.path.join(COMPACT, "..", "reports", name)
     with open(path, "w") as fh:
         json.dump(report, fh, indent=1)
     for name in ("all", "before_2016", "from_2016"):

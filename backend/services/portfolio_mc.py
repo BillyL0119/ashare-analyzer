@@ -13,14 +13,18 @@ The single-stock engine (services/monte_carlo.py) extended to many stocks held t
 - The market may be given a LONGER memory than the stocks (`market_long`): its volatility model and its pool of
   past days then cover every year available, so the crashes of earlier years stay possible after three calm ones.
   A market day older than the stocks' window is paired with a randomly drawn day of each stock's own shocks.
+- A stock's market part is never weaker than its CRISIS beta (crisis_fit): how hard it fell on the market's worst
+  tenth of days over up to ten years. Three calm years can leave a drinks maker or an oil major with a beta near
+  zero, and the simulation then treats it as untouched by a crash; in 2020 such a portfolio really fell a third.
 - Every holding gets the same long-run expected return (the market's, PRIOR_ANNUAL): a risk number should not
   reward a stock for having gone up. (The single-stock page mixes in a quarter of the stock's own past return.)
 - The portfolio is bought once and held (weights drift with prices); money not in stocks earns the cash rate.
 
 What comes out is a range, not a forecast: where the portfolio's value could be after 1, 3, 6 and 12 months, how
 deep the worst drop inside the year could go, and how much each holding adds to the bad cases. research/
-portfolio_mc_study.py replays it on 20 years of real portfolios to check that the ranges are honest; CALIBRATION
-below is what it measured.
+portfolio_mc_study.py replays it on 20 years of the desk's 50-stock portfolios and research/
+small_portfolio_mc_study.py on a thousand portfolios of 3 to 12 stocks, to check that the ranges are honest;
+CALIBRATION below is what they measured.
 
 A stock with too little history to fit (a recent listing) is treated as a risky market-like holding (beta 1.3,
 twice the median own-variance, the other holdings' average own shock) rather than left out.
@@ -38,24 +42,32 @@ WINDOW = 756                                  # three years of trading days, as 
 TAIL = 0.05
 PROXY_BETA = 1.3
 CRASH_DAYS = 0.10                             # the market's worst tenth of days: what crisis_betas() looks at
+CRISIS_HISTORY = 2520                         # trading days of history crisis betas are measured on (ten years)
 
-# Printed by research/portfolio_mc_study.py (run 2026-12-02 with the market's long memory): 263 month-end starts
-# 2005-2025, the desk's top 50 at each, equal weight, bought and held. Share of real outcomes inside the P25-P75 and
-# P5-P95 bands (ideal 50, 90), below the 5% line (ideal 5), and of years whose deepest drop went beyond the simulated
-# bad case (ideal 5). Yearly windows from monthly starts overlap: about 20 independent years.
-# Two structural steps got here, each judged on start dates before 2016 and then checked on the later ones:
+# Printed by research/portfolio_mc_study.py (run 2026-12-02): 263 month-end starts 2005-2025, the desk's top 50 at
+# each, equal weight, bought and held. Share of real outcomes inside the P25-P75 and P5-P95 bands (ideal 50, 90),
+# below the 5% line (ideal 5), and of years whose deepest drop went beyond the simulated bad case (ideal 5). Yearly
+# windows from monthly starts overlap: about 20 independent years.
+# Three structural steps got here; each had its rule written down before it was run:
 #   stocks only, three years            12-month below-5%: 10.8   worst drop beyond the bad case: 17.1
 #   + market part, three years                              6.8                                    10.8
-#   + market part with its whole past                       4.4                                     6.4   (this one)
-# 2008 is still the hardest case: real drop about -50%, simulated bad case -36% to -45% (it was -27% to -39%).
-# In calm stretches the one-year band is now a little wide (2016 on: 96% inside the 90% band).
+#   + market part with its whole past                       4.4                                     6.4
+#   + crisis-beta floor                                     4.0                                     4.4   (this one)
+# The floor was judged on small portfolios first (research/small_portfolio_mc_study.py, "small" below: 1,044
+# portfolios of 3 to 12 large caps with uneven weights; without it their worst drop went beyond the bad case 6.2% of
+# the time, 8.4% for low-beta ones). Its price: the one-month band is a little wide now (92.7% inside the 90% band).
+# 2008 is still the hardest case: real drop about -50%, simulated bad case -38% to -47%.
+# In calm stretches the one-year band is a little wide (2016 on: 96% inside the 90% band).
 CALIBRATION = {
     "starts": 263, "years": "2005-2025",
-    "h": {"21": {"in50": 50.4, "in90": 90.5, "below5": 4.2}, "63": {"in50": 53.1, "in90": 93.8, "below5": 3.1},
-          "126": {"in50": 56.2, "in90": 93.8, "below5": 3.9}, "252": {"in50": 60.6, "in90": 91.6, "below5": 4.4}},
-    "worst_drop_beyond_bad_case": 6.4,
-    "crisis_2008": {"real": -50, "simulated_from": -36, "simulated_to": -45},
-    "from_2016": {"252": {"in50": 65.3, "in90": 95.8, "below5": 0.0}, "worst_drop_beyond_bad_case": 4.2},
+    "h": {"21": {"in50": 54.2, "in90": 92.7, "below5": 3.4}, "63": {"in50": 56.2, "in90": 94.6, "below5": 2.7},
+          "126": {"in50": 57.8, "in90": 94.6, "below5": 3.5}, "252": {"in50": 64.1, "in90": 92.0, "below5": 4.0}},
+    "worst_drop_beyond_bad_case": 4.4,
+    "crisis_2008": {"real": -50, "simulated_from": -38, "simulated_to": -47},
+    "from_2016": {"252": {"in50": 71.2, "in90": 95.8, "below5": 0.0}, "worst_drop_beyond_bad_case": 0.0},
+    "small": {"portfolios": 1044, "sizes": "3-12",
+              "h": {"21": {"in50": 57.9, "in90": 95.3, "below5": 2.6}, "252": {"in50": 62.7, "in90": 93.8, "below5": 4.4}},
+              "worst_drop_beyond_bad_case": 5.2},
 }
 
 
@@ -142,8 +154,20 @@ def fit(R: np.ndarray, market: str = "us", market_returns=None, seed: int = 42, 
             beta[j] = PROXY_BETA if m is not None else 0.0
     var_total = var_own + beta ** 2 * out.get("var_m", 0.0)
     prior = PRIOR_ANNUAL.get(market, 0.07) / 252
-    out.update(Z=Z, par=par, beta=beta, var_total=var_total, mu=prior - var_total / 2, proxy=proxy)
+    out.update(Z=Z, par=par, beta=beta, var_own=var_own, prior=prior, var_total=var_total, mu=prior - var_total / 2, proxy=proxy)
     return out
+
+
+def with_beta_floor(fits: dict, floor) -> dict:
+    """The same fit with each stock's market part at least `floor` strong (crisis_betas()): a copy, the original is
+    untouched. The stock's own part stays as fitted; its total variance and drift are worked out again so every
+    holding keeps the same long-run expected return."""
+    if not fits.get("has_market"):
+        return fits
+    floor = np.asarray(floor, dtype=float)
+    beta = np.where(np.isfinite(floor), np.maximum(fits["beta"], floor), fits["beta"])
+    var_total = fits["var_own"] + beta ** 2 * fits["var_m"]
+    return {**fits, "beta": beta, "var_total": var_total, "mu": fits["prior"] - var_total / 2}
 
 
 def simulate(R, weights, *, days: int = 252, n: int = 4000, market: str = "us", market_returns=None, cash: float = 0.0,
@@ -260,6 +284,12 @@ def crisis_betas(R_long, m_long, ordinary, min_days: int = 40) -> np.ndarray:
         if ok.sum() >= min_days:
             out[j] = max(out[j], float(R[ok, j] @ m[ok] / (m[ok] @ m[ok])))
     return out
+
+
+def crisis_fit(fits: dict, R_long, m_long) -> dict:
+    """fit() with every stock's market part floored at its crisis beta. R_long, m_long: the stocks' and the market's
+    daily log returns over the same days, up to CRISIS_HISTORY of them, ending on the day the fit ends."""
+    return with_beta_floor(fits, crisis_betas(R_long, m_long, fits["beta"]))
 
 
 def pct(x, digits=1):

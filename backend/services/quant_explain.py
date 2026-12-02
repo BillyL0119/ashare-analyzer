@@ -67,7 +67,8 @@ def risk_facts(sig: dict) -> list:
                        "can be worse than the simulated bad case.")
         top = [h for h in pr.get("holdings") or [] if h.get("tail_share") is not None][:3]
         if top:
-            out.append("Each pick is 2% of the money; the ones that carry the most of the loss in bad years: "
+            out.append(f"The picks are held in equal parts ({100 / pr['stocks']:.0f}% of the money in stocks each); the ones that "
+                       "carry the most of the loss in bad years: "
                        + ", ".join(f"{h['ticker']} ({h['tail_share']:.1f}%)" for h in top) + ".")
     f = (sig.get("timing") or {}).get("factors") or {}
     if f.get("ma_trend") and f.get("pair_cheap"):

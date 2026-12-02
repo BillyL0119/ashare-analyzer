@@ -1,4 +1,4 @@
-import { riskStrings, signedPct } from './riskText'
+import { plain, riskStrings, signedPct } from './riskText'
 
 // The portfolio risk card: Monte Carlo ranges, the comparison with an index fund, past crashes replayed and the
 // holdings that carry the most risk. kind="model": signals.json → portfolio_risk (the desk's 50 stocks);
@@ -132,7 +132,7 @@ export default function PortfolioRisk({ data, lang, kind = 'model', state = 'ok'
                       <td><b>{h.ticker}</b>{h.short_history && <span className="pr-flag">{S.shortHistory}</span>}</td>
                       <td>{w.toFixed(1)}%</td>
                       <td className={h.tail_share > fair * 1.5 ? 'neg' : ''}>{h.tail_share != null ? `${h.tail_share.toFixed(1)}%` : '—'}</td>
-                      <td>{h.beta != null ? h.beta.toFixed(2) : '—'}</td>
+                      <td>{h.beta != null ? plain(h.beta) : '—'}</td>
                       <td>{h.vol != null ? `${h.vol}%` : '—'}</td>
                     </tr>
                   )
@@ -141,12 +141,13 @@ export default function PortfolioRisk({ data, lang, kind = 'model', state = 'ok'
             </table>
           </div>
           {data.spread?.average_correlation != null && (
-            <p className="qd-note">{S.spread(data.spread.average_stock_vol?.toFixed(0), data.spread.portfolio_vol?.toFixed(0), data.spread.average_correlation.toFixed(2))}</p>
+            <p className="qd-note">{S.spread(data.spread.average_stock_vol?.toFixed(0), data.spread.portfolio_vol?.toFixed(0), data.spread.average_correlation)}</p>
           )}
         </>
       )}
 
-      {c && (<><h4 className="qr-h4 pr-h4">{S.calTitle}</h4><p className="qd-note pr-cal">{S.cal(c)}</p></>)}
+      {c && (<><h4 className="qr-h4 pr-h4">{S.calTitle}</h4><p className="qd-note pr-cal">{S.cal(c)}</p>
+        {kind === 'account' && c.small && <p className="qd-note pr-cal">{S.calSmall(c.small)}</p>}</>)}
       <p className="qd-foot">{S.foot}</p>
     </Wrap>
   )

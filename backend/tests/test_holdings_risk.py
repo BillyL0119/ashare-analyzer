@@ -76,13 +76,44 @@ def test_a_stock_that_only_follows_the_market_down_is_not_called_safe():
     assert ordinary[0] < 0.6 and 0.9 < crisis[0] < 1.1                                  # the everyday beta misses the crash
     assert 0 <= crisis[1] - ordinary[1] < 0.1                                           # a steady follower: nothing changes
     assert list(pmc.crisis_betas(R[:200], m[:200], ordinary)) == list(ordinary)         # too few bad days to measure: unchanged
-    P = 50 * np.exp(np.cumsum(np.vstack([np.zeros(2), R]), axis=0))
-    one = HR.gfc_estimate([1000.0, 1.0], P, m, ordinary)
-    assert one["beta"] > one["ordinary_beta"] + 0.3 and -58 < one["portfolio"] < -50    # about the index's own fall, not half of it
-    assert one["effective_holdings"] == 1.0 and (one["error"], one["deeper"]) == (16, 30)
-    wide = np.tile(P[:, 1:], (1, 20)) * (1 + rng.standard_normal((T + 1, 20)) * 1e-4)
-    many = HR.gfc_estimate([1.0] * 20, wide, m, [ordinary[1]] * 20)
-    assert many["effective_holdings"] == 20.0 and (many["error"], many["deeper"]) == (6, 3)
+    one = HR.gfc_estimate([1000.0, 1.0], crisis)
+    assert -58 < one["portfolio"] < -50 and one["beta"] == round(float(crisis[0] * 1000 / 1001 + crisis[1] / 1001), 2)
+    assert one["effective_holdings"] == 1.0 and (one["error"], one["deeper"]) == (16, 30)   # one stock: a rough guess
+    many = HR.gfc_estimate([1.0] * 20, [0.8] * 20)
+    assert many["effective_holdings"] == 20.0 and (many["error"], many["deeper"]) == (6, 3) and -48 < many["portfolio"] < -46
+
+
+def test_three_calm_years_do_not_make_a_holding_crash_proof():
+    """A stock that fell with the market on its worst days until three years ago and has ignored it since: its
+    three-year beta is about zero, and the simulation must not believe it."""
+    from services import portfolio_mc as pmc
+    rng = np.random.default_rng(12)
+    days, d = [], date(2026, 11, 27)
+    while len(days) < 2016:
+        if d.weekday() < 5:
+            days.append(d.isoformat())
+        d -= timedelta(days=1)
+    days.reverse()
+    T = len(days)
+    m = rng.standard_normal(T) * 0.009 + 0.0003
+    r = rng.standard_normal(T) * 0.007
+    before = (np.arange(T) < T - 800) & (m <= np.quantile(m, 0.10))
+    r[before] += 1.2 * m[before]
+    rows = {"SPY": [{"date": x, "close": float(c)} for x, c in zip(days, 400 * np.exp(np.cumsum(m)))],
+            "SLEEPY": [{"date": x, "close": float(c)} for x, c in zip(days, 60 * np.exp(np.cumsum(r)))]}
+    hist = lambda sym: rows.get(sym, [])                                                 # noqa: E731
+    _, _, _, R, Rm, seed, fits = HR._fit(["SLEEPY"], hist)
+    plain = pmc.fit(R, "us", None, seed, market_long=Rm)
+    assert abs(plain["beta"][0]) < 0.15 and fits["beta"][0] > 0.5                       # the floor is what the ten years say
+    assert plain["beta"][0] != fits["beta"][0] and "var_own" in plain                    # a copy: the plain fit is untouched
+    trusting = pmc.simulate(R, [1.0], n=2000, seed=seed, fits=plain)
+    careful = pmc.simulate(R, [1.0], n=2000, seed=seed, fits=fits)
+    assert careful["drawdown"]["5"] < trusting["drawdown"]["5"] - 0.02                   # a deeper bad case
+    assert careful["horizons"]["252"]["pct"]["5"] < trusting["horizons"]["252"]["pct"]["5"]
+    assert abs(careful["horizons"]["252"]["pct"]["50"] - trusting["horizons"]["252"]["pct"]["50"]) < 0.03   # same expected return
+    out = HR.analyse({"SLEEPY": 5000.0}, 0.0, hist, n=1500)
+    assert out["holdings"][0]["beta"] == round(float(fits["beta"][0]), 2) == out["stress"][0]["beta"]   # one beta everywhere
+    assert out["calibration"]["small"]["portfolios"] == 1044
 
 
 def test_a_new_listing_is_counted_as_risky_and_left_out_of_old_crashes():

@@ -117,6 +117,25 @@ def test_the_market_remembers_crashes_older_than_the_stocks_window():
         pmc.simulate(R, w, market_long=calm[:100])
 
 
+def test_the_beta_floor_changes_the_market_part_only():
+    R = fake_returns(common=0.3)
+    rng = np.random.default_rng(4)
+    m = rng.standard_t(5, len(R)) * 0.008
+    R = R + 0.2 * m[:, None]
+    fits = pmc.fit(R, "us", m, 5)
+    floor = np.array([1.5, np.nan, 0.0, fits["beta"][3], 0.9, -2.0])
+    up = pmc.with_beta_floor(fits, floor)
+    assert up is not fits and up["Z"] is fits["Z"] and up["par"] is fits["par"]          # the stocks' own parts are shared
+    assert up["beta"][0] == 1.5 and up["beta"][4] == 0.9 and list(up["beta"][[1, 2, 3, 5]]) == list(fits["beta"][[1, 2, 3, 5]])
+    assert up["var_total"][0] > fits["var_total"][0] and up["var_total"][1] == fits["var_total"][1]
+    assert np.allclose(up["mu"] + up["var_total"] / 2, fits["mu"] + fits["var_total"] / 2)   # every holding keeps the same expected return
+    assert fits["beta"][0] < 1.0                                                          # the original was not changed
+    plain = pmc.fit(R, "us", None, 5)
+    assert pmc.with_beta_floor(plain, floor) is plain                                     # no market part: nothing to floor
+    again = pmc.crisis_fit(fits, R, m)
+    assert np.all(again["beta"] >= fits["beta"] - 1e-12)
+
+
 def test_a_past_winner_gets_no_credit_for_having_risen():
     R = fake_returns(common=0.3)
     R[:, 0] += 0.004                                                        # about +170% a year in the past

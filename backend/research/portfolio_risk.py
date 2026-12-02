@@ -2,7 +2,8 @@
 The risk card of the desk's model portfolio (signals.json -> portfolio_risk), built weekly by research/signals.py:
 
   simulation   services/portfolio_mc.py on the current top 50, equal weight: fully invested, with the trend rule's
-               cash share as it stands today, and the cap-weighted large-cap index on its own for comparison
+               cash share as it stands today, and the cap-weighted large-cap index on its own for comparison. Each
+               stock's market part is floored at its crisis beta (portfolio_mc.crisis_fit)
   stress       the same 50 stocks (those that traded then) put back into 2008, the 2020 crash and 2022: the deepest
                drop of a buy-and-hold equal-weight portfolio inside each window, next to the index's. Model-free, and
                the answer to the simulation's blind spot: three calm years cannot imagine a crisis
@@ -51,6 +52,10 @@ def build(P, cols, level, invested_share=1.0, cash_rate=0.0):
     with np.errstate(all="ignore"):
         long = np.diff(np.log(level[first: i + 1]))          # the market's whole past: earlier crashes stay possible
     fits = pmc.fit(R, "us", None, seed, market_long=long)
+    lo = max(first, i - pmc.CRISIS_HISTORY)                  # crisis betas: the market's worst days of the last ten years
+    with np.errstate(all="ignore"):
+        ten = np.diff(np.log(level[lo: i + 1]))
+    fits = pmc.crisis_fit(fits, pmc.log_return_matrix(adj[lo: i + 1, cols]), ten)
     w = np.full(n, 1.0 / n)
     full = pmc.simulate(R, w, n=PATHS, seed=seed, fits=fits)
     out = {"as_of": int(P.dates[i]), "stocks": n, "paths": PATHS, "window_days": full["window"], "full": _slim(full)}

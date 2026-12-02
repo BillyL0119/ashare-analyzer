@@ -20,9 +20,9 @@ MARKET = "SPY"
 STRESS = (("covid_2020", "2020-02-19", "2020-03-23"), ("bear_2022", "2022-01-03", "2022-10-12"))
 # 2008 is older than the price history, so it is estimated: the S&P 500 fell about 55% from 2007-10-09 to 2009-03-09
 # (dividends included), and a portfolio that moves beta times as much as the market is scaled from that, compounding
-# (beta 1: -55%, beta 1.5: -70%, beta 0.5: -33%). The beta is the crisis one (portfolio_mc.crisis_betas: how hard each
-# holding fell on the market's worst days, never less than its three-year beta). The three-year beta alone made a
-# drinks maker and an oil major look as if 2008 would hardly have touched them.
+# (beta 1: -55%, beta 1.5: -70%, beta 0.5: -33%). The beta is the crisis one the simulation also runs on
+# (portfolio_mc.crisis_betas: how hard each holding fell on the market's worst days, never less than its three-year
+# beta). The three-year beta alone made a drinks maker and an oil major look as if 2008 would hardly have touched them.
 GFC_INDEX_DROP = -0.55
 # How far off such an estimate was on the real 2008 (research/crisis_beta_study.py, 2026-12-02: large caps of
 # 2007-10-09, random portfolios with uneven weights, betas from prices up to that day), by how concentrated the money
@@ -58,21 +58,22 @@ def _fit(symbols, history):
     R = pmc.log_return_matrix(P[-(pmc.WINDOW + 1):])
     Rm = pmc.log_return_matrix(m)[:, 0]                   # SPY's whole ten years: the market keeps a long memory
     seed = int(days[-1].replace("-", ""))
-    return days, P, m, R, Rm, seed, pmc.fit(R, "us", None, seed, market_long=Rm)
+    fits = pmc.fit(R, "us", None, seed, market_long=Rm)
+    # no holding counts as safer in a crash than it was on the market's worst days of these ten years
+    return days, P, m, R, Rm, seed, pmc.crisis_fit(fits, pmc.log_return_matrix(P), Rm)
 
 
-def gfc_estimate(values, P, Rm, ordinary) -> dict:
-    """The 2008 row: the holdings' deepest drop if the index fell as it did then, from their crisis betas, with the
-    error such an estimate had on the real 2008 for a portfolio this concentrated. Cash is left out, as in the
-    replayed episodes."""
+def gfc_estimate(values, betas) -> dict:
+    """The 2008 row: the holdings' deepest drop if the index fell as it did then, from their crisis betas (the ones
+    the simulation runs on: _fit), with the error such an estimate had on the real 2008 for a portfolio this
+    concentrated. Cash is left out, as in the replayed episodes."""
     w = np.asarray(values, dtype=float)
     w = w / w.sum()
-    crisis = pmc.crisis_betas(pmc.log_return_matrix(P), Rm, ordinary)
-    beta = float(w @ crisis)
+    beta = float(w @ np.asarray(betas, dtype=float))
     spread = 1.0 / float(w @ w)
     error, deeper = next((e, d) for top, e, d in GFC_ERROR if spread < top)
-    return {"name": "gfc_2008", "estimate": True, "beta": round(beta, 2), "ordinary_beta": round(float(w @ np.asarray(ordinary)), 2),
-            "index": pmc.pct(GFC_INDEX_DROP), "portfolio": pmc.pct(float(np.exp(max(beta, 0.0) * np.log(1 + GFC_INDEX_DROP)) - 1)),
+    return {"name": "gfc_2008", "estimate": True, "beta": round(beta, 2), "index": pmc.pct(GFC_INDEX_DROP),
+            "portfolio": pmc.pct(float(np.exp(max(beta, 0.0) * np.log(1 + GFC_INDEX_DROP)) - 1)),
             "effective_holdings": round(spread, 1), "error": error, "deeper": deeper}
 
 
@@ -109,7 +110,7 @@ def analyse(positions: dict, cash: float, history, n: int = PATHS) -> dict:
     values = np.array([positions[s] for s in symbols], dtype=float)
     cash = max(0.0, float(cash))
     sim = pmc.simulate(R, values, cash=cash, n=n, seed=seed, fits=fits)
-    gfc = gfc_estimate(values, P, Rm, [h["beta"] for h in sim["holdings"]])
+    gfc = gfc_estimate(values, [h["beta"] for h in sim["holdings"]])
     out = {"as_of": days[-1], "paths": n, "window_days": int(fits["T"]), "risk": pmc.summary(sim),
            "index": pmc.summary(pmc.simulate(Rm[:, None], [1.0], n=n, seed=seed, window=len(Rm))),
            "spread": {"average_stock_vol": pmc.pct(sim["weighted_vol"] / max(1e-9, 1 - sim["cash"])),
