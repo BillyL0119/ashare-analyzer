@@ -57,7 +57,8 @@ OVERRIDE = {"GOOGL": 'Google "G" logo.svg', "GOOG": 'Google "G" logo.svg',   # w
             "RBLX": "Roblox 2022 Logo.png", "HOOD": "Robinhood Logo.png", "DELL": "Dell Logo.svg",
             "XOM": "XOM square.svg", "TSM": "Tsmc-text.svg"}
 BLOCK = {"CTSH", "IT"}      # CTSH's file is a photo, IT's symbol cut gives half a word ("Ga")
-SITE_BLOCK = {"IR", "KNX", "TT", "IOT"}   # rejected by eye: IR unreadable text, KNX WordPress icon, TT shows the old "IR" mark, IOT too pale
+SITE_BLOCK = {"IR", "KNX", "CORT", "DOC", "IBRX", "MGY", "NLY", "TXNM"}   # website icons rejected by eye: unreadable
+#   text (IR), the WordPress icon (KNX), an advert badge (DOC), too pale (CORT, MGY, NLY, TXNM), pixel noise (IBRX)
 STOP = {"inc", "corp", "corporation", "co", "company", "the", "holdings", "holding", "group", "plc", "ltd", "limited",
         "class", "a", "b", "c", "sa", "nv", "ag", "se", "lp", "llc", "trust", "international", "technologies", "de"}
 
@@ -425,7 +426,7 @@ def main():
     os.makedirs(site_dir, exist_ok=True)
     site_meta_path = os.path.join(CACHE, "site_icons.json")
     site_meta = cached_json("site_icons.json", lambda: {})
-    missing = [s for s in syms if s not in made and s not in BLOCK and s not in SITE_BLOCK]
+    missing = [s for s in syms if s not in made and s not in SITE_BLOCK]      # BLOCK is for Commons files only
     if not CACHED_ONLY or "--site-icons" in sys.argv:          # --cached-only --site-icons: websites yes, Commons no
         todo = [s for s in missing if s not in site_meta]
         if todo:
