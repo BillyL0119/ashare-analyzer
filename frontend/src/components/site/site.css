@@ -52,3 +52,10 @@
 .msg-text { margin: 0; white-space: pre-wrap; line-height: 1.65; color: var(--text-primary); font-size: 14px; }
 .msg-actions { margin-top: 8px; display: flex; gap: 12px; align-items: center; font-size: 13px; }
 .msg-actions button { font: inherit; font-size: 13px; background: none; border: 1px solid var(--border-primary); border-radius: 8px; padding: 4px 10px; color: var(--text-secondary); cursor: pointer; }
+
+/* admin: page errors */
+.err-where { margin: 8px 0 0; }
+.err-stack { margin-top: 8px; font-size: 12px; color: var(--text-muted); }
+.err-stack summary { cursor: pointer; }
+.err-stack pre { margin: 8px 0 0; padding: 10px 12px; overflow-x: auto; border-radius: 8px; background: var(--bg-primary); border: 1px solid var(--border-primary);
+  font-family: var(--mono, monospace); font-size: 12px; line-height: 1.5; color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; }

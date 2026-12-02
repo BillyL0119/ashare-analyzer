@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import { isChunkError, reloadOnce } from '../utils/chunkReload'
+import { reportError } from '../utils/errorReport'
 
 // Catches render errors in any child so one broken panel shows a fallback
 // instead of blanking the whole page.
@@ -15,6 +16,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error('UI error:', error, info?.componentStack)
+    reportError('boundary', error, info?.componentStack)
     // a page of the previous build that no longer exists on the server: load the new build instead
     if (isChunkError(error)) reloadOnce()
   }

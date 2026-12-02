@@ -23,6 +23,9 @@ const PAGES = [
   '/', '/screener', '/heatmap', '/news', '/macro', '/factors', '/paper', '/time-machine', '/cases', '/diagrams',
   '/governor', '/class', '/study', '/universities', '/bank_views', '/career', '/ai-teacher',
   '/stock/us/AAPL', '/stock/cn/600519', '/stock/hk/00700', '/stock/jp/7203',
+  '/about', '/terms', '/methodology', '/contact', '/privacy', '/alerts',
+  '/stock/us/AAPL?view=statistics', '/stock/us/AAPL?view=sideBySide', '/stock/us/AAPL?view=monteCarlo', '/stock/us/AAPL?view=moves',
+  '/stock/cn/600519?view=analysis', '/stock/cn/600519?view=financial',
 ]
 // Clicks that once crashed a page: [page, button text]
 const CLICKS = [['/career', /Interview Questions|面试题库/]]

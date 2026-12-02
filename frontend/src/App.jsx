@@ -38,6 +38,7 @@ const PrivacyPage        = lazy(() => import('./components/PrivacyPage'))
 const SitePage           = lazy(() => import('./components/site/SitePage'))       // /about /terms /methodology /contact
 const AlertsPage         = lazy(() => import('./components/alerts/AlertsPage'))   // /alerts: price alerts, earnings reminders
 const AdminMessages      = lazy(() => import('./components/site/AdminMessages'))  // /admin/messages: contact-form messages
+const AdminErrors        = lazy(() => import('./components/site/AdminErrors'))    // /admin/errors: page errors reported by browsers
 import SiteNav from './components/nav/SiteNav'
 import MarketLesson from './components/home/MarketLesson'
 import PracticeGames from './components/home/PracticeGames'
@@ -89,6 +90,7 @@ const TAB_PATHS = {
   quant:        '/admin/quant',
   journal:      '/admin/journal',
   messages:     '/admin/messages',
+  errors:       '/admin/errors',
   about:        '/about',
   terms:        '/terms',
   methodology:  '/methodology',
@@ -108,6 +110,7 @@ const ROLE_LABELS = {
 }
 const JOURNAL_LINK = { en: 'My investing journal', zh: '我的投资记录', ja: '投資記録', ko: '투자 기록', fr: 'Mon journal d’investissement' }
 const QUANT_LINK = { en: 'Quant desk', zh: '量化研究台', ja: 'クオンツ研究デスク', ko: '퀀트 리서치 데스크', fr: 'Bureau quant' }
+const ERRORS_LINK = { en: 'Page errors', zh: '页面报错', ja: 'ページエラー', ko: '페이지 오류', fr: 'Erreurs de page' }
 const MESSAGES_LINK = { en: 'Messages', zh: '用户留言', ja: 'メッセージ', ko: '메시지', fr: 'Messages' }
 const FOOTER_LINKS = {
   zh: { about: '关于我们', terms: '用户协议', privacy: '隐私政策', methodology: '计算方法', contact: '联系我们', stats: '访问统计', credits: '图片来源' },
@@ -241,7 +244,8 @@ export default function App() {
         fetch(url).then((r) => (r.ok ? r.json() : null)).then((d) => {
           if (!alive || !d?.name) return
           const label = { cn: 'A股', hk: '港股', jp: '日股', us: '美股' }[mk] || ''
-          document.title = lang === 'zh' ? `${d.name} (${code}) ${label}行情 · K线 · AI分析 | BestFriendStock` : `${d.name} (${code}) | Best Friend Stock`
+          const shown = (lang !== 'zh' && d.name_en) || d.name
+          document.title = lang === 'zh' ? `${d.name} (${code}) ${label}行情 · K线 · AI分析 | BestFriendStock` : `${shown} (${code}) | Best Friend Stock`
         }).catch(() => {})
         return () => { alive = false }
       }
@@ -275,6 +279,7 @@ export default function App() {
       quant:        'BestFriendStock | 量化研究台',
       journal:      'BestFriendStock | 我的投资记录',
       messages:     'BestFriendStock | 用户留言',
+      errors:       'BestFriendStock | 页面报错',
       about:        'BestFriendStock | 关于我们',
       terms:        'BestFriendStock | 用户协议与免责声明',
       methodology:  'BestFriendStock | 计算方法与数据来源',
@@ -303,6 +308,7 @@ export default function App() {
       quant:        'Best Friend Stock | Quant desk',
       journal:      'Best Friend Stock | Investing journal',
       messages:     'Best Friend Stock | Messages',
+      errors:       'Best Friend Stock | Page errors',
       about:        'Best Friend Stock | About',
       terms:        'Best Friend Stock | Terms of use and disclaimer',
       methodology:  'Best Friend Stock | Methods and data sources',
@@ -312,16 +318,21 @@ export default function App() {
     }
     // Crawlers get Chinese unless the link asks for ?lang=en (see langStore); the English versions are indexed too
     const set = lang === 'zh' ? titles : titlesEn
-    if (!caseRouteMatch) document.title = set[appTab] || set.analysis   // a case's page sets its own (CasesPage)
+    // a case's page sets its own title (CasesPage), and so does the privacy policy (PrivacyPage)
+    if (!caseRouteMatch && location.pathname !== '/privacy') document.title = set[appTab] || set.analysis
+  }, [appTab, selectedSymbols, location.pathname, lang]) // eslint-disable-line
+
+  // Robots and canonical for every page (its own effect: the title effect above returns early on some stock pages)
+  useEffect(() => {
     const robots = document.querySelector('meta[name="robots"]')
-    if (robots) robots.setAttribute('content', (appTab === 'admin' || appTab === 'quant' || appTab === 'journal' || appTab === 'messages' || appTab === 'alerts') ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large')
+    if (robots) robots.setAttribute('content', (appTab === 'admin' || appTab === 'quant' || appTab === 'journal' || appTab === 'messages' || appTab === 'errors' || appTab === 'alerts') ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large')
     let canonical = document.querySelector('link[rel="canonical"]')
     if (canonical) {
       // the English versions of the main pages live at ?lang=en (tools/route_pages.mjs): keep that in their canonical
       const enPage = /[?&]lang=en\b/.test(window.location.search) && document.documentElement.getAttribute('data-static')
       canonical.setAttribute('href', 'https://bestfriendstock.com' + location.pathname + (enPage ? '?lang=en' : ''))
     }
-  }, [appTab, selectedSymbols, location.pathname, lang]) // eslint-disable-line
+  }, [appTab, location.pathname])
 
   // On mount: if URL is /stock/:market/:code, auto-load that stock
   useEffect(() => {
@@ -768,6 +779,16 @@ export default function App() {
                         {MESSAGES_LINK[lang] || MESSAGES_LINK.en}
                       </button>
                     )}
+                    {role === 'admin' && (
+                      <button
+                        onClick={() => { setShowUserMenu(false); navigate('/admin/errors') }}
+                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: 'var(--text-primary)', transition: 'background 0.12s' }}
+                        onMouseEnter={e => { e.currentTarget.style.background = 'var(--bg-hover)' }}
+                        onMouseLeave={e => { e.currentTarget.style.background = 'none' }}
+                      >
+                        {ERRORS_LINK[lang] || ERRORS_LINK.en}
+                      </button>
+                    )}
                     <button
                       onClick={async () => { setShowUserMenu(false); document.cookie = 'bfs_lang_hint=; path=/; max-age=0; SameSite=Lax'; await signOut() }}
                       style={{ display: 'block', width: '100%', textAlign: 'left', padding: '9px 16px', background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, color: 'var(--red-bright)' }}
@@ -839,6 +860,8 @@ export default function App() {
             <SitePage kind={appTab} lang={lang} />
           ) : appTab === 'alerts' ? (
             <AlertsPage lang={lang} />
+          ) : appTab === 'errors' ? (
+            <AdminErrors lang={lang} />
           ) : appTab === 'messages' ? (
             <AdminMessages lang={lang} />
           ) : appTab === 'universities' ? (

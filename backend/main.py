@@ -498,6 +498,10 @@ from routers.daily_events import router as daily_events_router
 from routers.contact import router as contact_router, admin_router as contact_admin_router
 app.include_router(contact_router, prefix="/api/contact", tags=["contact"])
 from routers.me import router as me_router
+from routers.client_errors import router as client_errors_router, admin_router as client_errors_admin, health_router as client_errors_health
+app.include_router(client_errors_router, prefix="/api/client-errors", tags=["errors"])
+app.include_router(client_errors_admin, prefix="/api/admin/client-errors", tags=["errors"])
+app.include_router(client_errors_health, prefix="/api/health", tags=["health"])
 app.include_router(me_router, prefix="/api/me", tags=["account"])
 app.include_router(contact_admin_router, prefix="/api/admin/contact", tags=["contact"])
 app.include_router(daily_events_router, prefix="/api/home/events", tags=["daily_events"])

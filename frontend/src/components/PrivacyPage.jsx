@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { BrowserRouter, useInRouterContext } from 'react-router-dom'
 import useLangStore from '../store/langStore'
 import DocPage from './site/DocPage'
@@ -12,6 +13,7 @@ function Page() {
   const lang = useLangStore((s) => s.lang)
   const part = lang === 'zh' ? 'zh' : 'en'
   const setLang = useLangStore((s) => s.setLang)
+  useEffect(() => { document.title = part === 'zh' ? '隐私政策 | BestFriendStock' : 'Privacy policy | Best Friend Stock' }, [part])
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-primary)', padding: '0 20px' }}>
       <div style={{ maxWidth: 760, margin: '0 auto', paddingTop: 20, display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13 }}>

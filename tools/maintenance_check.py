@@ -13,6 +13,8 @@ Checks
   desk       the admin quant desk file on the server is older than 12 days (https://bestfriendstock.com/api/health/
              quant-freshness): the weekly Mac update stopped (Mac off or asleep, Sharadar subscription ended or its key
              rejected, a failing run: see ~/Library/Logs/bestfriendstock/quant-weekly-*.log)
+  errors     visitors' browsers reported more than 20 page errors in the last 24 hours (/api/health/client-errors,
+             counts only; the details are on the site at /admin/errors)
 """
 import importlib.util
 import json
@@ -23,7 +25,9 @@ from datetime import date, datetime
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 URL = os.environ.get("BFS_BASE_URL", "https://bestfriendstock.com") + "/api/health/quant-freshness"
+ERRORS_URL = os.environ.get("BFS_BASE_URL", "https://bestfriendstock.com") + "/api/health/client-errors"
 DESK_MAX_DAYS = 12
+ERRORS_MAX_24H = 20
 MEMBERSHIP_MAX_DAYS = 330
 
 
@@ -54,6 +58,13 @@ def check_desk(age_days) -> list:
     return []
 
 
+def check_errors(reports_24h, distinct_24h) -> list:
+    if reports_24h is not None and reports_24h > ERRORS_MAX_24H:
+        return [f"Visitors' browsers reported {reports_24h} page errors in the last 24 hours ({distinct_24h} different ones): "
+                "open https://bestfriendstock.com/admin/errors (admin sign-in) to see which pages break"]
+    return []
+
+
 def load_holiday_years():
     spec = importlib.util.spec_from_file_location("us_calendar", os.path.join(ROOT, "backend", "services", "us_calendar.py"))
     mod = importlib.util.module_from_spec(spec)
@@ -75,6 +86,13 @@ def main() -> int:
     except Exception as e:                     # the uptime check reports an outage; this one only reports stale things
         problems["desk"] = []
         print("desk check skipped:", str(e)[:100], file=sys.stderr)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(ERRORS_URL, headers={"User-Agent": "bestfriendstock-maintenance/1.0"}), timeout=20) as r:
+            e = json.load(r)
+        problems["errors"] = check_errors(e.get("reports_24h"), e.get("distinct_24h"))
+    except Exception as e:
+        problems["errors"] = []
+        print("errors check skipped:", str(e)[:100], file=sys.stderr)
     found = [m for v in problems.values() for m in v]
     if "--json" in sys.argv:
         print(json.dumps(problems, indent=1))

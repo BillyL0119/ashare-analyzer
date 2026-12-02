@@ -6,6 +6,9 @@ import Root from './Root.jsx'
 import ErrorBoundary from './components/ErrorBoundary'
 import { reloadOnce } from './utils/chunkReload'
 import { getAuth, urlHasAuthResult } from './lib/supabase'
+import { installErrorReporting } from './utils/errorReport'
+
+installErrorReporting()   // page errors in visitors' browsers are reported to /api/client-errors (no personal data)
 
 // A file of the old build failed to load after a deploy: switch this tab to the new build.
 window.addEventListener('vite:preloadError', (event) => { if (reloadOnce()) event.preventDefault() })

@@ -261,7 +261,7 @@ def _fetch_cn_board_hist(row) -> dict | None:
             "leader":     leader,
         }
     except Exception as e:
-        logger.warning("CN board hist failed for %s: %s", row.get("板块名称", "?"), e)
+        logger.debug("CN board hist failed for %s: %s", row.get("板块名称", "?"), e)
         return None
 
 
@@ -404,6 +404,9 @@ def _build_cn() -> dict:
     return _with_english(_build_cn_em())
 
 
+_EM_GIVE_UP_AFTER = 12
+
+
 def _build_cn_em() -> dict:
     import akshare as ak
 
@@ -411,14 +414,24 @@ def _build_cn_em() -> dict:
     df = ak.stock_board_industry_name_em()
     rows = df.to_dict("records")
 
-    # Step 2: fetch hist in parallel (max 8 threads to avoid throttling)
-    sectors = []
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    # Step 2: fetch hist in parallel (max 8 threads to avoid throttling). Eastmoney often drops every connection
+    # from this server: when the first boards all fail, stop instead of asking for the other ~480 (each failure is
+    # a request Eastmoney refused and a line in the error log), and let the caller keep the data it already has.
+    sectors, done = [], 0
+    ex = ThreadPoolExecutor(max_workers=8)
+    try:
         futures = {ex.submit(_fetch_cn_board_hist, row): row for row in rows}
         for fut in as_completed(futures):
             result = fut.result()
+            done += 1
             if result:
                 sectors.append(result)
+            elif done >= _EM_GIVE_UP_AFTER and not sectors:
+                raise RuntimeError(f"Eastmoney refused the first {done} boards; keeping the earlier data")
+    finally:
+        ex.shutdown(wait=False, cancel_futures=True)
+    if not sectors:
+        raise RuntimeError("no Eastmoney sector data")
 
     sectors.sort(key=lambda x: x["today_pct"], reverse=True)
     return {

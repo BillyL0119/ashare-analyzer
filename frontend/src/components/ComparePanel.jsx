@@ -1,5 +1,5 @@
 import { useState, lazy, Suspense } from 'react'
-import useCompareStore, { US_VIEWS } from '../store/compareStore'
+import useCompareStore, { defaultView, viewsFor } from '../store/compareStore'
 import useLangStore from '../store/langStore'
 import { T } from '../i18n/translations'
 import { useMobile } from '../hooks/useMobile'
@@ -43,8 +43,8 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
   useThemeStore((s) => s.theme) // re-render on theme toggle
   const { selectedSymbols, viewMode: storedView, setViewMode, addSymbol, market,
           startDate, endDate, setDateRange, switchMarketAndAddSymbol } = useCompareStore()
-  // A US-only tab stays selected when the reader switches market: show the chart there instead
-  const viewMode = market !== 'us' && US_VIEWS.has(storedView) ? 'sideBySide' : storedView
+  // A tab this market does not have (kept from another market, or typed into a link) shows the market's first tab
+  const viewMode = viewsFor(market).has(storedView) ? storedView : defaultView(market)
   const lang = useLangStore((s) => s.lang)
   const t = T[lang]
   const isMobile = useMobile()
@@ -205,7 +205,7 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
         }}>
           <span>{t.from}</span>
           <input
-            type="date"
+            type="date" aria-label={t.from}
             value={`${startDate.slice(0, 4)}-${startDate.slice(4, 6)}-${startDate.slice(6, 8)}`}
             onChange={(e) => setDateRange(e.target.value.replace(/-/g, ''), endDate)}
             style={{
@@ -219,7 +219,7 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
           />
           <span>{t.to}</span>
           <input
-            type="date"
+            type="date" aria-label={t.to}
             value={`${endDate.slice(0, 4)}-${endDate.slice(4, 6)}-${endDate.slice(6, 8)}`}
             onChange={(e) => setDateRange(startDate, e.target.value.replace(/-/g, ''))}
             style={{

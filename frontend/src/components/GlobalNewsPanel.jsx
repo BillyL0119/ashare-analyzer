@@ -186,7 +186,7 @@ export default function GlobalNewsPanel({ lang = 'zh' }) {
           <>
             <div style={{ width: 1, background: 'var(--border-primary)', margin: '0 4px' }} />
             {/* Source */}
-            <select
+            <select aria-label={lang === 'zh' ? '新闻来源' : 'News source'}
               value={filters.source}
               onChange={e => applyFilter({ ...filters, source: e.target.value })}
               style={{

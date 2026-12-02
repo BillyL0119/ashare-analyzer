@@ -53,4 +53,5 @@ backend/data/daily_events/
 # Contact-form messages (may hold e-mail addresses): server only
 backend/data/contact/
 backend/data/accounts/
+backend/data/client_errors/
 backend/data/push/

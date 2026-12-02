@@ -224,7 +224,7 @@ export default function FactorLab({ lang }) {
   return (
     <div className="fl">
       <header>
-        <h2 className="fl-title">{S.title}</h2>
+        <h1 className="fl-title">{S.title}</h1>
         <p className="fl-intro">{S.intro}</p>
       </header>
       <Backtest lang={lang} S={S} />

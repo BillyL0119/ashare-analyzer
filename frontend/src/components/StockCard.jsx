@@ -30,6 +30,8 @@ export default function StockCard({ stock }) {
   const { code, name } = stock
   const { period, startDate, endDate, adjust, removeSymbol, setPeriod, setAdjust, market } =
     useCompareStore()
+  // one stock on the page: its name is the page's main heading; several side by side: each is a section heading
+  const Name = useCompareStore((s) => s.selectedSymbols.length) === 1 ? 'h1' : 'h2'
   const lang = useLangStore((s) => s.lang)
   const { add: wlAdd, remove: wlRemove, has: wlHas } = useWatchlistStore()
   const inWatchlist = wlHas(code)
@@ -87,7 +89,7 @@ export default function StockCard({ stock }) {
           One primary action (paper trade); everything else is quiet. Styles in stockCard.css */}
       <div className={`sc-head${isMobile ? ' is-mobile' : ''}`}>
         <div className="sc-id">
-          <span className="sc-name">{displayName || code}</span>
+          <Name className="sc-name">{displayName || code}</Name>
           {displayName && <span className="sc-code">{code}</span>}
         </div>
 

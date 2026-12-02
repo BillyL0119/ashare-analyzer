@@ -17,6 +17,17 @@ export const VIEW_KEYS = new Set([
 /** The tab a stock opens on: the Yahoo-style summary for US stocks, the chart elsewhere */
 export const defaultView = (market) => (market === 'us' ? 'summary' : 'sideBySide')
 
+// The tabs each market offers (ComparePanel draws them in this grouping). Hong Kong and Japan have price history
+// only; factor, financial and the events calendar read A-share sources; the quote tabs are US only.
+export function viewsFor(market) {
+  const hkjp = market === 'hk' || market === 'jp'
+  const v = ['sideBySide', 'overlay', 'monteCarlo', 'global_news', 'earnings', 'sectors', 'comments']
+  if (market === 'us') v.push(...US_VIEWS, 'fundamentals')
+  if (!hkjp) v.push('analysis', 'backtest', 'moves', 'score', 'radar', 'similar', 'news')
+  if (market === 'cn') v.push('factor', 'financial', 'calendar')
+  return new Set(v)
+}
+
 const useCompareStore = create((set, get) => ({
   selectedSymbols: [],
   viewMode: defaultView('us'), // see VIEW_KEYS

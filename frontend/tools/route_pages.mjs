@@ -38,6 +38,11 @@ const PAGES = {
   universities: ['全球商学院指南 - 100+ 顶尖商学院与 AI 模拟面试 | BestFriendStock', '全球 100 多所顶尖商学院的排名、学费、录取要求和就业数据，支持学校对比，以及 AI 招生模拟面试与录取评估。'],
   career: ['金融求职指南 - 投行、研究、交易岗位与 AI 模拟面试 | BestFriendStock', '了解投行、股票研究、交易、资管等金融岗位的工作内容、薪资和招聘时间线，并用 AI 进行技术面和行为面模拟面试。'],
   'ai-teacher': ['AI 经济学老师 - 免费的股票与经济学问答 | BestFriendStock', '随时向 AI 老师提问投资和经济学问题，按你的水平讲解，支持中文、英文、日语、韩语和法语。'],
+  about: ['关于我们 - 给学生做的免费股票与经济学学习网站 | BestFriendStock', 'Best Friend Stock 是谁做的、为什么做、靠什么运行：一个面向中学生和大学生的免费学习网站，没有广告，不卖数据，不提供投资建议。'],
+  methodology: ['计算方法与数据来源 - 行情、指标、蒙特卡洛和回测是怎么算的 | BestFriendStock', '网站上每个数字的来历：行情和财报数据的来源与延迟，技术指标、估值、蒙特卡洛范围、回测和 AI 内容的计算方法与局限。'],
+  terms: ['用户协议与免责声明 | BestFriendStock', '使用 Best Friend Stock 的条件：仅供学习，不构成投资建议；数据可能延迟或有误；模拟交易使用虚拟资金；账号、内容和责任范围。'],
+  contact: ['联系我们 - 报告数据错误、提建议、老师合作 | BestFriendStock', '发现数据错误或页面问题、有功能建议，或者想在课堂上使用本网站，都可以在这里给我们留言。'],
+  privacy: ['隐私政策 | BestFriendStock', 'Best Friend Stock 网站和 iOS App 收集哪些信息、为什么收集、怎么保护、怎么删除。我们不出售个人信息，也不用于广告。'],
 }
 
 // English versions, served at /<route>?lang=en (nginx: try_files $uri$lang_sfx.html). Google is told about both with
@@ -77,6 +82,11 @@ const EN = {
     'What investment banking, equity research, trading and asset management jobs involve, what they pay and when they hire, with AI technical and behavioural mock interviews.'],
   'ai-teacher': ['AI Economics Teacher: free questions on stocks and economics | Best Friend Stock',
     'Ask the AI teacher anything about investing and economics at your level, in English, Chinese, Japanese, Korean or French.'],
+  about: ['About Best Friend Stock: a free stock and economics site for students', 'Who makes Best Friend Stock, why, and how it runs: a free learning site for secondary-school and university students, with no ads, no data sales and no investment advice.'],
+  methodology: ['Methods and data sources: how quotes, indicators, Monte Carlo and back-tests are computed | Best Friend Stock', 'Where every number on the site comes from: quote and filing sources and their delays, and how indicators, valuation figures, Monte Carlo ranges, back-tests and AI text are produced, with their limits.'],
+  terms: ['Terms of use and disclaimer | Best Friend Stock', 'The conditions for using Best Friend Stock: for learning only, not investment advice; data may be late or wrong; paper trading uses virtual money; accounts, content and liability.'],
+  contact: ['Contact us: report a data error, suggest a feature, use the site in class | Best Friend Stock', 'Found a data error or a broken page, have an idea, or want to use the site with your class? Leave us a message here.'],
+  privacy: ['Privacy policy | Best Friend Stock', 'What the Best Friend Stock website and iOS app collect, why, how it is protected and how to have it deleted. We never sell personal information or use it for advertising.'],
 }
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')

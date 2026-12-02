@@ -51,6 +51,7 @@ RATE_RULES = [
     ("/api/backtest",        "*",    40, 60),
     ("/api/simulation",      "POST", 30, 60),    # Monte Carlo: CPU work per call
     ("/api/me/push/test",    "POST", 10, 3600),  # each one sends a real notification
+    ("/api/client-errors",   "POST", 30, 3600),  # browser error reports (the route also keeps its own limits)
     ("/api/me",              "*",   240, 60),    # watchlist sync, alerts, notifications
     ("/api/",                "*",   900, 60),    # everything else
 ]
