@@ -21,9 +21,9 @@ export const defaultView = (market) => (market === 'us' ? 'summary' : 'sideBySid
 // only; factor, financial and the events calendar read A-share sources; the quote tabs are US only.
 export function viewsFor(market) {
   const hkjp = market === 'hk' || market === 'jp'
-  const v = ['sideBySide', 'overlay', 'pairs', 'monteCarlo', 'global_news', 'earnings', 'sectors', 'comments']
+  const v = ['sideBySide', 'overlay', 'pairs', 'monteCarlo', 'backtest', 'global_news', 'earnings', 'sectors', 'comments']
   if (market === 'us') v.push(...US_VIEWS, 'fundamentals')
-  if (!hkjp) v.push('analysis', 'backtest', 'moves', 'score', 'radar', 'similar', 'news')
+  if (!hkjp) v.push('analysis', 'moves', 'score', 'radar', 'similar', 'news')
   if (market === 'cn') v.push('factor', 'financial', 'calendar')
   return new Set(v)
 }

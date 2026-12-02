@@ -10,6 +10,9 @@ The single-stock engine (services/monte_carlo.py) extended to many stocks held t
 - Each simulated day draws ONE past trading day and uses the market's shock and every stock's own shock of that
   day (each rescaled by how volatile it was then). What moved together in the past moves together here, fat tails
   included.
+- The market may be given a LONGER memory than the stocks (`market_long`): its volatility model and its pool of
+  past days then cover every year available, so the crashes of earlier years stay possible after three calm ones.
+  A market day older than the stocks' window is paired with a randomly drawn day of each stock's own shocks.
 - Every holding gets the same long-run expected return (the market's, PRIOR_ANNUAL): a risk number should not
   reward a stock for having gone up. (The single-stock page mixes in a quarter of the stock's own past return.)
 - The portfolio is bought once and held (weights drift with prices); money not in stocks earns the cash rate.
@@ -35,17 +38,23 @@ WINDOW = 756                                  # three years of trading days, as 
 TAIL = 0.05
 PROXY_BETA = 1.3
 
-# Printed by research/portfolio_mc_study.py (run 2026-12-02): 263 month-end starts 2005-2025, the desk's top 50 at each,
-# equal weight, bought and held. Share of real outcomes inside the P25-P75 and P5-P95 bands (ideal 50, 90), below the
-# 5% line (ideal 5), and of years whose deepest drop went beyond the simulated bad case (ideal 5). Yearly windows from
-# monthly starts overlap: about 20 independent years. 2008 is the miss: real drop about -50%, simulated bad case -27%
-# to -39% (three calm years cannot imagine a crisis; the stress replay next to it is there for that).
+# Printed by research/portfolio_mc_study.py (run 2026-12-02 with the market's long memory): 263 month-end starts
+# 2005-2025, the desk's top 50 at each, equal weight, bought and held. Share of real outcomes inside the P25-P75 and
+# P5-P95 bands (ideal 50, 90), below the 5% line (ideal 5), and of years whose deepest drop went beyond the simulated
+# bad case (ideal 5). Yearly windows from monthly starts overlap: about 20 independent years.
+# Two structural steps got here, each judged on start dates before 2016 and then checked on the later ones:
+#   stocks only, three years            12-month below-5%: 10.8   worst drop beyond the bad case: 17.1
+#   + market part, three years                              6.8                                    10.8
+#   + market part with its whole past                       4.4                                     6.4   (this one)
+# 2008 is still the hardest case: real drop about -50%, simulated bad case -36% to -45% (it was -27% to -39%).
+# In calm stretches the one-year band is now a little wide (2016 on: 96% inside the 90% band).
 CALIBRATION = {
     "starts": 263, "years": "2005-2025",
-    "h": {"21": {"in50": 47, "in90": 89, "below5": 5.7}, "63": {"in50": 51, "in90": 93, "below5": 3.8},
-          "126": {"in50": 55, "in90": 92, "below5": 6.2}, "252": {"in50": 56, "in90": 88, "below5": 6.8}},
-    "worst_drop_beyond_bad_case": 10.8,
-    "from_2016": {"252": {"in50": 59, "in90": 92, "below5": 1.7}, "worst_drop_beyond_bad_case": 9.3},
+    "h": {"21": {"in50": 50.4, "in90": 90.5, "below5": 4.2}, "63": {"in50": 53.1, "in90": 93.8, "below5": 3.1},
+          "126": {"in50": 56.2, "in90": 93.8, "below5": 3.9}, "252": {"in50": 60.6, "in90": 91.6, "below5": 4.4}},
+    "worst_drop_beyond_bad_case": 6.4,
+    "crisis_2008": {"real": -50, "simulated_from": -36, "simulated_to": -45},
+    "from_2016": {"252": {"in50": 65.3, "in90": 95.8, "below5": 0.0}, "worst_drop_beyond_bad_case": 4.2},
 }
 
 
@@ -76,24 +85,31 @@ def _place(z, ok, rng):
     return out
 
 
-def fit(R: np.ndarray, market: str = "us", market_returns=None, seed: int = 42) -> dict:
+def fit(R: np.ndarray, market: str = "us", market_returns=None, seed: int = 42, market_long=None) -> dict:
     """Everything simulate() needs from the past: per stock its beta, the GARCH of its own part and that part's
-    shocks by day; the same for the market. R: T x N daily log returns (NaN allowed); market_returns: T values."""
+    shocks by day; the same for the market. R: T x N daily log returns (NaN allowed); market_returns: T values;
+    market_long: the market's returns over a longer stretch ending on the same day (its last T values are the window)."""
     rng = np.random.default_rng(seed)
     R = np.asarray(R, dtype=float)
     T, N = R.shape
+    if market_long is not None:
+        market_long = np.asarray(market_long, dtype=float).reshape(-1)
+        if len(market_long) < T:
+            raise ValueError("the long market history is shorter than the holdings' window")
+        market_returns = market_long[-T:]
     out = {"T": T, "has_market": market_returns is not None}
     m = None
     if market_returns is not None:
         m = np.asarray(market_returns, dtype=float).reshape(-1)
         if len(m) != T:
             raise ValueError("market returns do not line up with the holdings")
-        okm = np.isfinite(m)
+        pool = market_long if market_long is not None else m
+        okm = np.isfinite(pool)
         if okm.sum() < MIN_OBS:
             raise ValueError("not enough market history")
-        fm = fit_garch(m[okm])
+        fm = fit_garch(pool[okm])
         out.update(Zm=_place(fm["z"], okm, rng), par_m=(fm["alpha"], fm["gamma"], fm["beta"], fm["omega"], fm["var_next"]),
-                   var_m=fm["var_lr"])
+                   var_m=fm["var_lr"], Tm=len(pool))
     Z = np.full((T, N), np.nan)
     par = np.zeros((N, 5))                    # alpha, gamma, beta, omega, var_next of the stock's own part
     beta, var_own = np.zeros(N), np.zeros(N)
@@ -130,14 +146,15 @@ def fit(R: np.ndarray, market: str = "us", market_returns=None, seed: int = 42) 
 
 
 def simulate(R, weights, *, days: int = 252, n: int = 4000, market: str = "us", market_returns=None, cash: float = 0.0,
-             cash_rate: float = 0.0, seed: int = 42, path_every: int = 5, fits: dict = None) -> dict:
+             cash_rate: float = 0.0, seed: int = 42, path_every: int = 5, fits: dict = None, market_long=None,
+             window: int = WINDOW) -> dict:
     """R: T x N daily log returns (NaN allowed), the last WINDOW rows are used; market_returns: the market's daily
     log returns on the same days (None: no market part). weights: share of the whole portfolio in each stock; `cash`
     is the share in cash earning `cash_rate` a year (weights + cash is scaled to 1). Returns percentiles of the
     portfolio's return at each horizon, its worst drop inside the period, tail measures and each holding's share of
     the bad cases. Two calls with the same seed and `fits` see the same simulated days, so their difference is the
     effect of the weights alone."""
-    R = np.asarray(R, dtype=float)[-WINDOW:]
+    R = np.asarray(R, dtype=float)[-window:]             # `window` longer than three years: an index on its whole past
     w = np.asarray(weights, dtype=float)
     if R.ndim != 2 or R.shape[1] != len(w) or len(w) == 0:
         raise ValueError("weights and returns do not line up")
@@ -146,8 +163,8 @@ def simulate(R, weights, *, days: int = 252, n: int = 4000, market: str = "us", 
     total = w.sum() + cash
     w, cash = w / total, cash / total
     if fits is None:
-        mr = None if market_returns is None else np.asarray(market_returns, dtype=float).reshape(-1)[-WINDOW:]
-        fits = fit(R, market, mr, seed)
+        mr = None if market_returns is None else np.asarray(market_returns, dtype=float).reshape(-1)[-window:]
+        fits = fit(R, market, mr, seed, market_long=market_long)
     rng = np.random.default_rng(seed)
     Z, par, mu, beta = fits["Z"], fits["par"], fits["mu"], fits["beta"]
     a, g, b, om = par[:, 0], par[:, 1], par[:, 2], par[:, 3]
@@ -157,6 +174,7 @@ def simulate(R, weights, *, days: int = 252, n: int = 4000, market: str = "us", 
         Zm = fits["Zm"]
         am, gm, bm, omm, vm0 = fits["par_m"]
         vm = np.full(n, vm0)
+        older = fits.get("Tm", T) - T                 # market days before the stocks' window
     v = np.tile(par[:, 4], (n, 1))
     logp = np.zeros((n, N))
     peak = np.ones(n)
@@ -164,11 +182,18 @@ def simulate(R, weights, *, days: int = 252, n: int = 4000, market: str = "us", 
     daily_cash = (1 + cash_rate) ** (1 / 252) - 1
     at, path = {}, []
     for t in range(1, days + 1):
-        day = rng.integers(0, T, n)
+        if has_m and older > 0:
+            day_m = rng.integers(0, T + older, n)
+            day = day_m - older
+            early = day < 0
+            if early.any():                             # no stock shocks that far back: one of their own days at random
+                day = np.where(early, rng.integers(0, T, n), day)
+        else:
+            day = day_m = rng.integers(0, T, n)
         eps = np.sqrt(v) * Z[day]
         step = mu + eps
         if has_m:
-            em = np.sqrt(vm) * Zm[day]
+            em = np.sqrt(vm) * Zm[day_m]
             step = step + beta * em[:, None]
             vm = omm + (am + gm * (em < 0)) * em * em + bm * vm
         logp += np.clip(step, -MAX_ABS_RETURN, MAX_ABS_RETURN)

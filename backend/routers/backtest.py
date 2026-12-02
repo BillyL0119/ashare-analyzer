@@ -3,15 +3,18 @@ Strategy backtesting API — /api/stock/backtest/{symbol} and /api/stock/backtes
 
 Query params:
   strategy : ma | rsi | macd | boll
-  period   : 1y | 2y | 3y | 5y
+  period   : 1y | 2y | 3y | 5y | 10y
+  market   : us | cn | hk | jp   (left out: a code of digits is an A-share, anything else a US ticker, as before)
   fast, slow : the moving-average windows for strategy=ma, one of services.backtest_engine.MA_PRESETS (default 5/20)
+  short    : 1 = on a "death cross" also sell short (strategy=ma, US only)
 
 Returns the equity curve, the trades, key figures, the same money in the benchmark index, and the same money simply
-buying the stock on day one and holding it. The simulation's rules (next-day trading, fees, T+1, warm-up) are in
-services/backtest_engine.py. /ma-grid runs the crossover for a grid of window pairs and the first-half / second-half
-experiment.
-A-share: T+1 rule applied; fees buy 0.03% sell 0.13% (0.03% for an exchange-traded fund: no stamp duty).
-US stock: no T+1; fees 0.1% each side.
+buying the stock on day one and holding it. The simulation's rules (next-day trading, fees, T+1, warm-up, interest
+on idle cash, the short side) are in services/backtest_engine.py; prices come from services/price_history.py
+(US: ten years with dividends reinvested). /ma-grid runs the crossover for a grid of window pairs and the
+first-half / second-half experiment.
+Fees: A-shares buy 0.03% sell 0.13% (funds 0.03%: no stamp duty), US and Japan 0.1% each side, Hong Kong 0.2%.
+US cash earns the 3-month Treasury bill rate (services/rates.py); elsewhere idle cash earns nothing.
 Cache: 1 hour per request.
 """
 
@@ -19,14 +22,21 @@ from fastapi import APIRouter, HTTPException, Query
 import time
 import logging
 from concurrent.futures import ThreadPoolExecutor
+
 from services import backtest_engine as be
-from services.stock_service import sina_a_daily, sina_index_daily, get_stock_history, _is_fund
+from services import price_history, rates
 
 router = APIRouter()
 logger = logging.getLogger("backtest")
 
 _cache: dict = {}
 _CACHE_TTL = 3600
+
+# Kept under their old names: tests and older callers use them
+_sig_ma, _sig_rsi, _sig_macd, _sig_boll, _run = be.sig_ma, be.sig_rsi, be.sig_macd, be.sig_boll, be.run
+
+PERIODS = {"1y": 252, "2y": 504, "3y": 756, "5y": 1260, "10y": 2520}
+BENCHMARK = {"us": ("标普500", "S&P 500"), "cn": ("沪深300", "CSI 300")}
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -35,77 +45,84 @@ def _is_cn(symbol: str) -> bool:
     return symbol.isdigit()
 
 
-def _to_sina(symbol: str) -> str:
-    from services.stock_service import _get_sina_symbol
-    return _get_sina_symbol(symbol)
+def _market(symbol: str, market) -> str:
+    if isinstance(market, str) and market in ("us", "cn", "hk", "jp"):
+        return market
+    return "cn" if _is_cn(symbol) else "us"
 
 
-# Kept under their old names: tests and older callers use them
-_sig_ma, _sig_rsi, _sig_macd, _sig_boll, _run = be.sig_ma, be.sig_rsi, be.sig_macd, be.sig_boll, be.run
-
-PERIODS = {"1y": 252, "2y": 504, "3y": 756, "5y": 1260}
-
-
-def _load(symbol: str, bars: int):
-    """(dates, closes, is_cn, fund) with up to `bars` of the latest daily closes, oldest first."""
-    is_cn = _is_cn(symbol)
-    fund = is_cn and _is_fund(symbol)
-    if fund:
-        # Sina's stock feed has no ETFs (its share-count download fails: this was a 500). The fund feed
-        # the stock page uses gives unadjusted bars; T+1 is kept for every fund (cross-border ones are T+0).
-        start = time.strftime("%Y%m%d", time.localtime(time.time() - (bars * 1.6 + 30) * 86400))
-        df = get_stock_history(symbol, "daily", start, "20991231", "")
-        if df is None or df.empty:
-            raise HTTPException(status_code=404, detail="No price history found for this fund")
-        df = df.dropna(subset=["close"]).tail(bars)
-        return [str(d)[:10] for d in df["date"].tolist()], df["close"].tolist(), is_cn, fund
-    if is_cn:
-        df = sina_a_daily(_to_sina(symbol), adjust="qfq").sort_index().dropna(subset=["close"]).tail(bars)
-        return [str(d)[:10] for d in df["date"].tolist()], df["close"].tolist(), is_cn, fund
-    from routers.us_stocks import _tencent_history   # yfinance is rate limited from the server
-    candles = [c for c in _tencent_history(symbol.upper(), bars * 365 // 252 + 10) if c.get("close")][-bars:]
-    return [c["date"] for c in candles], [c["close"] for c in candles], is_cn, fund
+def _load(symbol: str, market: str, bars: int):
+    """(dates, closes, fund, source) with up to `bars` of the latest adjusted daily closes, oldest first."""
+    try:
+        d = price_history.closes(market, symbol.upper() if market == "us" else symbol, bars)
+    except price_history.NoHistory:
+        raise HTTPException(status_code=404, detail="No price history found for this symbol")
+    return d["dates"], d["closes"], bool(d.get("fund")), d
 
 
 def _window(n_loaded: int, limit: int, warm: int = 0) -> int:
     """Index of the first day of the back-test window: the bars before it are warm-up. When the feed has fewer bars
-    than the period plus the warm-up (US prices stop at 1340 bars), the window is shortened so the slow average still
-    exists on its first day, as long as a year of trading days is left to test on."""
+    than the period plus the warm-up, the window is shortened so the slow average still exists on its first day, as
+    long as a year of trading days is left to test on."""
     return max(0, n_loaded - limit, min(warm, n_loaded - 252))
 
 
-def _benchmark_closes(is_cn: bool, limit: int) -> list:
-    """Last `limit` closes of the CSI 300 (A-shares) or SPY (US)."""
+def _benchmark_closes(market: str, dates: list) -> list:
+    """The benchmark's closes on the back-test's dates (S&P 500 fund with dividends for US, CSI 300 for A-shares);
+    [] when the market has none here or the feed fails."""
     try:
-        if is_cn:
-            bm_df = sina_index_daily("sh000300").sort_index().tail(limit)
-            return bm_df["close"].dropna().tolist()
-        from routers.us_stocks import _tencent_history
-        return [c["close"] for c in _tencent_history("SPY", limit * 365 // 252 + 10) if c.get("close")][-limit:]
+        if market == "us":
+            d = price_history.closes("us", "SPY", len(dates) + 30)
+            by = dict(zip(d["dates"], d["closes"]))
+        elif market == "cn":
+            from services.stock_service import sina_index_daily
+            df = sina_index_daily("sh000300").sort_index().tail(len(dates) + 30)
+            by = dict(zip([str(x)[:10] for x in df["date"].tolist()], df["close"].tolist())) if "date" in df else {}
+            if not by:
+                return df["close"].dropna().tolist()[-len(dates):]
+        else:
+            return []
+        out, last = [], None
+        for day in dates:
+            last = by.get(day, last)
+            out.append(last)
+        return out if out and out[0] is not None else []
     except Exception as e:
         logger.warning("Benchmark data failed: %s", e)
         return []
 
 
-# ── Route ─────────────────────────────────────────────────────────────────────
+def _settings(market: str, fund: bool, dates: list, short: bool) -> dict:
+    """Engine settings for a market: fees, T+1, what idle cash earns, the short side."""
+    cash = rates.daily_returns(dates) if market == "us" else None
+    if cash is not None and not any(cash):
+        cash = None
+    return {"fee": be.FEES["cn_fund" if (market == "cn" and fund) else market], "t_plus_one": market == "cn",
+            "cash_daily": cash, "allow_short": bool(short) and market == "us"}
+
+
+# ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("/{symbol}/ma-grid")
-def ma_grid(symbol: str, period: str = Query("5y")):
+def ma_grid(symbol: str, period: str = Query("5y"), market: str = Query(None)):
     """The moving-average crossover for every window pair of the grid, and whether the pair that did best on the
     first half of the period kept doing well on the second half."""
     if period not in PERIODS:
-        raise HTTPException(status_code=400, detail="period must be one of: 1y 2y 3y 5y")
-    key = f"{symbol}_grid_{period}"
+        raise HTTPException(status_code=400, detail="period must be one of: 1y 2y 3y 5y 10y")
+    mk = _market(symbol, market)
+    key = f"{mk}_{symbol}_grid_{period}"
     now = time.time()
     if key in _cache and now - _cache[key][0] < _CACHE_TTL:
         return _cache[key][1]
     limit = PERIODS[period]
     try:
-        dates, closes, is_cn, fund = _load(symbol, limit + max(be.GRID_SLOW) + 5)
+        dates, closes, fund, _ = _load(symbol, mk, limit + max(be.GRID_SLOW) + 5)
         if len(closes) < 120:
             raise HTTPException(status_code=400, detail="Insufficient price data for backtest")
-        result = be.ma_grid(dates, closes, is_cn, fund, _window(len(closes), limit, max(be.GRID_SLOW) + 1))
-        result.update({"symbol": symbol, "period": period, "is_cn": is_cn, "fast_windows": list(be.GRID_FAST),
+        st = _settings(mk, fund, dates, False)
+        st.pop("allow_short")
+        result = be.ma_grid(dates, closes, mk == "cn", fund, _window(len(closes), limit, max(be.GRID_SLOW) + 1), **st)
+        result.update({"symbol": symbol, "market": mk, "period": period, "is_cn": mk == "cn", "fast_windows": list(be.GRID_FAST),
                        "slow_windows": list(be.GRID_SLOW)})
         _cache[key] = (now, result)
         return result
@@ -124,17 +141,22 @@ def backtest(
     period:   str = Query("1y"),
     fast: int = Query(5),
     slow: int = Query(20),
+    market: str = Query(None),
+    short: int = Query(0),
 ):
     if strategy not in be.SIGNALS:
         raise HTTPException(status_code=400, detail="strategy must be one of: ma rsi macd boll")
     if period not in PERIODS:
-        raise HTTPException(status_code=400, detail="period must be one of: 1y 2y 3y 5y")
+        raise HTTPException(status_code=400, detail="period must be one of: 1y 2y 3y 5y 10y")
     # called directly (tests) the defaults are Query objects
     fast, slow = (fast if isinstance(fast, int) else 5), (slow if isinstance(slow, int) else 20)
+    short = bool(short) if isinstance(short, int) else False
+    mk = _market(symbol, market)
     if strategy == "ma" and (fast, slow) not in be.MA_PRESETS:
         raise HTTPException(status_code=400, detail="fast/slow must be one of: 5/20 10/50 20/60 50/200")
+    short = short and strategy == "ma" and mk == "us"
 
-    key = f"{symbol}_{strategy}_{period}_{fast}_{slow}"
+    key = f"{mk}_{symbol}_{strategy}_{period}_{fast}_{slow}_{int(short)}"
     now = time.time()
     if key in _cache:
         ts, data = _cache[key]
@@ -145,25 +167,26 @@ def backtest(
     warm = (slow + 5) if strategy == "ma" else 60
 
     try:
-        pool = ThreadPoolExecutor(max_workers=1)      # the benchmark downloads alongside the prices
-        bm_job = pool.submit(_benchmark_closes, _is_cn(symbol), limit)
-        pool.shutdown(wait=False)
-        dates, closes, is_cn, fund = _load(symbol, limit + warm)
+        dates, closes, fund, src = _load(symbol, mk, limit + warm)
         if len(closes) < 30:
             raise HTTPException(status_code=400, detail="Insufficient price data for backtest")
         start = _window(len(closes), limit, warm)
+        pool = ThreadPoolExecutor(max_workers=1)      # the benchmark downloads while the simulation runs
+        bm_job = pool.submit(_benchmark_closes, mk, dates[start:])
+        pool.shutdown(wait=False)
+        st = _settings(mk, fund, dates, short)
 
         if strategy == "ma":
-            result = be.run_ma(dates, closes, fast, slow, is_cn, fund, start)
+            result = be.run_ma(dates, closes, fast, slow, mk == "cn", fund, start, **st)
         else:
-            result = be.run(dates, closes, be.SIGNALS[strategy](closes), is_cn, fund, start)
+            result = be.run(dates, closes, be.SIGNALS[strategy](closes), mk == "cn", fund, start, **st)
         dates, closes = dates[start:], closes[start:]
 
         # ── Benchmark ────────────────────────────────────────────────────────
-        bm_name_zh, bm_name_en = ("沪深300", "CSI 300") if is_cn else ("标普500", "S&P 500")
+        bm_name_zh, bm_name_en = BENCHMARK.get(mk, (None, None))
         bm_closes = bm_job.result()
 
-        if len(bm_closes) >= len(closes) * 0.8:
+        if bm_closes and len(bm_closes) >= len(closes) * 0.8:
             bm = bm_closes[-len(closes):]
             bm_eq = [1_000_000.0 * v / bm[0] for v in bm]
             result["benchmark_equity"] = [round(v, 2) for v in bm_eq]
@@ -175,13 +198,20 @@ def backtest(
         result.update({
             "dates": dates,
             "symbol": symbol,
+            "market": mk,
             "strategy": strategy,
             "period": period,
             "fast": fast if strategy == "ma" else None,
             "slow": slow if strategy == "ma" else None,
-            "is_cn": is_cn,
+            "short": short,
+            "is_cn": mk == "cn",
             "benchmark_name": bm_name_zh,
             "benchmark_name_en": bm_name_en,
+            "fee_pct": [round(x * 100, 3) for x in st["fee"]],
+            "cash_rate": rates.average_annual(dates) if st["cash_daily"] is not None else None,
+            "borrow_pct": be.BORROW_ANNUAL * 100 if short else None,
+            "total_return_prices": bool(src.get("total_return")),
+            "source": src.get("source"),
         })
 
         _cache[key] = (now, result)

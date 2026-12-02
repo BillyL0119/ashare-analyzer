@@ -10,8 +10,9 @@ keeps its last price). If the ranges are honest, the real result lands inside th
 the 90% band nine times in ten, and below the "bad case" (5th percentile) one time in twenty. The same for the
 deepest drop inside the following year.
 
-The volatility model's settings are the single-stock engine's (tools/backtest_monte_carlo.py). One structural choice
-was made here, on 2026-12-02: a first version without the market part (each stock's volatility on its own) put the
+The volatility model's settings are the single-stock engine's (tools/backtest_monte_carlo.py). Two structural choices
+were made here, on 2026-12-02 (the second: the market part's volatility model and pool of past days use the whole
+index history up to the start date, not three years; `--window-only` replays the version before it). The first: a first version without the market part (each stock's volatility on its own) put the
 real 12-month result below its 5% line 10.8% of the time and the worst drop beyond its bad case 17% of the time,
 because a market-wide scare did not spread. The version with the market part is what runs now; start dates from
 2016 on are reported separately as the check. Yearly windows from monthly starts overlap, so 250 starts are worth about 20
@@ -32,6 +33,7 @@ from services import portfolio_mc as pmc
 
 TOP_N = 50
 PATHS = 2000
+LONG = "--window-only" not in sys.argv   # adopted 2026-12-02: the market part remembers its whole history
 
 
 def forward_values(adj, i, cols, days):
@@ -56,6 +58,7 @@ def main():
     # the market each stock is measured against: the daily cap-weighted large-cap index (weights from market caps
     # known at each month-end, so nothing here looks ahead)
     level = daily_index(P, np.load(os.path.join(COMPACT, "valuation_monthly.npz")))
+    first = int(np.argmax(level != level[0])) - 1          # the index starts moving when valuations begin (1998)
     rows, chosen_by_year = [], {}
     for month, liquid, large, signed, later in months:
         y = month // 10000
@@ -75,7 +78,12 @@ def main():
         R = pmc.log_return_matrix(adj[i - pmc.WINDOW: i + 1, cols])
         with np.errstate(all="ignore"):
             Rm = np.diff(np.log(level[i - pmc.WINDOW: i + 1]))
-        sim = pmc.simulate(R, np.full(TOP_N, 1.0 / TOP_N), market_returns=Rm, n=PATHS, seed=int(P.dates[i]))
+        if LONG:                                        # the market's whole past up to that day, not only three years
+            with np.errstate(all="ignore"):
+                long = np.diff(np.log(level[first: i + 1]))
+            sim = pmc.simulate(R, np.full(TOP_N, 1.0 / TOP_N), market_long=long, n=PATHS, seed=int(P.dates[i]))
+        else:
+            sim = pmc.simulate(R, np.full(TOP_N, 1.0 / TOP_N), market_returns=Rm, n=PATHS, seed=int(P.dates[i]))
         real = forward_values(adj, i, cols, 252)
         row = {"date": int(P.dates[i]), "h": {}}
         for h in pmc.HORIZONS:
@@ -121,7 +129,7 @@ def main():
                                       "sim_bad_case_drop": round(r["dd"]["p5"] * 100, 1)}
                                      for r in rows if 252 in r["h"] and r["h"][252]["real"] < -0.20),
                                     key=lambda x: x["real_12m"])[:12]}
-    path = os.path.join(COMPACT, "..", "reports", "portfolio_mc_study.json")
+    path = os.path.join(COMPACT, "..", "reports", "portfolio_mc_study.json" if LONG else "portfolio_mc_study_window_only.json")
     with open(path, "w") as fh:
         json.dump(report, fh, indent=1)
     for name in ("all", "before_2016", "from_2016"):

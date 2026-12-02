@@ -103,10 +103,10 @@ export default function PortfolioRisk({ data, lang, kind = 'model', state = 'ok'
               <tbody>
                 {data.stress.map((s) => (
                   <tr key={s.name}>
-                    <td>{S.stressName[s.name] || s.name}</td>
+                    <td>{S.stressName[s.name] || s.name}{s.estimate ? S.estimateTag : ''}</td>
                     <td className="neg">{s.portfolio != null ? signedPct(s.portfolio) : S.stressNone}</td>
                     <td className="neg">{signedPct(s.index)}</td>
-                    <td>{S.stressOf(s.stocks, s.of)}</td>
+                    <td>{s.estimate ? S.estimateNote(s.beta) : S.stressOf(s.stocks, s.of)}</td>
                   </tr>
                 ))}
               </tbody>

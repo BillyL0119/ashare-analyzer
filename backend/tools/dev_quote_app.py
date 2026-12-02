@@ -55,6 +55,12 @@ app.dependency_overrides[_auth.require_admin] = lambda: {"email": "dev-admin@loc
 from routers.me import router as me_router  # noqa: E402
 from routers.pairs import router as pairs_router  # noqa: E402
 app.include_router(pairs_router, prefix="/api/pairs")
+# The strategy back-test (US symbols run here: Nasdaq prices; A-share ones need akshare and go to production) and the
+# many-stock evidence (needs data/strategy_evidence.json: copy the server's, or leave it and see "not ready").
+from routers.backtest import router as backtest_router  # noqa: E402
+from routers.evidence import router as evidence_router  # noqa: E402
+app.include_router(backtest_router, prefix="/api/stock/backtest")
+app.include_router(evidence_router, prefix="/api/evidence")
 # Tencent's K-line feed often gives nothing outside China: on a dev machine fall back to production's history route
 from routers import us_stocks as _us  # noqa: E402
 _real_history = _us._tencent_history

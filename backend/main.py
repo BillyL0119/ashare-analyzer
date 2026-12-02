@@ -142,6 +142,8 @@ async def warmup_caches():
     _daily_events.start()                        # 今日大事 on the news page: built after the US close
     from services import alerts as _alerts
     _alerts.start()                              # price alerts every 2 min, earnings reminders at 17:00 ET
+    from services import strategy_evidence as _evidence
+    _evidence.start()                            # MA crossover and pairs on every S&P 500 stock, rebuilt weekly
 
 from security import SecurityMiddleware, allowed_origins
 
@@ -500,6 +502,8 @@ app.include_router(contact_router, prefix="/api/contact", tags=["contact"])
 from routers.me import router as me_router
 from routers.pairs import router as pairs_router
 app.include_router(pairs_router, prefix="/api/pairs", tags=["pairs"])
+from routers.evidence import router as evidence_router
+app.include_router(evidence_router, prefix="/api/evidence", tags=["pairs"])
 from routers.client_errors import router as client_errors_router, admin_router as client_errors_admin, health_router as client_errors_health
 app.include_router(client_errors_router, prefix="/api/client-errors", tags=["errors"])
 app.include_router(client_errors_admin, prefix="/api/admin/client-errors", tags=["errors"])

@@ -139,7 +139,7 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
             // the research tabs below need US or A-share data sources
             ...(!hkjp ? [{ key: 'analysis', label: t.analysis }] : []),
             { key: 'monteCarlo', label: t.monteCarlo },
-            ...(!hkjp ? [{ key: 'backtest', label: t.backtestTab }] : []),
+            { key: 'backtest', label: t.backtestTab },
           ],
           hkjp ? [] : [
             // why the biggest daily moves happened (US: SEC filings, Fed; A-shares: cninfo announcements)

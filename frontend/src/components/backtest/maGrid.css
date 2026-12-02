@@ -17,3 +17,15 @@
 .mg-text { margin: 10px 0 0; font-size: 13px; line-height: 1.65; color: var(--text-secondary); max-width: 90ch; font-variant-numeric: tabular-nums; }
 .mg-lesson { color: var(--text-primary); }
 .mg-note { margin: 12px 0 0; font-size: 12px; line-height: 1.55; color: var(--text-muted); max-width: 90ch; }
+
+/* the many-stock table (MaEvidence.jsx) */
+.mg-ev { margin-top: 12px; }
+.mg-ev-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.mg-ev-table caption { caption-side: top; text-align: left; padding-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.mg-ev-table th, .mg-ev-table td { padding: 8px 10px; text-align: right; border-top: 1px solid var(--border-primary); white-space: nowrap; }
+.mg-ev-table thead th { border-top: 0; font-size: 12px; font-weight: 500; color: var(--text-muted); white-space: normal; vertical-align: bottom; min-width: 86px; }
+.mg-ev-table th:first-child { text-align: left; font-weight: 500; color: var(--text-secondary); }
+.mg-ev-table td { color: var(--text-primary); }
+.mg-ev-table td.neg { color: var(--red-bright); }
+.mg-ev-table td.pos { color: var(--green-bright); }
+.mg-ev-table tr.is-mine td, .mg-ev-table tr.is-mine th { background: var(--bg-hover); }

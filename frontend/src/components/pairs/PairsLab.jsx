@@ -4,6 +4,7 @@ import { getPairsIdeas, getPairsLab } from '../../api/stockApi'
 import { THEME } from '../../utils/chartHelpers'
 import useThemeStore from '../../store/themeStore'
 import { pairPct, pairsStrings } from './pairsText'
+import PairsEvidence from './PairsEvidence'
 import '../factors/factors.css'
 import './pairs.css'
 
@@ -204,6 +205,7 @@ export default function PairsLab({ stocks, market, lang }) {
       {pair && !current.data && !current.error && <p className="pl-muted" role="status">{L.loading}</p>}
       {pair && current.error && <p className="pl-error" role="alert">{L.errors[current.error] || L.errors.failed}</p>}
       {pair && current.data && <Result d={current.data} L={L} nameA={nameOf(current.data.a)} nameB={nameOf(current.data.b)} />}
+      {market === 'us' && <PairsEvidence lang={lang} onPick={(a, b) => { setPair([a, b]); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />}
       <p className="pl-foot">{L.foot}</p>
     </div>
   )

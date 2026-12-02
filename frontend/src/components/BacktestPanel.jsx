@@ -6,6 +6,8 @@ import { THEME } from '../utils/chartHelpers'
 import useThemeStore from '../store/themeStore'
 import useCompareStore from '../store/compareStore'
 import MaGrid from './backtest/MaGrid'
+import MaEvidence from './backtest/MaEvidence'
+import { CUR } from '../utils/markets'
 
 const ACCENT = '#4f86f7'
 const ACCENT2 = '#7f77c2'
@@ -25,6 +27,7 @@ const PERIODS = [
   { key: '2y', zh: '2年', en: '2 Years' },
   { key: '3y', zh: '3年', en: '3 Years' },
   { key: '5y', zh: '5年', en: '5 Years' },
+  { key: '10y', zh: '10年', en: '10 Years' },
 ]
 
 const STRATEGY_DESC = {
@@ -47,13 +50,13 @@ function MetricCard({ label, value, sub, color }) {
   )
 }
 
-// Axis label in the market's currency: $1.2M for US; A-shares ¥120万 in Chinese, ¥1.20M otherwise.
-function money(v, us) {
-  if (us) return `$${(v / 1e6).toFixed(2)}M`
-  return useLangStore.getState().lang === 'zh' ? `¥${(v / 10000).toFixed(0)}万` : `¥${(v / 1e6).toFixed(2)}M`
+// Axis label in the market's currency: $1.2M; A-shares ¥120万 in Chinese, ¥1.20M otherwise.
+function money(v, market) {
+  if (market === 'cn' && useLangStore.getState().lang === 'zh') return `¥${(v / 10000).toFixed(0)}万`
+  return `${CUR[market] || ''}${(v / 1e6).toFixed(2)}M`
 }
 
-function EquityChart({ data, isCN, us }) {
+function EquityChart({ data, isCN, market }) {
   const dates = data.dates || []
   const equity = data.equity || []
   const benchmark = data.benchmark_equity || []
@@ -104,7 +107,7 @@ function EquityChart({ data, isCN, us }) {
         let s = `<div style="font-weight:600;margin-bottom:4px">${date}</div>`
         params.forEach((p) => {
           const v = Number(p.value).toLocaleString(undefined, { maximumFractionDigits: 0 })
-          s += `<div>${p.seriesName}: ${us ? '$' : '¥'}${v}</div>`
+          s += `<div>${p.seriesName}: ${CUR[market] || ''}${v}</div>`
         })
         return s
       },
@@ -129,7 +132,7 @@ function EquityChart({ data, isCN, us }) {
       axisLine: { show: false },
       splitLine: { lineStyle: { color: 'rgba(79,134,247,0.06)' } },
       axisLabel: { color: THEME.text, fontSize: 10,
-        formatter: (v) => money(v, us),
+        formatter: (v) => money(v, market),
       },
     },
     series,
@@ -143,6 +146,7 @@ function TradeTable({ trades, isCN }) {
   const PAGE = 10
   const paged = trades.slice(page * PAGE, (page + 1) * PAGE)
   const total = Math.ceil(trades.length / PAGE)
+  const hasShort = trades.some((t) => t.side === 'short')
 
   if (!trades.length) return (
     <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)', fontSize: 12 }}>
@@ -157,10 +161,11 @@ function TradeTable({ trades, isCN }) {
           <thead>
             <tr style={{ color: 'var(--text-muted)' }}>
               {[
-                isCN ? '买入日期' : 'Buy Date',
-                isCN ? '买入价' : 'Buy Price',
-                isCN ? '卖出日期' : 'Sell Date',
-                isCN ? '卖出价' : 'Sell Price',
+                ...(hasShort ? [isCN ? '方向' : 'Side'] : []),
+                isCN ? '开仓日期' : 'Opened',
+                isCN ? '开仓价' : 'Entry Price',
+                isCN ? '平仓日期' : 'Closed',
+                isCN ? '平仓价' : 'Exit Price',
                 isCN ? '盈亏' : 'P&L',
                 isCN ? '收益率' : 'Return',
               ].map((h) => (
@@ -175,6 +180,7 @@ function TradeTable({ trades, isCN }) {
               const color = t.win ? '#3fb67a' : '#e5484d'
               return (
                 <tr key={i} style={{ borderTop: '1px solid rgba(79,134,247,0.06)' }}>
+                  {hasShort && <td style={{ padding: '6px 10px', color: 'var(--text-secondary)' }}>{t.side === 'short' ? (isCN ? '做空' : 'Short') : (isCN ? '做多' : 'Long')}</td>}
                   <td style={{ padding: '6px 10px', color: 'var(--text-muted)' }}>{t.buy_date}</td>
                   <td style={{ padding: '6px 10px', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{t.buy_price}</td>
                   <td style={{ padding: '6px 10px', color: 'var(--text-muted)' }}>{t.sell_date}</td>
@@ -214,26 +220,28 @@ export default function BacktestPanel({ stocks }) {
   const [strategy, setStrategy] = useState('ma')
   const [period, setPeriod] = useState('1y')
   const [ma, setMa] = useState(MA_PRESETS[0])
+  const [short, setShort] = useState(false)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [activeStock, setActiveStock] = useState(null)
 
   const stock = activeStock || stocks?.[0]
-  const us = useCompareStore((st) => st.market) === 'us'
+  const market = useCompareStore((st) => st.market)
+  const us = market === 'us'
 
   const run = useCallback(async () => {
     if (!stock) return
     setLoading(true); setError(null); setResult(null)
     try {
-      const r = await getBacktest(stock.code, strategy, period, ma[0], ma[1])
+      const r = await getBacktest(stock.code, strategy, period, ma[0], ma[1], market, us && short)
       setResult(r.data)
     } catch (e) {
       setError(e.response?.data?.detail || e.message)
     } finally {
       setLoading(false)
     }
-  }, [stock, strategy, period, ma])
+  }, [stock, strategy, period, ma, market, us, short])
 
   // Run straight away so the tab opens on a result instead of an empty form.
   useEffect(() => { run() }, [run])
@@ -305,6 +313,12 @@ export default function BacktestPanel({ stocks }) {
                 {isCN ? `${p[0]} 日 / ${p[1]} 日` : `${p[0]} / ${p[1]} days`}
               </button>
             ))}
+            {us && (
+              <label htmlFor="bt-short" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 8, fontSize: 12, color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                <input id="bt-short" type="checkbox" checked={short} onChange={(e) => { setShort(e.target.checked); setResult(null) }} />
+                {isCN ? '死叉时反手做空（需要能卖空的账户）' : 'Also sell short on the cross down (needs a margin account)'}
+              </label>
+            )}
           </div>
         )}
 
@@ -419,9 +433,9 @@ export default function BacktestPanel({ stocks }) {
           {/* Equity curve */}
           <div style={{ background: THEME.gridBg, border: `1px solid ${THEME.border}`, borderRadius: 12, padding: '14px 16px' }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 10 }}>
-              {isCN ? `资金曲线（初始 100 万${us ? '美元' : '元'}）` : `Equity Curve (initial ${us ? '$1M' : '¥1M'})`}
+              {isCN ? `资金曲线（初始 100 万${{ us: '美元', cn: '元', hk: '港元', jp: '日元' }[market]}）` : `Equity Curve (initial ${CUR[market]}1M)`}
             </div>
-            <EquityChart data={result} isCN={isCN} us={us} />
+            <EquityChart data={result} isCN={isCN} market={market} />
           </div>
 
           {/* Trade log */}
@@ -432,14 +446,31 @@ export default function BacktestPanel({ stocks }) {
             <TradeTable trades={result.trades || []} isCN={isCN} />
           </div>
 
-          {strategy === 'ma' && <MaGrid symbol={stock.code} period={period === '1y' || period === '2y' ? '5y' : period} lang={lang} active={ma} />}
+          {strategy === 'ma' && <MaGrid symbol={stock.code} market={market} period={period === '1y' || period === '2y' ? '5y' : period} lang={lang} active={ma} short={us && short} />}
+          {strategy === 'ma' && us && <MaEvidence symbol={stock.code} lang={lang} active={ma} />}
 
-          <div style={{ fontSize: 10, color: 'var(--text-muted)', textAlign: 'right' }}>
-            {isCN
-              ? `* 回测仅为历史模拟，不代表未来收益。信号在收盘后才知道，所以按第二天的收盘价成交，已扣手续费。${result.is_cn ? 'A股已按T+1规则处理。' : ''}`
-              : `* A historical simulation, not a guarantee of future returns. A signal is only known after the close, so it trades at the next day’s close, after fees.`
-            }
-          </div>
+          {result.wiped_out && (
+            <div role="alert" style={{ fontSize: 13, color: 'var(--red-bright)' }}>
+              {isCN ? '做空的那一笔亏光了全部本金（股价涨了一倍多），模拟到此为止。做空的亏损没有上限。' : 'The short position lost the whole account (the price more than doubled) and the simulation stopped there. A short’s loss has no limit.'}
+            </div>
+          )}
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, lineHeight: 1.7, color: 'var(--text-muted)' }}>
+            {(isCN ? [
+              `实际检验的是 ${result.dates[0]} 到 ${result.dates[result.dates.length - 1]}（${result.dates.length} 个交易日）；之前的 ${result.warmup_days} 天只用来让指标先算出来。`,
+              `信号在收盘后才知道，所以按第二天的收盘价成交。手续费：买 ${result.fee_pct?.[0]}%，卖 ${result.fee_pct?.[1]}%。${result.is_cn ? 'A股按T+1处理。' : ''}`,
+              result.total_return_prices ? '价格已把分红算进去（分红再投资），所以“一直拿着”的收益包含分红。' : '价格没有把分红加回去，“一直拿着”的收益略被低估。',
+              result.cash_rate != null ? `空仓时现金按美国 3 个月国债利率计息（这段时间平均年化 ${result.cash_rate}%）。` : '空仓时现金不计利息（偏保守）。',
+              ...(result.short ? [`做空的股票按年化 ${result.borrow_pct}% 付借券费；难借的股票实际会贵得多。`] : []),
+              '回测是历史模拟，不代表未来收益。',
+            ] : [
+              `Tested from ${result.dates[0]} to ${result.dates[result.dates.length - 1]} (${result.dates.length} trading days); the ${result.warmup_days} days before that only let the indicators form.`,
+              `A signal is known only after the close, so it trades at the next day’s close. Fees: ${result.fee_pct?.[0]}% to buy, ${result.fee_pct?.[1]}% to sell.${result.is_cn ? ' A-shares follow T+1.' : ''}`,
+              result.total_return_prices ? 'Prices include dividends (reinvested), so buy-and-hold’s return includes them.' : 'Prices do not add dividends back, so buy-and-hold is slightly understated.',
+              result.cash_rate != null ? `Idle cash earns the 3-month US Treasury bill rate (${result.cash_rate}% a year on average over this period).` : 'Idle cash earns nothing here (the conservative side).',
+              ...(result.short ? [`Shares sold short pay a borrowing fee of ${result.borrow_pct}% a year; hard-to-borrow shares cost far more.`] : []),
+              'A back-test is a simulation of the past, not a promise about the future.',
+            ]).map((x) => <li key={x}>{x}</li>)}
+          </ul>
         </div>
       )}
     </div>

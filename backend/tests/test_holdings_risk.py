@@ -47,6 +47,12 @@ def test_analyse_holdings():
     covid = next(s for s in out["stress"] if s["name"] == "covid_2020")
     assert covid["stocks"] == 2 and -45 < covid["index"] < -25 and covid["portfolio"] < covid["index"]
     assert out["calibration"]["starts"] == 263
+    gfc = out["stress"][0]                                                           # older than the prices: estimated from beta
+    assert gfc["name"] == "gfc_2008" and gfc["estimate"] and gfc["index"] == -55.0
+    assert 1.0 < gfc["beta"] < 1.5 and -75 < gfc["portfolio"] < -55                      # beta above 1: worse than the index
+    calm = HR.analyse({"CALM": 5000}, 0.0, hist, n=1000)["stress"][0]
+    assert calm["beta"] < 0.7 and -45 < calm["portfolio"] < -20
+    assert out["market_history_from"] < "2020-01-01"
     with pytest.raises(HR.RiskError):
         HR.analyse({}, 100.0, hist)
     with pytest.raises(HR.RiskError):

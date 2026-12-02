@@ -54,4 +54,6 @@ backend/data/daily_events/
 backend/data/contact/
 backend/data/accounts/
 backend/data/client_errors/
+backend/data/rates/
+backend/data/strategy_evidence.json
 backend/data/push/

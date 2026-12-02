@@ -47,16 +47,18 @@ def build(P, cols, level, invested_share=1.0, cash_rate=0.0):
     n = len(cols)
     R = pmc.log_return_matrix(adj[i - pmc.WINDOW: i + 1, cols])
     seed = int(P.dates[i])
+    first = max(0, int(np.argmax(level != level[0])) - 1)   # the index starts moving when valuations begin (1998)
     with np.errstate(all="ignore"):
-        Rm = np.diff(np.log(level[i - pmc.WINDOW: i + 1]))
-    fits = pmc.fit(R, "us", Rm, seed)
+        long = np.diff(np.log(level[first: i + 1]))          # the market's whole past: earlier crashes stay possible
+    fits = pmc.fit(R, "us", None, seed, market_long=long)
     w = np.full(n, 1.0 / n)
     full = pmc.simulate(R, w, n=PATHS, seed=seed, fits=fits)
     out = {"as_of": int(P.dates[i]), "stocks": n, "paths": PATHS, "window_days": full["window"], "full": _slim(full)}
     if invested_share < 0.999:
         now = pmc.simulate(R, w * invested_share, cash=1 - invested_share, cash_rate=cash_rate, n=PATHS, seed=seed, fits=fits)
         out["now"] = _slim(now)
-    out["index"] = _slim(pmc.simulate(Rm[:, None], [1.0], n=PATHS, seed=seed))
+    out["index"] = _slim(pmc.simulate(long[:, None], [1.0], n=PATHS, seed=seed, window=len(long)))
+    out["market_history_from"] = int(P.dates[first])
     out["spread"] = {"average_stock_vol": _pct(full["weighted_vol"]), "portfolio_vol": _pct(full["portfolio_vol"]),
                      "average_correlation": None if full["avg_correlation"] is None else round(full["avg_correlation"], 2)}
     out["holdings"] = sorted(({"ticker": str(P.tickers[c]), "tail_share": _pct(h["tail_share"]), "vol": _pct(h["vol"], 0), "beta": round(h["beta"], 2),

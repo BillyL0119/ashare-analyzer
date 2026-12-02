@@ -27,6 +27,7 @@ const PAGES = [
   '/stock/us/AAPL?view=statistics', '/stock/us/AAPL?view=sideBySide', '/stock/us/AAPL?view=monteCarlo', '/stock/us/AAPL?view=moves',
   '/stock/cn/600519?view=analysis', '/stock/cn/600519?view=financial',
   '/stock/us/AAPL?view=backtest', '/stock/us/KO?view=pairs', '/stock/cn/600519?view=backtest',
+  '/stock/hk/00700?view=backtest', '/stock/jp/7203?view=pairs',
 ]
 // Clicks that once crashed a page: [page, button text]
 const CLICKS = [['/career', /Interview Questions|面试题库/]]

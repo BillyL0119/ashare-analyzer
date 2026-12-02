@@ -1,11 +1,12 @@
 """
 Pairs trading lab: /api/pairs/lab and /api/pairs/ideas   (the method and its caveats are in services/pairs.py)
 
-  GET /api/pairs/lab?market=us&a=KO&b=PEP    two stocks of one market: cointegration test on the first half of about
-                                             five years of daily closes, the classic z-score rule on the second half
+  GET /api/pairs/lab?market=us&a=KO&b=PEP    two stocks of one market: cointegration test on the first half of up to
+                                             ten years of daily closes, the classic z-score rule on the second half
   GET /api/pairs/ideas?market=us             textbook pairs to try (same business, same market)
 
-Prices: the adjusted daily closes the charts use (Tencent for US, Sina for A-shares, the HK / Japan history feed).
+Prices: services/price_history.py (US: ten years with dividends reinvested; A-shares: Sina forward-adjusted; Hong
+Kong: ratio-adjusted, up to 2,000 days; Japan: Financial Times).
 Answers are cached for an hour.
 """
 import logging
@@ -14,13 +15,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, HTTPException, Query
 
-from services import pairs
+from services import pairs, price_history
 from services.alerts import MARKETS, clean_code
 
 router = APIRouter()
 log = logging.getLogger("pairs")
 
-BARS = 1300                      # about five years of trading days
+BARS = 2520                      # about ten years of trading days where the feed has them (US, A-shares)
 _cache: dict = {}
 _TTL = 3600
 
@@ -49,16 +50,9 @@ NAMES = {
 
 
 def _rows(market: str, code: str) -> list:
-    """[{"date", "close"}] oldest first, up to BARS days."""
-    if market == "us":
-        from routers.us_stocks import _tencent_history
-        return [{"date": c["date"], "close": c["close"]} for c in _tencent_history(code, BARS * 365 // 252 + 10) if c.get("close")][-BARS:]
-    if market == "cn":
-        from services.stock_service import _get_sina_symbol, sina_a_daily
-        df = sina_a_daily(_get_sina_symbol(code), adjust="qfq").sort_index().dropna(subset=["close"]).tail(BARS)
-        return [{"date": str(d)[:10], "close": float(c)} for d, c in zip(df["date"].tolist(), df["close"].tolist())]
-    from routers.global_stocks import history
-    return [{"date": c["date"], "close": c["close"]} for c in history(market, code, days=BARS * 365 // 252 + 10) if c.get("close")][-BARS:]
+    """[{"date", "close"}] oldest first, up to BARS days of adjusted closes (services/price_history.py)."""
+    d = price_history.closes(market, code, BARS)
+    return [{"date": day, "close": c} for day, c in zip(d["dates"], d["closes"])]
 
 
 @router.get("/ideas")
@@ -86,8 +80,8 @@ def lab(market: str = Query("us"), a: str = Query(...), b: str = Query(...)):
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
             ra, rb = pool.map(lambda c: _rows(market, c), (ca, cb))
-    except HTTPException:
-        raise
+    except price_history.NoHistory as e:
+        raise HTTPException(404, f"no_history:{e}")
     except Exception as e:
         log.warning("pairs history failed for %s %s/%s: %s", market, ca, cb, e)
         raise HTTPException(502, "no_history")

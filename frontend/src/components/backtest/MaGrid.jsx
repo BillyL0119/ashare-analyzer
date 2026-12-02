@@ -9,7 +9,7 @@ import './maGrid.css'
 const S = {
   zh: {
     title: '换一组参数会怎样', sub: (from, to) => `同一条规则、同一只股票、${from} 到 ${to}，只改两条均线的天数。每格是这段时间的总收益。`,
-    fast: '快线', slow: '慢线', day: (n) => `${n} 日`, hold: (r) => `一直拿着不动：${r}`,
+    longOnly: '（这张表只算做多，不含做空。）', fast: '快线', slow: '慢线', day: (n) => `${n} 日`, hold: (r) => `一直拿着不动：${r}`,
     summary: (n, of, best, worst) => `${of} 组参数里有 ${n} 组赢过"一直拿着不动"。最好的一组 ${best}，最差的一组 ${worst}：差别全在参数，而事先没人知道该选哪一组。`,
     wfTitle: '更诚实的检验：用前一半挑参数，看后一半',
     wf: (w) => `在前一半（到 ${w.split}）表现最好的是 ${w.fast}/${w.slow} 日，赚了 ${w.first}（同期拿着不动 ${w.holdFirst}）。把它用到后一半：${w.second}，拿着不动是 ${w.holdSecond}，在 ${w.of} 组里排第 ${w.rank}（中间那组 ${w.median}）。`,
@@ -20,7 +20,7 @@ const S = {
   },
   en: {
     title: 'What if the windows were different', sub: (from, to) => `The same rule, the same stock, ${from} to ${to}; only the two averages’ lengths change. Each cell is the total return over the period.`,
-    fast: 'Fast', slow: 'Slow', day: (n) => `${n}d`, hold: (r) => `Buy and hold: ${r}`,
+    longOnly: ' (This table is long-only; the short side is not in it.)', fast: 'Fast', slow: 'Slow', day: (n) => `${n}d`, hold: (r) => `Buy and hold: ${r}`,
     summary: (n, of, best, worst) => `${n} of ${of} window pairs beat buying and holding. The best made ${best}, the worst ${worst}: the whole difference is the choice of windows, and nobody knew the right one in advance.`,
     wfTitle: 'The honest test: pick on the first half, look at the second',
     wf: (w) => `On the first half (to ${w.split}) the best pair was ${w.fast}/${w.slow} days with ${w.first} (buy and hold ${w.holdFirst}). Applied to the second half: ${w.second} against ${w.holdSecond} for buy and hold, rank ${w.rank} of ${w.of} (the middle pair made ${w.median}).`,
@@ -32,16 +32,16 @@ const S = {
 }
 const pct = (v) => (v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`)
 
-export default function MaGrid({ symbol, period, lang, active }) {
+export default function MaGrid({ symbol, market, period, lang, active, short }) {
   const L = S[lang === 'zh' ? 'zh' : 'en']
   const [res, setRes] = useState({ key: '', data: null, failed: false })
-  const key = `${symbol}|${period}`
+  const key = `${market}|${symbol}|${period}`
   useEffect(() => {
     let live = true
-    getMaGrid(symbol, period).then((r) => { if (live) setRes({ key, data: r.data, failed: false }) })
+    getMaGrid(symbol, period, market).then((r) => { if (live) setRes({ key, data: r.data, failed: false }) })
       .catch(() => { if (live) setRes({ key, data: null, failed: true }) })
     return () => { live = false }
-  }, [symbol, period, key])
+  }, [symbol, market, period, key])
   const g = res.key === key ? res.data : null
   if (res.key === key && res.failed) return <p className="mg-note" role="status">{L.failed}</p>
   if (!g) return <p className="mg-note" role="status">{L.loading}</p>
@@ -53,7 +53,7 @@ export default function MaGrid({ symbol, period, lang, active }) {
   return (
     <section className="mg" aria-label={L.title}>
       <h3 className="mg-h">{L.title}</h3>
-      <p className="mg-sub">{L.sub(g.from, g.to)}</p>
+      <p className="mg-sub">{L.sub(g.from, g.to)}{short ? L.longOnly : ''}</p>
       <div className="mg-wrap">
         <table className="mg-table">
           <thead>

@@ -45,7 +45,37 @@ FACTOR_PLAIN = {
 
 
 def cache_key(sig: dict) -> str:
-    return f"v7:{sig.get('as_of')}:{sig.get('generated_at')}"
+    return f"v8:{sig.get('as_of')}:{sig.get('generated_at')}"
+
+
+def risk_facts(sig: dict) -> list:
+    """The portfolio risk card (research/portfolio_risk.py) and the one-off test of the two price signals, in words."""
+    out = []
+    pr = sig.get("portfolio_risk") or {}
+    if pr.get("full") and pr.get("index"):
+        now = pr.get("now") or pr["full"]
+        y, yi = now["horizons"]["252"], pr["index"]["horizons"]["252"]
+        held = (f"with {now['cash_pct']:.0f}% in cash, as the trend rule stands today" if pr.get("now") else "fully invested")
+        out.append(f"Simulated risk of the model's {pr['stocks']} stocks held together, {held} (a range from a simulation, not a "
+                   f"forecast): in the worst 1 case in 20 the portfolio is down {abs(y['p5']):.1f}% after a year and its deepest "
+                   f"drop inside the year reaches {abs(now['worst_drop']['bad']):.1f}%; the middle case is {y['p50']:+.1f}%. Holding "
+                   f"the index alone, the same bad case is down {abs(yi['p5']):.1f}% after a year.")
+        gfc = next((s for s in pr.get("stress") or [] if s.get("name") == "gfc_2008" and s.get("portfolio") is not None), None)
+        if gfc:
+            out.append(f"Put back into the 2008 crisis at their real prices, today's picks (the {gfc['stocks']} of them listed then) "
+                       f"fell {abs(gfc['portfolio']):.1f}% at the worst point; the index fell {abs(gfc['index']):.1f}%. A real crisis "
+                       "can be worse than the simulated bad case.")
+        top = [h for h in pr.get("holdings") or [] if h.get("tail_share") is not None][:3]
+        if top:
+            out.append("Each pick is 2% of the money; the ones that carry the most of the loss in bad years: "
+                       + ", ".join(f"{h['ticker']} ({h['tail_share']:.1f}%)" for h in top) + ".")
+    f = (sig.get("timing") or {}).get("factors") or {}
+    if f.get("ma_trend") and f.get("pair_cheap"):
+        out.append(f"Two price signals were each tested once on 2000-2020 and NOT added to the ranking (the bar was a "
+                   f"t-statistic of 2): the 50/200-day moving-average crossover (t {f['ma_trend']['ic_t']:.1f}) and the "
+                   f"pairs-trading spread against the closest same-sector stock (t {f['pair_cheap']['ic_t']:.1f}). They are "
+                   "shown beside a stock's rating as information only.")
+    return out
 
 
 def facts(sig: dict) -> str:
@@ -89,6 +119,7 @@ def facts(sig: dict) -> str:
                      + "; heavily shorted stocks tend to swing more. It was tested as a signal and not added to the model.")
     lines.append(f"The first {TOP_LISTED} by the model rule: "
                  + "; ".join(f"#{r['rank']} {r['ticker']} ({r['name']}, {r['sector']})" for r in top[:TOP_LISTED]) + ".")
+    lines += risk_facts(sig)
     if v:
         cash = "cash earns the 3-month Treasury bill rate" if "T-bill" in str(v.get("cash")) else "cash earns 0"
         lines.append(f"Tested results (after trading costs, {cash}). Development period {v['dev_period']} and the "
@@ -154,8 +185,10 @@ SYSTEM = (
     "tests showed: for each way give only the last-six-years return per year and worst drawdown, one line each, then "
     "one sentence that the stock model's edge could be luck and one that the trend rule mainly cuts big falls; "
     "(5) questions he should answer for himself before investing (how big a fall he can stand, how long he can "
-    "wait, how much he can afford to lose). Each section at most 4 sentences. Keep every number exactly as in the "
-    "facts. "
+    "wait, how much he can afford to lose); if a 'Simulated risk' fact is given, open this section with the simulated "
+    "one-year bad case and deepest drop and, if given, the 2008 figure, so he can hold them against the fall he can "
+    "stand, and say it is a simulation, not a forecast. Each section at most 5 sentences. Keep every number exactly "
+    "as in the facts. "
     'Return JSON only: {"zh": [{"title": "...", "body": "..."}, ...5 items in Simplified Chinese], '
     '"en": [{"title": "...", "body": "..."}, ...the same 5 in English]}'
 )

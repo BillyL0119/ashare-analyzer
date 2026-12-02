@@ -18,9 +18,13 @@ except ImportError:                  # CI installs only pytest and numpy: py_min
     fake = types.ModuleType("services.stock_service")
     fake.sina_a_daily = fake.sina_index_daily = fake.get_stock_history = lambda *a, **kw: None
     fake._is_fund = lambda code: code.lstrip("shszbj").startswith(("5", "1"))
+    fake._get_sina_symbol = lambda code: code
     sys.modules["services.stock_service"] = fake
 
 from routers import similar, backtest  # noqa: E402
+from services import price_history  # noqa: E402
+
+stock_service = sys.modules["services.stock_service"]      # where the back-test's A-share prices come from
 
 
 @pytest.mark.parametrize("fn", ["similar_stocks", "similar_cross"])
@@ -66,10 +70,11 @@ def _fund_world(monkeypatch, n=300):
     dates = [f"2025-{1 + i // 28:02d}-{1 + i % 28:02d}" for i in range(n)]
     closes = [4.0 + math.sin(i / 9.0) * 0.4 + i * 0.001 for i in range(n)]
     asked = []
-    monkeypatch.setattr(backtest, "get_stock_history", lambda *a, **kw: (asked.append(a), Frame(dates, closes))[1])
-    monkeypatch.setattr(backtest, "sina_a_daily", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("stock feed has no funds")))
-    monkeypatch.setattr(backtest, "_benchmark_closes", lambda is_cn, limit: closes[-limit:])
+    monkeypatch.setattr(stock_service, "get_stock_history", lambda *a, **kw: (asked.append(a), Frame(dates, closes))[1])
+    monkeypatch.setattr(stock_service, "sina_a_daily", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("stock feed has no funds")))
+    monkeypatch.setattr(backtest, "_benchmark_closes", lambda market, days: closes[-len(days):])
     monkeypatch.setattr(backtest, "_cache", {})
+    monkeypatch.setattr(price_history, "_cache", {})
     return asked
 
 
@@ -80,7 +85,8 @@ def test_backtest_of_a_fund_uses_the_fund_feed(monkeypatch, strategy):
     assert asked and asked[0][0] == "510300" and asked[0][1] == "daily" and asked[0][4] == ""     # unadjusted
     assert res["symbol"] == "510300" and res["is_cn"] is True
     assert len(res["dates"]) == len(res["equity"]) == 252
-    assert res["benchmark_name"] == "沪深300"
+    assert res["benchmark_name"] == "沪深300" and res["market"] == "cn" and res["cash_rate"] is None
+    assert res["fee_pct"] == [0.03, 0.03] and res["hold_return"] is not None and res["warmup_days"] > 0
 
 
 def test_a_fund_pays_no_stamp_duty_on_selling():
@@ -94,9 +100,10 @@ def test_a_fund_pays_no_stamp_duty_on_selling():
 
 
 def test_backtest_of_a_fund_without_history_is_a_clear_404(monkeypatch):
-    monkeypatch.setattr(backtest, "get_stock_history", lambda *a, **kw: None)
-    monkeypatch.setattr(backtest, "_benchmark_closes", lambda is_cn, limit: [])
+    monkeypatch.setattr(stock_service, "get_stock_history", lambda *a, **kw: None)
+    monkeypatch.setattr(backtest, "_benchmark_closes", lambda market, days: [])
     monkeypatch.setattr(backtest, "_cache", {})
+    monkeypatch.setattr(price_history, "_cache", {})
     with pytest.raises(backtest.HTTPException) as e:
         backtest.backtest("510300", "ma", "1y")
     assert e.value.status_code == 404

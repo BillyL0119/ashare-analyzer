@@ -55,3 +55,61 @@ def test_grid_and_the_two_halves():
     short = be.ma_grid(dates[:400], closes[:400], False, start=60)       # too little warm-up for the long averages
     assert {c["slow"] for c in short["cells"]} == {20, 50}
     assert be.ma_grid(dates[:300], closes[:300], False, start=0)["cells"] == []
+
+
+def test_idle_cash_earns_interest_and_sharpe_is_measured_against_it():
+    dates = [f"d{i}" for i in range(253)]
+    flat = [10.0] * 253
+    daily = [(1.05) ** (1 / 252) - 1] * 253                              # 5% a year
+    out = be.run(dates, flat, [0] * 253, False, cash_daily=daily)        # never invested: a year of interest
+    assert abs(out["total_return"] - 5.0) < 0.05 and out["sharpe"] == 0.0
+    assert be.run(dates, flat, [0] * 253, False)["total_return"] == 0.0  # no rate given: cash earns nothing
+    invested = be.run(dates, flat, [1] + [0] * 252, False, cash_daily=daily)
+    assert invested["total_return"] < 0                                  # fully invested in a flat stock: only the fee
+
+
+def test_short_side_of_the_crossover():
+    dates = [f"d{i}" for i in range(8)]
+    falls = [100.0, 100.0, 90.0, 80.0, 70.0, 70.0, 70.0, 70.0]
+    long_only = be.run(dates, falls, [-1, 0, 0, 0, 1, 0, 0, 0], False)
+    assert long_only["total_trades"] == 0 and long_only["time_short"] == 0.0     # the sell signal does nothing; it buys at d5
+    assert long_only["open_position"] and abs(long_only["total_return"] + 0.1) < 0.01
+    short = be.run(dates, falls, [-1, 0, 0, 0, 1, 0, 0, 0], False, allow_short=True)
+    t = short["trades"][0]                                               # sold short at d1 (100), bought back at d5 (70)
+    assert (t["side"], t["buy_date"], t["sell_date"]) == ("short", "d1", "d5") and 29 < t["pnl_pct"] < 30
+    assert short["open_position"] and short["time_short"] == 50.0        # then long from d5 on the same buy signal
+    costly = be.run(dates, falls, [-1, 0, 0, 0, 1, 0, 0, 0], False, allow_short=True, borrow_annual=5.0)
+    assert costly["trades"][0]["pnl_pct"] < t["pnl_pct"] - 5             # the borrowing fee comes off
+    rockets = [10.0, 10.0, 15.0, 25.0, 40.0, 40.0]                       # a short that more than doubles against you
+    bust = be.run([f"d{i}" for i in range(6)], rockets, [-1, 0, 0, 0, 0, 0], False, allow_short=True)
+    assert bust["wiped_out"] and bust["equity"][-1] == 0 and bust["trades"][-1]["pnl_pct"] == -100.0
+    assert bust["cagr"] == -100.0 and bust["max_drawdown"] == 100.0
+    # A-shares: a sell signal never opens a short unless asked, and markets differ in fees
+    assert be.FEES["hk"][0] > be.FEES["us"][0] > be.FEES["cn"][0]
+    hk = be.run(dates, [10.0] * 8, [1, 0, -1, 0, 0, 0, 0, 0], False, fee=be.FEES["hk"])
+    us = be.run(dates, [10.0] * 8, [1, 0, -1, 0, 0, 0, 0, 0], False)
+    assert hk["trades"][0]["pnl"] < us["trades"][0]["pnl"] < 0
+
+
+def test_ma_state_at_the_start_opens_long_or_short():
+    down = list(np.linspace(30, 10, 300))
+    dates = [f"d{i}" for i in range(300)]
+    flat = be.run_ma(dates, down, 5, 20, False, start=100)
+    assert flat["total_trades"] == 0 and flat["total_return"] == 0.0 and flat["time_in_market"] == 0.0
+    short = be.run_ma(dates, down, 5, 20, False, start=100, allow_short=True)
+    assert short["time_short"] == 100.0 and short["total_return"] > 20 and short["open_position"]
+
+
+def test_vector_crossover_matches_the_share_by_share_engine():
+    rng = np.random.default_rng(11)
+    for seed, (fast, slow), start in ((1, (5, 20), 60), (2, (50, 200), 240), (3, (20, 60), 100), (4, (10, 50), 0)):
+        rng = np.random.default_rng(seed)
+        closes = list(80 * np.exp(np.cumsum(rng.standard_normal(1500) * 0.016 + 0.0002)))
+        dates = [f"d{i:04d}" for i in range(1500)]
+        cash = [0.00015] * 1500
+        slow_run = be.run_ma(dates, closes, fast, slow, False, start=start, cash_daily=cash)
+        quick = be.fast_ma(closes, fast, slow, start, be.FEES["us"], cash)
+        assert abs(quick["total_return"] - slow_run["total_return"]) < 0.15, (fast, slow, quick["total_return"], slow_run["total_return"])
+        assert abs(quick["max_drawdown"] - slow_run["max_drawdown"]) < 0.15
+        assert abs(quick["hold_return"] - slow_run["hold_return"]) < 0.01
+        assert abs(quick["time_in_market"] - slow_run["time_in_market"]) < 0.2

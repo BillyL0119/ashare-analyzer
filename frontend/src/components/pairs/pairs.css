@@ -46,3 +46,9 @@
   .pl-facts { grid-template-columns: 1fr 1fr; }
   .pl-pick, .pl-step { padding: 14px; }
 }
+
+/* the many-pair evidence block (PairsEvidence.jsx) */
+.pl-h4 { margin: 20px 0 4px; font-size: 14px; font-weight: 600; }
+.pl-evidence .pl-table { margin-top: 8px; }
+.pl-rowlink { margin-left: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pl-evidence .pl-verdict { margin-top: 14px; }

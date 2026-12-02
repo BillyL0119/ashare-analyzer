@@ -94,6 +94,29 @@ def test_market_part_spreads_a_scare_to_every_holding():
         pmc.simulate(R, w, market_returns=mkt[:-5])
 
 
+def test_the_market_remembers_crashes_older_than_the_stocks_window():
+    rng = np.random.default_rng(8)
+    T, N, older = 756, 6, 1500
+    calm = rng.standard_normal(T) * 0.006                                   # three quiet years
+    R = calm[:, None] * np.linspace(0.8, 1.2, N) + rng.standard_normal((T, N)) * 0.01
+    past = rng.standard_normal(older) * 0.006
+    past[300:360] = rng.standard_normal(60) * 0.04 - 0.01                   # a crash long before the window
+    long = np.concatenate([past, calm])
+    w = np.full(N, 1 / N)
+    short_memory = pmc.simulate(R, w, market_returns=calm, n=4000, seed=4)
+    long_memory = pmc.simulate(R, w, market_long=long, n=4000, seed=4)
+    assert long_memory["window"] == T                                       # betas and own shocks still come from the window
+    assert long_memory["drawdown"]["5"] < short_memory["drawdown"]["5"] - 0.02
+    assert long_memory["horizons"]["252"]["cvar95"] < short_memory["horizons"]["252"]["cvar95"]
+    same = pmc.simulate(R, w, market_long=calm, n=2000, seed=4)             # no extra past: the same answer as before
+    again = pmc.simulate(R, w, market_returns=calm, n=2000, seed=4)
+    assert same["horizons"] == again["horizons"]
+    index_alone = pmc.simulate(long[:, None], [1.0], n=2000, seed=4, window=len(long))
+    assert index_alone["window"] == len(long)
+    with pytest.raises(ValueError):
+        pmc.simulate(R, w, market_long=calm[:100])
+
+
 def test_a_past_winner_gets_no_credit_for_having_risen():
     R = fake_returns(common=0.3)
     R[:, 0] += 0.004                                                        # about +170% a year in the past

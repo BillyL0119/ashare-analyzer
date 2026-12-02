@@ -12,11 +12,12 @@ careful student would test it.
      kept frozen through the second half.
   4. The classic rule on the second half only: when z goes beyond +-2 bet on the gap closing (buy the cheap one, sell
      the dear one short, in the hedge ratio's proportions); close when z is back at 0; give up when it passes +-4 (the
-     relationship broke). A decision made on a day's close is traded at the NEXT day's close, and every switch pays
-     a cost on both legs.
+     relationship broke). A decision made on a day's close is traded at the NEXT day's close, every switch pays a
+     cost on both legs, and the leg sold short pays a borrowing fee for every day it is open. Prices are total-
+     return prices, so the dividends a short seller owes are in the result too.
 
-What the page must say with the result: it needs short selling (most student and retail accounts cannot do it, and
-borrowing shares costs money not counted here); one pair over a few years is an anecdote, not evidence; and pairs
+What the page must say with the result: it needs short selling (most student and retail accounts cannot do it; the
+borrowing fee here is an assumption, hard-to-borrow shares cost far more); one pair over a few years is an anecdote, not evidence; and pairs
 that looked cointegrated often stop being so, which is exactly what the second half shows.
 Pure numpy; prices in, numbers out.
 """
@@ -26,6 +27,7 @@ import numpy as np
 
 ENTRY, EXIT, STOP = 2.0, 0.0, 4.0
 COST = 0.001                      # 10 bp of the traded value on each leg, each time a position is opened or closed
+BORROW = 0.01                     # a year, on the value of the leg sold short, for as long as the position is open
 MIN_DAYS = 250                    # common trading days needed (about a year)
 # Engle-Granger critical values for two series with a constant (MacKinnon 2010, large-sample)
 EG_CRIT = {"1": -3.90, "5": -3.34, "10": -3.04}
@@ -89,7 +91,7 @@ def _verdict(t: float) -> str:
 
 
 def analyse(dates: list, pa: np.ndarray, pb: np.ndarray, *, entry: float = ENTRY, exit_: float = EXIT, stop: float = STOP,
-            cost: float = COST) -> dict:
+            cost: float = COST, borrow: float = BORROW, series: bool = True) -> dict:
     n = len(dates)
     if n < MIN_DAYS:
         raise PairError("too_short")
@@ -110,7 +112,8 @@ def analyse(dates: list, pa: np.ndarray, pb: np.ndarray, *, entry: float = ENTRY
                   "half_life": None if half_life(spread[:cut]) is None else round(half_life(spread[:cut]), 1)},
         "test": {"adf_t": round(t_test, 2), "verdict": _verdict(t_test),
                  "half_life": None if half_life(spread[cut:]) is None else round(half_life(spread[cut:]), 1)},
-        "critical": EG_CRIT, "rule": {"entry": entry, "exit": exit_, "stop": stop, "cost_bp": round(cost * 1e4)},
+        "critical": EG_CRIT, "rule": {"entry": entry, "exit": exit_, "stop": stop, "cost_bp": round(cost * 1e4),
+                                       "borrow_pct": round(borrow * 100, 2)},
         "z_now": round(float(z[-1]), 2),
     }
 
@@ -126,6 +129,8 @@ def analyse(dates: list, pa: np.ndarray, pb: np.ndarray, *, entry: float = ENTRY
         if t > cut:
             held = pos[t - 1]
             r = held * (wa * ra[t - 1] - wb * rb[t - 1])
+            if held:                                # the borrowed leg: B when long A, A when short A
+                r -= borrow / 252 * (wb if held > 0 else wa)
             switch = abs(want - held)
             pos[t] = want
             equity[t] = equity[t - 1] * (1 + r) * (1 - cost * switch)
@@ -177,6 +182,8 @@ def analyse(dates: list, pa: np.ndarray, pb: np.ndarray, *, entry: float = ENTRY
         "hold_both_drawdown": round(float(np.min(hold / np.maximum.accumulate(hold) - 1)) * 100, 2),
         "list": trades[-40:],
     }
+    if not series:
+        return out
     out["series"] = {
         "dates": dates, "a": [round(float(v), 2) for v in pa / pa[0] * 100], "b": [round(float(v), 2) for v in pb / pb[0] * 100],
         "z": [round(float(v), 3) for v in z],

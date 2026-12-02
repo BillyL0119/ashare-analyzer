@@ -7,6 +7,9 @@ Rules of the simulation, the same for every strategy:
     close that produced the signal: a price nobody could have traded on yet, which flattered every result.)
   - All the cash goes in on a buy, everything is sold on a sell; fees are charged on both sides.
   - A-shares: T+1 (what is bought cannot be sold the same day).
+  - Idle cash earns the cash rate when one is given (US: the 3-month Treasury bill, services/rates.py).
+  - Optional short side for the crossover: on a sell signal the same amount is also sold short and bought back on the
+    next buy signal; borrowing the shares costs BORROW_ANNUAL a year.
   - The back-test window starts after a warm-up stretch, so averages are already formed on its first day. A moving-
     average strategy that is already in its "fast above slow" state on that day starts invested: the rule is "hold
     while the fast average is above the slow one", not "wait for the next crossing".
@@ -115,9 +118,20 @@ SIGNALS = {"ma": sig_ma, "rsi": sig_rsi, "macd": sig_macd, "boll": sig_boll}
 
 # ── The simulation ────────────────────────────────────────────────────────────
 
+# (buy, sell) as a share of the traded value
+FEES = {
+    "us": (0.001, 0.001),
+    "cn": (0.0003, 0.0013),          # stamp duty on selling
+    "cn_fund": (0.0003, 0.0003),     # exchange-traded funds pay no stamp duty
+    "hk": (0.002, 0.002),            # 0.1% stamp duty each way plus commission and levies
+    "jp": (0.001, 0.001),
+}
+BORROW_ANNUAL = 0.01                 # what borrowing shares to sell short costs a year (easy-to-borrow large caps)
+
+
 def fees(is_cn: bool, fund: bool = False):
-    """(buy, sell) as a share of the traded value. A-shares pay stamp duty on selling; funds do not."""
-    return (0.0003, 0.0003 if fund else 0.0013) if is_cn else (0.001, 0.001)
+    """(buy, sell) for the two original cases. A-shares pay stamp duty on selling; funds do not."""
+    return FEES["cn_fund" if fund else "cn"] if is_cn else FEES["us"]
 
 
 def _drawdown(values) -> float:
@@ -125,55 +139,91 @@ def _drawdown(values) -> float:
     return float(np.max(1 - v / np.maximum.accumulate(v))) if len(v) else 0.0
 
 
-def run(dates, closes, signals, is_cn: bool, fund: bool = False, start: int = 0, invested_at_start: bool = False) -> dict:
-    """Trade `signals` (aligned with closes) one day late, over closes[start:]. invested_at_start: buy on the first
-    day of the window (a moving-average rule already in its "above" state)."""
+def run(dates, closes, signals, is_cn: bool, fund: bool = False, start: int = 0, invested_at_start: bool = False, *,
+        fee=None, t_plus_one=None, cash_daily=None, allow_short: bool = False, short_at_start: bool = False,
+        borrow_annual: float = BORROW_ANNUAL) -> dict:
+    """Trade `signals` (aligned with closes) one day late, over closes[start:].
+    invested_at_start / short_at_start: open on the first day of the window (a moving-average rule already in that
+    state). fee: (buy, sell), default by market. cash_daily: what cash earns each day (aligned with dates); None = 0.
+    allow_short: a sell signal also opens a short position of the same size (closed by the next buy signal); the
+    borrowed shares cost `borrow_annual` a year. A short that loses the whole account is closed and trading stops."""
     n_all = len(closes)
     orders = [0] + list(signals[:-1])                  # the order placed on day i comes from day i-1's close
+    cash_daily = list(cash_daily[start:]) if cash_daily is not None else None
     dates, closes, orders = list(dates[start:]), [float(c) for c in closes[start:]], orders[start:]
-    if invested_at_start and orders and orders[0] == 0:
-        orders[0] = 1
+    if orders and orders[0] == 0:
+        orders[0] = 1 if invested_at_start else -1 if (short_at_start and allow_short) else 0
     n = len(closes)
-    fee_buy, fee_sell = fees(is_cn, fund)
-    cash, shares = INIT, 0
-    in_pos, buy_price, buy_date, buy_idx = False, 0.0, "", -1
-    trades, equity, days_in = [], [0.0] * n, 0
+    fee_buy, fee_sell = fee if fee is not None else fees(is_cn, fund)
+    t1 = is_cn if t_plus_one is None else t_plus_one
+    cash, shares = INIT, 0                             # shares < 0: sold short
+    entry_price, entry_date, entry_idx, entry_equity = 0.0, "", -1, INIT
+    trades, equity, days_long, days_short, wiped = [], [0.0] * n, 0, 0, False
+
+    def close_position(i, price):
+        nonlocal cash, shares
+        side = "long" if shares > 0 else "short"
+        cash += shares * price * (1 - fee_sell) if shares > 0 else shares * price * (1 + fee_buy)   # shares < 0: pay to buy back
+        value = cash
+        trades.append({"side": side, "buy_date": entry_date, "buy_price": round(entry_price, 4), "sell_date": dates[i],
+                       "sell_price": round(price, 4), "pnl": round(value - entry_equity, 2),
+                       "pnl_pct": round((value / entry_equity - 1) * 100, 2), "win": value > entry_equity})
+        shares = 0
 
     for i in range(n):
         price, order = closes[i], orders[i]
-        if order == 1 and not in_pos and cash > price:
-            max_sh = int(cash / (price * (1 + fee_buy)))
-            if max_sh > 0:
-                cash -= max_sh * price * (1 + fee_buy)
-                shares, in_pos = max_sh, True
-                buy_price, buy_date, buy_idx = price, dates[i], i
-        elif order == -1 and in_pos and not (is_cn and i == buy_idx):          # T+1 for A-shares
-            proceeds = shares * price * (1 - fee_sell)
-            pnl = proceeds - shares * buy_price * (1 + fee_buy)
-            cash += proceeds
-            trades.append({"buy_date": buy_date, "buy_price": round(buy_price, 4), "sell_date": dates[i],
-                           "sell_price": round(price, 4), "pnl": round(pnl, 2),
-                           "pnl_pct": round((price - buy_price) / buy_price * 100, 2), "win": pnl > 0})
-            shares, in_pos = 0, False
+        if i > 0:
+            if cash > 0 and cash_daily is not None:
+                cash *= 1 + cash_daily[i]              # interest on idle cash (also on a short sale's proceeds)
+            if shares < 0:
+                cash -= -shares * price * borrow_annual / 252
+        if not wiped and shares < 0 and cash + shares * price <= 0:      # the short lost everything
+            shares, cash, wiped = 0, 0.0, True
+            trades.append({"side": "short", "buy_date": entry_date, "buy_price": round(entry_price, 4), "sell_date": dates[i],
+                           "sell_price": round(price, 4), "pnl": round(-entry_equity, 2), "pnl_pct": -100.0, "win": False})
+        if not wiped:
+            if order == 1:
+                if shares < 0:
+                    close_position(i, price)
+                if shares == 0 and cash > price:
+                    size = int(cash / (price * (1 + fee_buy)))
+                    if size > 0:
+                        entry_equity = cash
+                        cash -= size * price * (1 + fee_buy)
+                        shares, entry_price, entry_date, entry_idx = size, price, dates[i], i
+            elif order == -1:
+                if shares > 0 and not (t1 and i == entry_idx):           # T+1 for A-shares
+                    close_position(i, price)
+                if allow_short and shares == 0 and cash > price:
+                    size = int(cash / (price * (1 + fee_sell)))
+                    if size > 0:
+                        entry_equity = cash
+                        cash += size * price * (1 - fee_sell)
+                        shares, entry_price, entry_date, entry_idx = -size, price, dates[i], i
         equity[i] = cash + shares * price
-        days_in += in_pos
+        days_long += shares > 0
+        days_short += shares < 0
 
     final = equity[-1] if n else INIT
     n_years = n / 252
     eq = np.array(equity, dtype=float)
-    daily = np.diff(eq) / eq[:-1] if n > 1 else np.array([0.0])
-    std = float(np.std(daily))
+    with np.errstate(all="ignore"):
+        daily = np.diff(eq) / eq[:-1] if n > 1 else np.array([0.0])
+    daily = np.nan_to_num(daily, nan=0.0, posinf=0.0, neginf=0.0)
+    excess = daily - np.asarray(cash_daily[1:]) if cash_daily is not None and n > 1 else daily
+    std = float(np.std(excess))
     hold = [INIT / (1 + fee_buy) * c / closes[0] for c in closes] if n else []      # bought on day one and held
     wins = [t for t in trades if t["win"]]
     return {
         "equity": [round(v, 2) for v in equity], "trades": trades,
         "total_return": round((final - INIT) / INIT * 100, 2),
-        "cagr": round(((final / INIT) ** (1 / n_years) - 1) * 100, 2) if n_years > 0 and final > 0 else 0,
+        "cagr": round(((final / INIT) ** (1 / n_years) - 1) * 100, 2) if n_years > 0 and final > 0 else (-100.0 if n_years > 0 else 0),
         "max_drawdown": round(_drawdown(eq) * 100, 2),
-        "sharpe": round(float(np.mean(daily) / std * np.sqrt(252)), 2) if std > 0 else 0.0,
+        "sharpe": round(float(np.mean(excess) / std * np.sqrt(252)), 2) if std > 1e-9 else 0.0,
         "win_rate": round(len(wins) / len(trades) * 100, 2) if trades else 0.0,
-        "total_trades": len(trades), "open_position": bool(in_pos),
-        "time_in_market": round(days_in / n * 100, 1) if n else 0.0,
+        "total_trades": len(trades), "open_position": bool(shares != 0), "wiped_out": wiped,
+        "time_in_market": round((days_long + days_short) / n * 100, 1) if n else 0.0,
+        "time_short": round(days_short / n * 100, 1) if n else 0.0,
         "hold_equity": [round(v, 2) for v in hold],
         "hold_return": round((hold[-1] / INIT - 1) * 100, 2) if hold else None,
         "hold_max_drawdown": round(_drawdown(hold) * 100, 2) if hold else None,
@@ -181,32 +231,57 @@ def run(dates, closes, signals, is_cn: bool, fund: bool = False, start: int = 0,
     }
 
 
-def run_ma(dates, closes, fast: int, slow: int, is_cn: bool, fund: bool = False, start: int = 0) -> dict:
+def run_ma(dates, closes, fast: int, slow: int, is_cn: bool, fund: bool = False, start: int = 0, **kw) -> dict:
     st = ma_state(closes, fast, slow)
+    before = st[start - 1] if start > 0 else 0
     return run(dates, closes, sig_ma(closes, fast, slow), is_cn, fund, start,
-               invested_at_start=start > 0 and st[start - 1] == 1)
+               invested_at_start=before == 1, short_at_start=before == -1, **kw)
 
 
-def ma_grid(dates, closes, is_cn: bool, fund: bool = False, start: int = 0) -> dict:
+def fast_ma(closes, fast: int, slow: int, start: int, fee=FEES["us"], cash_daily=None) -> dict:
+    """The long-or-cash crossover as one vector computation (no share rounding), for running it on hundreds of stocks
+    (services/strategy_evidence.py). Same rules as run_ma: the position after day k's close is the average's state at
+    day k-1. Returns percent figures; tests check it against run_ma."""
+    c = np.asarray(closes, dtype=float)
+    st = ma_state(c, fast, slow)
+    w = c[start:]
+    n = len(w)
+    prev = np.concatenate([[st[start - 1] if start > 0 else 0], st[start: start + n - 1]])
+    inp = prev == 1                                            # invested after the close of window day k
+    r = w[1:] / w[:-1] - 1
+    idle = np.asarray(cash_daily[start + 1: start + n], dtype=float) if cash_daily is not None else np.zeros(n - 1)
+    growth = np.where(inp[:-1], 1 + r, 1 + idle)
+    was = np.concatenate([[False], inp[:-1]])
+    cost = np.where(inp & ~was, 1 / (1 + fee[0]), 1.0) * np.where(~inp & was, 1 - fee[1], 1.0)
+    eq = np.cumprod(np.concatenate([[1.0], growth]) * cost)
+    hold = w / w[0] / (1 + fee[0])
+    return {"total_return": float((eq[-1] - 1) * 100), "max_drawdown": float(_drawdown(eq) * 100),
+            "hold_return": float((hold[-1] - 1) * 100), "hold_max_drawdown": float(_drawdown(hold) * 100),
+            "time_in_market": float(inp.mean() * 100), "switches": int((inp != was).sum())}
+
+
+def ma_grid(dates, closes, is_cn: bool, fund: bool = False, start: int = 0, **kw) -> dict:
     """Every (fast, slow) pair of the grid on closes[start:], and the first-half / second-half experiment."""
     n = len(closes) - start
     mid = start + n // 2
+    cash = kw.pop("cash_daily", None)
     cells = []
     for fast in GRID_FAST:
         for slow in GRID_SLOW:
             if fast >= slow or slow > start + 1:           # the slow average must exist before the window starts
                 continue
-            whole = run_ma(dates, closes, fast, slow, is_cn, fund, start)
-            first = run_ma(dates[:mid], closes[:mid], fast, slow, is_cn, fund, start)
-            second = run_ma(dates, closes, fast, slow, is_cn, fund, mid)
+            whole = run_ma(dates, closes, fast, slow, is_cn, fund, start, cash_daily=cash, **kw)
+            first = run_ma(dates[:mid], closes[:mid], fast, slow, is_cn, fund, start,
+                           cash_daily=None if cash is None else cash[:mid], **kw)
+            second = run_ma(dates, closes, fast, slow, is_cn, fund, mid, cash_daily=cash, **kw)
             cells.append({"fast": fast, "slow": slow, "total_return": whole["total_return"], "max_drawdown": whole["max_drawdown"],
                           "trades": whole["total_trades"], "time_in_market": whole["time_in_market"],
                           "first_half": first["total_return"], "second_half": second["total_return"]})
     if not cells:
         return {"cells": [], "bars": n}
-    base = run(dates, closes, [0] * len(closes), is_cn, fund, start)
-    hold_first = run(dates[:mid], closes[:mid], [0] * mid, is_cn, fund, start)["hold_return"]
-    hold_second = run(dates, closes, [0] * len(closes), is_cn, fund, mid)["hold_return"]
+    base = run(dates, closes, [0] * len(closes), is_cn, fund, start, **kw)
+    hold_first = run(dates[:mid], closes[:mid], [0] * mid, is_cn, fund, start, **kw)["hold_return"]
+    hold_second = run(dates, closes, [0] * len(closes), is_cn, fund, mid, **kw)["hold_return"]
     best = max(cells, key=lambda c: c["first_half"])
     second = sorted(c["second_half"] for c in cells)
     return {

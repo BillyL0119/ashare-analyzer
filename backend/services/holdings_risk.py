@@ -3,8 +3,8 @@ Risk of the journal's real holdings (routers/journal.py): the portfolio Monte Ca
 the stocks actually held, at their current weights, with SPY as the market.
 
   analyse()   ranges for 1-12 months, the worst drop inside a year, each holding's share of the bad cases, SPY alone
-              for comparison, and a replay of the 2020 crash and the 2022 bear market with today's holdings (the price
-              history here goes back ten years, so 2008 is out of reach; the desk's card has it for the model's 50).
+              for comparison, a replay of the 2020 crash and the 2022 bear market with today's holdings, and an
+              estimate for 2008 from the holdings' betas (the price history here goes back ten years only).
   compare()   before a buy: the bad case with and without it, on the same simulated days, so the difference is the
               trade alone.
 
@@ -17,6 +17,10 @@ from services import portfolio_mc as pmc
 
 MARKET = "SPY"
 STRESS = (("covid_2020", "2020-02-19", "2020-03-23"), ("bear_2022", "2022-01-03", "2022-10-12"))
+# 2008 is older than the price history, so it is estimated: the S&P 500 fell about 55% from 2007-10-09 to 2009-03-09
+# (dividends included), and a portfolio that moves beta times as much as the market is scaled from that, compounding
+# (beta 1: -55%, beta 1.5: -70%, beta 0.5: -33%). A rough figure, marked as an estimate on the page.
+GFC_INDEX_DROP = -0.55
 MAX_HOLDINGS = 60
 PATHS = 4000
 
@@ -44,9 +48,9 @@ def _matrix(symbols, history):
 def _fit(symbols, history):
     days, P, m = _matrix(symbols, history)
     R = pmc.log_return_matrix(P[-(pmc.WINDOW + 1):])
-    Rm = pmc.log_return_matrix(m[-(pmc.WINDOW + 1):])[:, 0]
+    Rm = pmc.log_return_matrix(m)[:, 0]                   # SPY's whole ten years: the market keeps a long memory
     seed = int(days[-1].replace("-", ""))
-    return days, P, m, R, Rm, seed, pmc.fit(R, "us", Rm, seed)
+    return days, P, m, R, Rm, seed, pmc.fit(R, "us", None, seed, market_long=Rm)
 
 
 def _stress(days, P, m, weights):
@@ -82,15 +86,18 @@ def analyse(positions: dict, cash: float, history, n: int = PATHS) -> dict:
     values = np.array([positions[s] for s in symbols], dtype=float)
     cash = max(0.0, float(cash))
     sim = pmc.simulate(R, values, cash=cash, n=n, seed=seed, fits=fits)
+    beta = float(sum(v * h["beta"] for v, h in zip(values, sim["holdings"])) / values.sum())    # of the stock part
+    gfc = {"name": "gfc_2008", "estimate": True, "beta": round(beta, 2), "index": pmc.pct(GFC_INDEX_DROP),
+           "portfolio": pmc.pct(float(np.exp(max(beta, 0.0) * np.log(1 + GFC_INDEX_DROP)) - 1))}
     out = {"as_of": days[-1], "paths": n, "window_days": int(fits["T"]), "risk": pmc.summary(sim),
-           "index": pmc.summary(pmc.simulate(Rm[:, None], [1.0], n=n, seed=seed)),
+           "index": pmc.summary(pmc.simulate(Rm[:, None], [1.0], n=n, seed=seed, window=len(Rm))),
            "spread": {"average_stock_vol": pmc.pct(sim["weighted_vol"] / max(1e-9, 1 - sim["cash"])),
                       "portfolio_vol": pmc.pct(sim["portfolio_vol"]),
                       "average_correlation": None if sim["avg_correlation"] is None else round(sim["avg_correlation"], 2)},
            "holdings": sorted(({"ticker": s, "weight": pmc.pct(h["weight"]), "tail_share": pmc.pct(h["tail_share"]),
                                 "vol": pmc.pct(h["vol"], 0), "beta": round(h["beta"], 2), "short_history": h["proxy"]}
                                for s, h in zip(symbols, sim["holdings"])), key=lambda x: -(x["tail_share"] or 0)),
-           "stress": _stress(days, P, m, values), "calibration": pmc.CALIBRATION}
+           "stress": [gfc] + _stress(days, P, m, values), "calibration": pmc.CALIBRATION, "market_history_from": days[0]}
     return out
 
 

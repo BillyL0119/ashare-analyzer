@@ -67,3 +67,16 @@ def test_unrelated_and_broken_pairs_are_called_out():
     dates, pa, pb = make()
     opposite = pairs.analyse(dates, pa, 6000 / pb)                                    # moves against A: no long/short pair
     assert not opposite["backtest"]["tradable"] and opposite["backtest"]["trades"] == 0
+
+
+def test_the_borrowed_leg_costs_money_while_a_position_is_open():
+    dates, pa, pb = make()
+    free = pairs.analyse(dates, pa, pb, borrow=0.0)["backtest"]
+    paid = pairs.analyse(dates, pa, pb)["backtest"]
+    dear = pairs.analyse(dates, pa, pb, borrow=0.20)["backtest"]
+    assert free["total_return"] > paid["total_return"] > dear["total_return"]
+    assert free["trades"] == paid["trades"] == dear["trades"]                         # the fee changes the money, not the signals
+    years_open = paid["time_in_market"] / 100 * paid["years"]
+    assert 0 < free["total_return"] - paid["total_return"] < years_open * 1.0 + 0.2   # at most 1% a year on the short leg
+    assert pairs.analyse(dates, pa, pb)["rule"]["borrow_pct"] == 1.0
+    assert "series" not in pairs.analyse(dates, pa, pb, series=False)
