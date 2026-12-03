@@ -34,12 +34,15 @@
 }
 .bfs-quote .mark-end { color: var(--accent-blue); }
 .bfs-quote-who { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
-.bfs-quote-who .avatar {
-  display: grid; place-items: center; flex: none;
-  width: 40px; height: 40px; border-radius: 50%;
-  background: var(--bg-tertiary); border: 1px solid var(--border-primary);
-  color: var(--text-secondary); font-size: 14px; font-weight: 500;
+/* The speaker's portrait: an ink-and-gold drawing on paper, in a round frame with a thin gold rim (the same in both
+   themes, like a small medal). It links to the page that credits the photograph it was drawn from. */
+.bfs-quote-who .face {
+  flex: none; display: block; overflow: hidden;
+  width: 56px; height: 56px; border-radius: 50%;
+  background: #fff; border: 1px solid #c9a24d;
 }
+.bfs-quote-who .face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bfs-quote-who .face:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
 .bfs-quote-who b { display: block; font-size: 15px; font-weight: 500; color: var(--text-primary); }
 .bfs-quote-who .role { display: block; font-size: 13px; color: var(--text-muted); }
 
@@ -52,7 +55,7 @@
 .m-quote .bfs-quote { margin: 0 0 16px; padding: 18px 18px 18px 34px; border-radius: var(--radius, 20px); background: var(--surface); border-color: var(--stroke); }
 .m-quote .bfs-quote blockquote, .m-quote .bfs-quote blockquote.is-long { font-size: 18px; line-height: 1.3; }
 .m-quote .bfs-quote-who { margin-top: 16px; }
-.m-quote .bfs-quote-who .avatar { width: 34px; height: 34px; font-size: 12px; }
+.m-quote .bfs-quote-who .face { width: 52px; height: 52px; }
 
 /* Band: its own slim section at the very top of the desktop home page. One row: the label and
    date, the quote, the speaker. A light blue tint sets it apart from the panels below without
@@ -72,8 +75,7 @@
 }
 .bfs-quote.is-band blockquote.is-long { font-size: 19px; }
 .bfs-quote.is-band .mark { position: static; font-size: 1em; }
-.bfs-quote.is-band .bfs-quote-who { margin: 0; gap: 10px; max-width: 240px; }
-.bfs-quote.is-band .bfs-quote-who .avatar { width: 32px; height: 32px; font-size: 12px; }
+.bfs-quote.is-band .bfs-quote-who { margin: 0; gap: 12px; max-width: 300px; }
 .bfs-quote.is-band .bfs-quote-who b { font-size: 13px; }
 .bfs-quote.is-band .bfs-quote-who .role { font-size: 12px; }
 @media (max-width: 900px) {
@@ -91,3 +93,64 @@
 .bfs-quote.is-band blockquote:lang(zh) { font-size: 25px; }
 .bfs-quote.is-band blockquote.is-long:lang(zh) { font-size: 22px; }
 .m-quote .bfs-quote blockquote:lang(zh) { font-size: 21px; }
+
+/* Memorial block: takes the quote's place while the API marks the day's quote `memorial`.
+   A navy plate in both themes (like the header), the person's photograph in the same navy family at the right,
+   running off the bottom edge, and the words on the calm side: name, years, one of their own sentences.
+   Colours are fixed, not tokens, because the plate does not change with the theme. Selectors carry the block's
+   class twice over the phone UI's heading rule (.m-app :is(h1, h2, ...)). */
+.bfs-memorial {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; align-items: center;
+  min-height: 336px; margin: 0; padding: 32px 40px;
+  border-radius: 16px;
+  background: #09142a; border: 1px solid #1c2b49;
+  color: #dde3ee;
+}
+.bfs-memorial-photo {
+  position: absolute; z-index: -1; right: 0; bottom: 0;
+  height: 95%; width: auto; max-width: none;
+}
+.bfs-memorial-text { max-width: min(58%, 760px); }
+.bfs-memorial-label { margin: 0 0 12px; font-size: 13px; color: #8494b2; }
+.bfs-memorial .bfs-memorial-name {
+  margin: 0; font-family: var(--display); font-size: 40px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em;
+  color: #f2f5fa;
+}
+.bfs-memorial-years { margin: 8px 0 0; font-size: 15px; color: #aebbd1; font-variant-numeric: tabular-nums; }
+.bfs-memorial blockquote {
+  margin: 26px 0 0; max-width: 30em;
+  font-family: var(--quote); font-style: italic; font-size: 27px; font-weight: 400; line-height: 1.3; letter-spacing: -0.005em;
+  color: #dde3ee; text-wrap: balance;
+}
+.bfs-memorial blockquote.is-long { font-size: 23px; }
+.bfs-memorial blockquote:lang(zh) { font-family: var(--quote-zh); font-style: normal; font-size: 31px; line-height: 1.4; letter-spacing: 0.02em; }
+.bfs-memorial blockquote.is-long:lang(zh) { font-size: 27px; }
+.bfs-memorial .mark { color: #8494b2; }
+.bfs-memorial-line { margin: 22px 0 0; font-size: 13px; line-height: 1.6; color: #8494b2; text-wrap: pretty; }
+.bfs-memorial-line span { display: block; color: #aebbd1; }
+.bfs-memorial-credit { margin: 14px 0 0; font-size: 11px; line-height: 1.5; color: #6f80a0; }
+
+/* Phone, and narrow windows: the photograph keeps the lower right corner, the words the left column */
+.bfs-memorial.is-phone {
+  display: block; min-height: 0; margin: 0 0 16px; padding: 20px 20px 18px;
+  border-radius: var(--radius, 20px);
+}
+.bfs-memorial.is-phone .bfs-memorial-photo { height: min(92%, 224px); right: -52px; }
+.bfs-memorial.is-phone .bfs-memorial-text { max-width: 57%; }
+.bfs-memorial.is-phone .bfs-memorial-label { margin-bottom: 8px; font-size: 12px; }
+.bfs-memorial.is-phone .bfs-memorial-name { font-size: 25px; }
+.bfs-memorial.is-phone .bfs-memorial-years { margin-top: 4px; font-size: 13px; }
+.bfs-memorial.is-phone blockquote { margin-top: 16px; font-size: 18px; text-wrap: pretty; }
+.bfs-memorial.is-phone blockquote.is-long { font-size: 16px; }
+.bfs-memorial.is-phone blockquote:lang(zh) { font-size: 21px; }
+.bfs-memorial.is-phone blockquote.is-long:lang(zh) { font-size: 19px; }
+.bfs-memorial.is-phone .bfs-memorial-line { margin-top: 14px; font-size: 12px; }
+.bfs-memorial.is-phone .bfs-memorial-credit { margin-top: 10px; font-size: 10px; }
+@media (max-width: 900px) {
+  .bfs-memorial:not(.is-phone) { min-height: 280px; padding: 24px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-text { max-width: 56%; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-name { font-size: 30px; }
+  .bfs-memorial:not(.is-phone) blockquote, .bfs-memorial:not(.is-phone) blockquote.is-long { font-size: 20px; }
+  .bfs-memorial:not(.is-phone) blockquote:lang(zh), .bfs-memorial:not(.is-phone) blockquote.is-long:lang(zh) { font-size: 23px; }
+}

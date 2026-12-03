@@ -1,7 +1,8 @@
 from fastapi import APIRouter
-from datetime import datetime, timezone, timedelta
 import json
 import pathlib
+
+from services.daily_quote import beijing_today, quote_for
 
 router = APIRouter()
 
@@ -13,14 +14,9 @@ def _load_quotes():
 
 @router.get("/today")
 def get_today_quote():
-    """Return today's quote based on Beijing date (rotates daily)."""
-    quotes = _load_quotes()
-    # Beijing time = UTC+8
-    beijing_now = datetime.now(timezone.utc) + timedelta(hours=8)
-    # Use days since epoch as index — changes at midnight Beijing time
-    days_since_epoch = beijing_now.toordinal()
-    idx = days_since_epoch % len(quotes)
-    return quotes[idx]
+    """Today's quote by the Beijing date (changes at midnight there); during a memorial, one of that person's quotes
+    with a `memorial` block (services/daily_quote.py)."""
+    return quote_for(beijing_today(), _load_quotes())
 
 @router.get("/all")
 def get_all_quotes():

@@ -58,3 +58,6 @@ backend/data/rates/
 backend/data/strategy_evidence.json
 backend/data/push/
 backend/data/market_long/
+
+# Source photographs downloaded by tools/build_portraits.py (the finished drawings live in frontend/public/img/portraits/)
+backend/data/portrait_cache/

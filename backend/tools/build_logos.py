@@ -328,7 +328,7 @@ def make_square(raw):
 
 def write_credits_page(rows):
     """frontend/public/logos/credits.html: every logo's file, licence and author (linked from the site footer; some
-    Commons licences ask for this)."""
+    Commons licences ask for this). It also links to the portrait credits, which tools/build_portraits.py writes."""
     import html
     body = "\n".join(
         f"<tr><td>{html.escape(s)}</td><td><a href=\"{html.escape(page or '')}\">{html.escape(f)}</a></td>"
@@ -349,6 +349,7 @@ th {{ color: var(--muted); font-weight: 500; }} td:first-child {{ font-weight: 6
 <h1>Company logo credits</h1>
 <p>Logos come from Wikimedia Commons (found through Wikidata) and were resized for this site on {date.today().isoformat()}.
 They are trademarks of their companies, shown only to identify them.</p>
+<p>The portraits beside the quote of the day are credited on <a href="/img/portraits/credits.html">their own page</a>.</p>
 <div class="wrap"><table><thead><tr><th>Ticker</th><th>File</th><th>Licence</th><th>Author</th></tr></thead>
 <tbody>
 {body}

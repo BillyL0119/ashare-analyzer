@@ -5,8 +5,9 @@
     "quote_cn": "股市是将钱从没有耐心的人那里转移到有耐心的人手中的装置。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 2,
@@ -14,8 +15,9 @@
     "quote_cn": "价格是你付出的，价值是你得到的。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 3,
@@ -23,8 +25,9 @@
     "quote_cn": "以合理的价格买入一家出色的公司，远胜于以出色的价格买入一家平庸的公司。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 4,
@@ -32,8 +35,9 @@
     "quote_cn": "别人贪婪时我恐惧，别人恐惧时我贪婪。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 5,
@@ -41,8 +45,9 @@
     "quote_cn": "第一条规则：永远不要亏钱。第二条规则：永远不要忘记第一条。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 6,
@@ -51,7 +56,8 @@
     "author": "Charlie Munger",
     "author_cn": "查理·芒格",
     "title": "Vice Chairman, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦副主席"
+    "title_cn": "伯克希尔·哈撒韦副主席",
+    "portrait": "charlie-munger"
   },
   {
     "id": 7,
@@ -60,7 +66,8 @@
     "author": "Charlie Munger",
     "author_cn": "查理·芒格",
     "title": "Vice Chairman, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦副主席"
+    "title_cn": "伯克希尔·哈撒韦副主席",
+    "portrait": "charlie-munger"
   },
   {
     "id": 8,
@@ -69,7 +76,8 @@
     "author": "Charlie Munger",
     "author_cn": "查理·芒格",
     "title": "Vice Chairman, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦副主席"
+    "title_cn": "伯克希尔·哈撒韦副主席",
+    "portrait": "charlie-munger"
   },
   {
     "id": 9,
@@ -77,8 +85,9 @@
     "quote_cn": "我从不试图在股市上赚钱。我买入时假设他们明天就可以关闭市场，五年内不会重开。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 10,
@@ -114,7 +123,8 @@
     "author": "Ray Dalio",
     "author_cn": "瑞·达利欧",
     "title": "Founder, Bridgewater Associates",
-    "title_cn": "桥水基金创始人"
+    "title_cn": "桥水基金创始人",
+    "portrait": "ray-dalio"
   },
   {
     "id": 14,
@@ -123,7 +133,8 @@
     "author": "Ray Dalio",
     "author_cn": "瑞·达利欧",
     "title": "Founder, Bridgewater Associates",
-    "title_cn": "桥水基金创始人"
+    "title_cn": "桥水基金创始人",
+    "portrait": "ray-dalio"
   },
   {
     "id": 15,
@@ -132,7 +143,8 @@
     "author": "Ray Dalio",
     "author_cn": "瑞·达利欧",
     "title": "Founder, Bridgewater Associates",
-    "title_cn": "桥水基金创始人"
+    "title_cn": "桥水基金创始人",
+    "portrait": "ray-dalio"
   },
   {
     "id": 16,
@@ -141,7 +153,8 @@
     "author": "George Soros",
     "author_cn": "乔治·索罗斯",
     "title": "Founder, Soros Fund Management",
-    "title_cn": "索罗斯基金管理公司创始人"
+    "title_cn": "索罗斯基金管理公司创始人",
+    "portrait": "george-soros"
   },
   {
     "id": 17,
@@ -150,7 +163,8 @@
     "author": "George Soros",
     "author_cn": "乔治·索罗斯",
     "title": "Founder, Soros Fund Management",
-    "title_cn": "索罗斯基金管理公司创始人"
+    "title_cn": "索罗斯基金管理公司创始人",
+    "portrait": "george-soros"
   },
   {
     "id": 18,
@@ -159,7 +173,8 @@
     "author": "Benjamin Graham",
     "author_cn": "本杰明·格雷厄姆",
     "title": "Father of Value Investing",
-    "title_cn": "价值投资之父"
+    "title_cn": "价值投资之父",
+    "portrait": "benjamin-graham"
   },
   {
     "id": 19,
@@ -168,7 +183,8 @@
     "author": "Benjamin Graham",
     "author_cn": "本杰明·格雷厄姆",
     "title": "Father of Value Investing",
-    "title_cn": "价值投资之父"
+    "title_cn": "价值投资之父",
+    "portrait": "benjamin-graham"
   },
   {
     "id": 20,
@@ -177,7 +193,8 @@
     "author": "Benjamin Graham",
     "author_cn": "本杰明·格雷厄姆",
     "title": "Father of Value Investing",
-    "title_cn": "价值投资之父"
+    "title_cn": "价值投资之父",
+    "portrait": "benjamin-graham"
   },
   {
     "id": 21,
@@ -186,7 +203,8 @@
     "author": "Benjamin Graham",
     "author_cn": "本杰明·格雷厄姆",
     "title": "Father of Value Investing",
-    "title_cn": "价值投资之父"
+    "title_cn": "价值投资之父",
+    "portrait": "benjamin-graham"
   },
   {
     "id": 22,
@@ -195,7 +213,8 @@
     "author": "Jesse Livermore",
     "author_cn": "杰西·利弗莫尔",
     "title": "Wall Street Legend",
-    "title_cn": "华尔街传奇交易员"
+    "title_cn": "华尔街传奇交易员",
+    "portrait": "jesse-livermore"
   },
   {
     "id": 23,
@@ -204,7 +223,8 @@
     "author": "Jesse Livermore",
     "author_cn": "杰西·利弗莫尔",
     "title": "Wall Street Legend",
-    "title_cn": "华尔街传奇交易员"
+    "title_cn": "华尔街传奇交易员",
+    "portrait": "jesse-livermore"
   },
   {
     "id": 24,
@@ -213,7 +233,8 @@
     "author": "Jesse Livermore",
     "author_cn": "杰西·利弗莫尔",
     "title": "Wall Street Legend",
-    "title_cn": "华尔街传奇交易员"
+    "title_cn": "华尔街传奇交易员",
+    "portrait": "jesse-livermore"
   },
   {
     "id": 25,
@@ -240,7 +261,8 @@
     "author": "Baron Rothschild",
     "author_cn": "罗斯柴尔德男爵",
     "title": "18th Century Banker",
-    "title_cn": "18世纪银行家"
+    "title_cn": "18世纪银行家",
+    "portrait": "baron-rothschild"
   },
   {
     "id": 28,
@@ -249,7 +271,8 @@
     "author": "Paul Tudor Jones",
     "author_cn": "保罗·都铎·琼斯",
     "title": "Founder, Tudor Investment Corp",
-    "title_cn": "都铎投资公司创始人"
+    "title_cn": "都铎投资公司创始人",
+    "portrait": "paul-tudor-jones"
   },
   {
     "id": 29,
@@ -258,7 +281,8 @@
     "author": "Paul Tudor Jones",
     "author_cn": "保罗·都铎·琼斯",
     "title": "Founder, Tudor Investment Corp",
-    "title_cn": "都铎投资公司创始人"
+    "title_cn": "都铎投资公司创始人",
+    "portrait": "paul-tudor-jones"
   },
   {
     "id": 30,
@@ -267,7 +291,8 @@
     "author": "Howard Marks",
     "author_cn": "霍华德·马克斯",
     "title": "Co-Founder, Oaktree Capital",
-    "title_cn": "橡树资本联合创始人"
+    "title_cn": "橡树资本联合创始人",
+    "portrait": "howard-marks"
   },
   {
     "id": 31,
@@ -276,7 +301,8 @@
     "author": "Howard Marks",
     "author_cn": "霍华德·马克斯",
     "title": "Co-Founder, Oaktree Capital",
-    "title_cn": "橡树资本联合创始人"
+    "title_cn": "橡树资本联合创始人",
+    "portrait": "howard-marks"
   },
   {
     "id": 32,
@@ -285,7 +311,8 @@
     "author": "Howard Marks",
     "author_cn": "霍华德·马克斯",
     "title": "Co-Founder, Oaktree Capital",
-    "title_cn": "橡树资本联合创始人"
+    "title_cn": "橡树资本联合创始人",
+    "portrait": "howard-marks"
   },
   {
     "id": 33,
@@ -312,7 +339,8 @@
     "author": "Benjamin Franklin",
     "author_cn": "本杰明·富兰克林",
     "title": "Founding Father, USA",
-    "title_cn": "美国开国元勋"
+    "title_cn": "美国开国元勋",
+    "portrait": "benjamin-franklin"
   },
   {
     "id": 36,
@@ -320,8 +348,9 @@
     "quote_cn": "时间是优秀企业的朋友，是平庸企业的敌人。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 37,
@@ -329,8 +358,9 @@
     "quote_cn": "只买那些即使市场关闭10年你也完全愿意持有的东西。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 38,
@@ -338,8 +368,9 @@
     "quote_cn": "商学院对复杂行为的奖励多于简单行为，但简单行为更有效。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 39,
@@ -348,7 +379,8 @@
     "author": "Niccolo Machiavelli",
     "author_cn": "尼科洛·马基雅维利",
     "title": "Renaissance Political Thinker",
-    "title_cn": "文艺复兴时期政治思想家"
+    "title_cn": "文艺复兴时期政治思想家",
+    "portrait": "niccolo-machiavelli"
   },
   {
     "id": 40,
@@ -357,7 +389,8 @@
     "author": "Albert Einstein",
     "author_cn": "阿尔伯特·爱因斯坦",
     "title": "Nobel Laureate in Physics",
-    "title_cn": "诺贝尔物理学奖得主"
+    "title_cn": "诺贝尔物理学奖得主",
+    "portrait": "albert-einstein"
   },
   {
     "id": 41,
@@ -366,7 +399,8 @@
     "author": "John Bogle",
     "author_cn": "约翰·博格",
     "title": "Founder, Vanguard Group",
-    "title_cn": "先锋集团创始人"
+    "title_cn": "先锋集团创始人",
+    "portrait": "john-bogle"
   },
   {
     "id": 42,
@@ -375,7 +409,8 @@
     "author": "John Bogle",
     "author_cn": "约翰·博格",
     "title": "Founder, Vanguard Group",
-    "title_cn": "先锋集团创始人"
+    "title_cn": "先锋集团创始人",
+    "portrait": "john-bogle"
   },
   {
     "id": 43,
@@ -384,7 +419,8 @@
     "author": "Li Ka-shing",
     "author_cn": "李嘉诚",
     "title": "Founder, CK Hutchison Holdings",
-    "title_cn": "长和实业创始人"
+    "title_cn": "长和实业创始人",
+    "portrait": "li-ka-shing"
   },
   {
     "id": 44,
@@ -393,7 +429,8 @@
     "author": "Li Ka-shing",
     "author_cn": "李嘉诚",
     "title": "Founder, CK Hutchison Holdings",
-    "title_cn": "长和实业创始人"
+    "title_cn": "长和实业创始人",
+    "portrait": "li-ka-shing"
   },
   {
     "id": 45,
@@ -402,7 +439,8 @@
     "author": "Li Ka-shing",
     "author_cn": "李嘉诚",
     "title": "Founder, CK Hutchison Holdings",
-    "title_cn": "长和实业创始人"
+    "title_cn": "长和实业创始人",
+    "portrait": "li-ka-shing"
   },
   {
     "id": 46,
@@ -411,7 +449,8 @@
     "author": "Ren Zhengfei",
     "author_cn": "任正非",
     "title": "Founder, Huawei",
-    "title_cn": "华为创始人"
+    "title_cn": "华为创始人",
+    "portrait": "ren-zhengfei"
   },
   {
     "id": 47,
@@ -420,7 +459,8 @@
     "author": "Ren Zhengfei",
     "author_cn": "任正非",
     "title": "Founder, Huawei",
-    "title_cn": "华为创始人"
+    "title_cn": "华为创始人",
+    "portrait": "ren-zhengfei"
   },
   {
     "id": 48,
@@ -429,7 +469,8 @@
     "author": "Jack Ma",
     "author_cn": "马云",
     "title": "Co-Founder, Alibaba Group",
-    "title_cn": "阿里巴巴集团联合创始人"
+    "title_cn": "阿里巴巴集团联合创始人",
+    "portrait": "jack-ma"
   },
   {
     "id": 49,
@@ -438,7 +479,8 @@
     "author": "Jack Ma",
     "author_cn": "马云",
     "title": "Co-Founder, Alibaba Group",
-    "title_cn": "阿里巴巴集团联合创始人"
+    "title_cn": "阿里巴巴集团联合创始人",
+    "portrait": "jack-ma"
   },
   {
     "id": 50,
@@ -447,7 +489,8 @@
     "author": "Jack Ma",
     "author_cn": "马云",
     "title": "Co-Founder, Alibaba Group",
-    "title_cn": "阿里巴巴集团联合创始人"
+    "title_cn": "阿里巴巴集团联合创始人",
+    "portrait": "jack-ma"
   },
   {
     "id": 51,
@@ -456,7 +499,8 @@
     "author": "Wang Jianlin",
     "author_cn": "王健林",
     "title": "Founder, Wanda Group",
-    "title_cn": "万达集团创始人"
+    "title_cn": "万达集团创始人",
+    "portrait": "wang-jianlin"
   },
   {
     "id": 52,
@@ -465,7 +509,8 @@
     "author": "Wang Jianlin",
     "author_cn": "王健林",
     "title": "Founder, Wanda Group",
-    "title_cn": "万达集团创始人"
+    "title_cn": "万达集团创始人",
+    "portrait": "wang-jianlin"
   },
   {
     "id": 53,
@@ -491,8 +536,9 @@
     "quote_cn": "股市的设计是将钱从活跃者转移到耐心者手中。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 56,
@@ -501,7 +547,8 @@
     "author": "Robert Arnott",
     "author_cn": "罗伯特·阿诺特",
     "title": "Founder, Research Affiliates",
-    "title_cn": "Research Affiliates 创始人"
+    "title_cn": "Research Affiliates 创始人",
+    "portrait": "robert-arnott"
   },
   {
     "id": 57,
@@ -509,8 +556,9 @@
     "quote_cn": "只有当投资者不了解自己在做什么时，才需要广泛分散投资。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 58,
@@ -519,7 +567,8 @@
     "author": "John Maynard Keynes",
     "author_cn": "约翰·梅纳德·凯恩斯",
     "title": "Economist",
-    "title_cn": "经济学家"
+    "title_cn": "经济学家",
+    "portrait": "john-maynard-keynes"
   },
   {
     "id": 59,
@@ -528,7 +577,8 @@
     "author": "Benjamin Graham",
     "author_cn": "本杰明·格雷厄姆",
     "title": "Father of Value Investing",
-    "title_cn": "价值投资之父"
+    "title_cn": "价值投资之父",
+    "portrait": "benjamin-graham"
   },
   {
     "id": 60,
@@ -609,7 +659,8 @@
     "author": "Steve Jobs",
     "author_cn": "史蒂夫·乔布斯",
     "title": "Co-Founder, Apple Inc.",
-    "title_cn": "苹果公司联合创始人"
+    "title_cn": "苹果公司联合创始人",
+    "portrait": "steve-jobs"
   },
   {
     "id": 69,
@@ -618,7 +669,8 @@
     "author": "Steve Jobs",
     "author_cn": "史蒂夫·乔布斯",
     "title": "Co-Founder, Apple Inc.",
-    "title_cn": "苹果公司联合创始人"
+    "title_cn": "苹果公司联合创始人",
+    "portrait": "steve-jobs"
   },
   {
     "id": 70,
@@ -627,7 +679,8 @@
     "author": "Steve Jobs",
     "author_cn": "史蒂夫·乔布斯",
     "title": "Co-Founder, Apple Inc.",
-    "title_cn": "苹果公司联合创始人"
+    "title_cn": "苹果公司联合创始人",
+    "portrait": "steve-jobs"
   },
   {
     "id": 71,
@@ -636,7 +689,8 @@
     "author": "Steve Jobs",
     "author_cn": "史蒂夫·乔布斯",
     "title": "Co-Founder, Apple Inc.",
-    "title_cn": "苹果公司联合创始人"
+    "title_cn": "苹果公司联合创始人",
+    "portrait": "steve-jobs"
   },
   {
     "id": 72,
@@ -645,7 +699,8 @@
     "author": "Steve Jobs",
     "author_cn": "史蒂夫·乔布斯",
     "title": "Co-Founder, Apple Inc.",
-    "title_cn": "苹果公司联合创始人"
+    "title_cn": "苹果公司联合创始人",
+    "portrait": "steve-jobs"
   },
   {
     "id": 73,
@@ -654,7 +709,8 @@
     "author": "Elon Musk",
     "author_cn": "埃隆·马斯克",
     "title": "CEO, Tesla & SpaceX",
-    "title_cn": "特斯拉和SpaceX CEO"
+    "title_cn": "特斯拉和SpaceX CEO",
+    "portrait": "elon-musk"
   },
   {
     "id": 74,
@@ -663,7 +719,8 @@
     "author": "Elon Musk",
     "author_cn": "埃隆·马斯克",
     "title": "CEO, Tesla & SpaceX",
-    "title_cn": "特斯拉和SpaceX CEO"
+    "title_cn": "特斯拉和SpaceX CEO",
+    "portrait": "elon-musk"
   },
   {
     "id": 75,
@@ -672,7 +729,8 @@
     "author": "Elon Musk",
     "author_cn": "埃隆·马斯克",
     "title": "CEO, Tesla & SpaceX",
-    "title_cn": "特斯拉和SpaceX CEO"
+    "title_cn": "特斯拉和SpaceX CEO",
+    "portrait": "elon-musk"
   },
   {
     "id": 76,
@@ -681,7 +739,8 @@
     "author": "Elon Musk",
     "author_cn": "埃隆·马斯克",
     "title": "CEO, Tesla & SpaceX",
-    "title_cn": "特斯拉和SpaceX CEO"
+    "title_cn": "特斯拉和SpaceX CEO",
+    "portrait": "elon-musk"
   },
   {
     "id": 77,
@@ -690,7 +749,8 @@
     "author": "Elon Musk",
     "author_cn": "埃隆·马斯克",
     "title": "CEO, Tesla & SpaceX",
-    "title_cn": "特斯拉和SpaceX CEO"
+    "title_cn": "特斯拉和SpaceX CEO",
+    "portrait": "elon-musk"
   },
   {
     "id": 78,
@@ -699,7 +759,8 @@
     "author": "Jeff Bezos",
     "author_cn": "杰夫·贝佐斯",
     "title": "Founder, Amazon",
-    "title_cn": "亚马逊创始人"
+    "title_cn": "亚马逊创始人",
+    "portrait": "jeff-bezos"
   },
   {
     "id": 79,
@@ -708,7 +769,8 @@
     "author": "Jeff Bezos",
     "author_cn": "杰夫·贝佐斯",
     "title": "Founder, Amazon",
-    "title_cn": "亚马逊创始人"
+    "title_cn": "亚马逊创始人",
+    "portrait": "jeff-bezos"
   },
   {
     "id": 80,
@@ -717,7 +779,8 @@
     "author": "Jeff Bezos",
     "author_cn": "杰夫·贝佐斯",
     "title": "Founder, Amazon",
-    "title_cn": "亚马逊创始人"
+    "title_cn": "亚马逊创始人",
+    "portrait": "jeff-bezos"
   },
   {
     "id": 81,
@@ -726,7 +789,8 @@
     "author": "Jeff Bezos",
     "author_cn": "杰夫·贝佐斯",
     "title": "Founder, Amazon",
-    "title_cn": "亚马逊创始人"
+    "title_cn": "亚马逊创始人",
+    "portrait": "jeff-bezos"
   },
   {
     "id": 82,
@@ -735,7 +799,8 @@
     "author": "Jeff Bezos",
     "author_cn": "杰夫·贝佐斯",
     "title": "Founder, Amazon",
-    "title_cn": "亚马逊创始人"
+    "title_cn": "亚马逊创始人",
+    "portrait": "jeff-bezos"
   },
   {
     "id": 83,
@@ -744,7 +809,8 @@
     "author": "Mark Zuckerberg",
     "author_cn": "马克·扎克伯格",
     "title": "CEO, Meta Platforms",
-    "title_cn": "Meta Platforms CEO"
+    "title_cn": "Meta Platforms CEO",
+    "portrait": "mark-zuckerberg"
   },
   {
     "id": 84,
@@ -753,7 +819,8 @@
     "author": "Mark Zuckerberg",
     "author_cn": "马克·扎克伯格",
     "title": "CEO, Meta Platforms",
-    "title_cn": "Meta Platforms CEO"
+    "title_cn": "Meta Platforms CEO",
+    "portrait": "mark-zuckerberg"
   },
   {
     "id": 85,
@@ -762,7 +829,8 @@
     "author": "Mark Zuckerberg",
     "author_cn": "马克·扎克伯格",
     "title": "CEO, Meta Platforms",
-    "title_cn": "Meta Platforms CEO"
+    "title_cn": "Meta Platforms CEO",
+    "portrait": "mark-zuckerberg"
   },
   {
     "id": 86,
@@ -771,7 +839,8 @@
     "author": "Mark Zuckerberg",
     "author_cn": "马克·扎克伯格",
     "title": "CEO, Meta Platforms",
-    "title_cn": "Meta Platforms CEO"
+    "title_cn": "Meta Platforms CEO",
+    "portrait": "mark-zuckerberg"
   },
   {
     "id": 87,
@@ -780,7 +849,8 @@
     "author": "Cao Dewang",
     "author_cn": "曹德旺",
     "title": "Founder, Fuyao Glass",
-    "title_cn": "福耀玻璃创始人"
+    "title_cn": "福耀玻璃创始人",
+    "portrait": "cao-dewang"
   },
   {
     "id": 88,
@@ -789,7 +859,8 @@
     "author": "Cao Dewang",
     "author_cn": "曹德旺",
     "title": "Founder, Fuyao Glass",
-    "title_cn": "福耀玻璃创始人"
+    "title_cn": "福耀玻璃创始人",
+    "portrait": "cao-dewang"
   },
   {
     "id": 89,
@@ -798,7 +869,8 @@
     "author": "Cao Dewang",
     "author_cn": "曹德旺",
     "title": "Founder, Fuyao Glass",
-    "title_cn": "福耀玻璃创始人"
+    "title_cn": "福耀玻璃创始人",
+    "portrait": "cao-dewang"
   },
   {
     "id": 90,
@@ -806,8 +878,9 @@
     "quote_cn": "今天有人坐在树荫下，是因为很久以前有人种下了一棵树。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 91,
@@ -815,8 +888,9 @@
     "quote_cn": "我不会去跨越7英尺高的横杆，我会找那些1英尺高的横杆跨过去。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 92,
@@ -824,8 +898,9 @@
     "quote_cn": "建立声誉需要20年，毁掉它只需要5分钟。",
     "author": "Warren Buffett",
     "author_cn": "沃伦·巴菲特",
-    "title": "CEO, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦 CEO"
+    "title": "Chairman of Berkshire Hathaway, 1970–2026",
+    "title_cn": "伯克希尔·哈撒韦董事长（1970–2026）",
+    "portrait": "warren-buffett"
   },
   {
     "id": 93,
@@ -834,7 +909,8 @@
     "author": "Charlie Munger",
     "author_cn": "查理·芒格",
     "title": "Vice Chairman, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦副主席"
+    "title_cn": "伯克希尔·哈撒韦副主席",
+    "portrait": "charlie-munger"
   },
   {
     "id": 94,
@@ -843,7 +919,8 @@
     "author": "Charlie Munger",
     "author_cn": "查理·芒格",
     "title": "Vice Chairman, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦副主席"
+    "title_cn": "伯克希尔·哈撒韦副主席",
+    "portrait": "charlie-munger"
   },
   {
     "id": 95,
@@ -852,7 +929,8 @@
     "author": "Charlie Munger",
     "author_cn": "查理·芒格",
     "title": "Vice Chairman, Berkshire Hathaway",
-    "title_cn": "伯克希尔·哈撒韦副主席"
+    "title_cn": "伯克希尔·哈撒韦副主席",
+    "portrait": "charlie-munger"
   },
   {
     "id": 96,
@@ -861,7 +939,8 @@
     "author": "Ray Dalio",
     "author_cn": "瑞·达利欧",
     "title": "Founder, Bridgewater Associates",
-    "title_cn": "桥水基金创始人"
+    "title_cn": "桥水基金创始人",
+    "portrait": "ray-dalio"
   },
   {
     "id": 97,
@@ -870,7 +949,8 @@
     "author": "Ray Dalio",
     "author_cn": "瑞·达利欧",
     "title": "Founder, Bridgewater Associates",
-    "title_cn": "桥水基金创始人"
+    "title_cn": "桥水基金创始人",
+    "portrait": "ray-dalio"
   },
   {
     "id": 98,
@@ -879,7 +959,8 @@
     "author": "George Soros",
     "author_cn": "乔治·索罗斯",
     "title": "Founder, Soros Fund Management",
-    "title_cn": "索罗斯基金管理公司创始人"
+    "title_cn": "索罗斯基金管理公司创始人",
+    "portrait": "george-soros"
   },
   {
     "id": 99,
@@ -888,7 +969,8 @@
     "author": "George Soros",
     "author_cn": "乔治·索罗斯",
     "title": "Founder, Soros Fund Management",
-    "title_cn": "索罗斯基金管理公司创始人"
+    "title_cn": "索罗斯基金管理公司创始人",
+    "portrait": "george-soros"
   },
   {
     "id": 100,
@@ -897,7 +979,8 @@
     "author": "Howard Marks",
     "author_cn": "霍华德·马克斯",
     "title": "Co-Founder, Oaktree Capital",
-    "title_cn": "橡树资本联合创始人"
+    "title_cn": "橡树资本联合创始人",
+    "portrait": "howard-marks"
   },
   {
     "id": 101,
@@ -906,7 +989,8 @@
     "author": "Howard Marks",
     "author_cn": "霍华德·马克斯",
     "title": "Co-Founder, Oaktree Capital",
-    "title_cn": "橡树资本联合创始人"
+    "title_cn": "橡树资本联合创始人",
+    "portrait": "howard-marks"
   },
   {
     "id": 102,
@@ -933,7 +1017,8 @@
     "author": "Li Ka-shing",
     "author_cn": "李嘉诚",
     "title": "Founder, CK Hutchison Holdings",
-    "title_cn": "长和实业创始人"
+    "title_cn": "长和实业创始人",
+    "portrait": "li-ka-shing"
   },
   {
     "id": 105,
@@ -942,7 +1027,8 @@
     "author": "Li Ka-shing",
     "author_cn": "李嘉诚",
     "title": "Founder, CK Hutchison Holdings",
-    "title_cn": "长和实业创始人"
+    "title_cn": "长和实业创始人",
+    "portrait": "li-ka-shing"
   },
   {
     "id": 106,
@@ -951,7 +1037,8 @@
     "author": "Jack Ma",
     "author_cn": "马云",
     "title": "Co-Founder, Alibaba Group",
-    "title_cn": "阿里巴巴集团联合创始人"
+    "title_cn": "阿里巴巴集团联合创始人",
+    "portrait": "jack-ma"
   },
   {
     "id": 107,
@@ -960,7 +1047,8 @@
     "author": "Jack Ma",
     "author_cn": "马云",
     "title": "Co-Founder, Alibaba Group",
-    "title_cn": "阿里巴巴集团联合创始人"
+    "title_cn": "阿里巴巴集团联合创始人",
+    "portrait": "jack-ma"
   },
   {
     "id": 108,
@@ -987,7 +1075,8 @@
     "author": "Ren Zhengfei",
     "author_cn": "任正非",
     "title": "Founder, Huawei",
-    "title_cn": "华为创始人"
+    "title_cn": "华为创始人",
+    "portrait": "ren-zhengfei"
   },
   {
     "id": 111,
@@ -996,7 +1085,8 @@
     "author": "Ren Zhengfei",
     "author_cn": "任正非",
     "title": "Founder, Huawei",
-    "title_cn": "华为创始人"
+    "title_cn": "华为创始人",
+    "portrait": "ren-zhengfei"
   },
   {
     "id": 112,
@@ -1005,7 +1095,8 @@
     "author": "Mark Twain",
     "author_cn": "马克·吐温",
     "title": "Author & Investor",
-    "title_cn": "作家和投资者"
+    "title_cn": "作家和投资者",
+    "portrait": "mark-twain"
   },
   {
     "id": 113,
@@ -1014,7 +1105,8 @@
     "author": "Benjamin Graham",
     "author_cn": "本杰明·格雷厄姆",
     "title": "Father of Value Investing",
-    "title_cn": "价值投资之父"
+    "title_cn": "价值投资之父",
+    "portrait": "benjamin-graham"
   },
   {
     "id": 114,
@@ -1032,7 +1124,8 @@
     "author": "Mark Twain",
     "author_cn": "马克·吐温",
     "title": "Author & Investor",
-    "title_cn": "作家和投资者"
+    "title_cn": "作家和投资者",
+    "portrait": "mark-twain"
   },
   {
     "id": 116,
@@ -1041,6 +1134,7 @@
     "author": "Mark Twain",
     "author_cn": "马克·吐温",
     "title": "Author & Investor",
-    "title_cn": "作家和投资者"
+    "title_cn": "作家和投资者",
+    "portrait": "mark-twain"
   }
 ]
