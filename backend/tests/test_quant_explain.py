@@ -64,14 +64,25 @@ def test_the_newer_cards_reach_the_reading_only_when_their_blocks_are_there():
            "costs": {"per_trade_pct": {"assumed": 0.1, "with_conversion": 1.6}, "model": {"dev": 1.73, "holdout": 1.61},
                      "trend": {"dev": 2.0, "holdout": 2.2}},
            "size_test": {"trial": 38, "passed": False, "current": {"tracking_error": 7.72}, "matched": {"tracking_error": 4.57}}}
-    bet, sure, cost, trial = qe.desk_facts(sig)
-    assert "34.8% of its money in its 10 largest" in bet and "hold 0 of them" in bet and "within about 13 points" in bet
+    bet, sure, cost = qe.desk_facts(sig)                             # the one-off trial stays on its card
+    assert "34.8% of its money in its 10 largest" in bet and "hold none of them" in bet and "within about 13 points" in bet
+    assert "about two thirds of the time" in bet
     assert "+4.9 points a year" in sure and "from -3.2 to +13.0" in sure and "about 72 years" in sure
     assert "assume 0.1% a trade" in cost and "another 1.5% each time" in cost and "1.6 to 1.7 more points" in cost and "2.0 to 2.2 more" in cost
-    assert "trial 38" in trial and "41% smaller" in trial and "NOT adopted" in trial
     text = qe.facts(sig)
     assert text.index("What the model's top 50 bet on") < text.index("Tested results") < text.index("How sure the record is")
-    ok = _sections(False, " The picks hold 0 of the index's 10 largest companies; a conversion fee takes 1.6 to 1.7 points a year.")
+    ok = _sections(False, " The picks hold none of the index's 10 largest companies; a conversion fee takes 1.6 to 1.7 points a year.")
     assert qe.generate(sig, client=_client({"zh": _sections(True), "en": ok}))
     assert qe.generate(SIG, client=_client({"zh": _sections(True), "en": ok})) is None      # those numbers are not in the old file
-    assert qe.cache_key(sig).startswith("v9:")
+    assert qe.cache_key(sig).startswith("v10:")
+
+
+def test_a_section_that_runs_over_is_asked_for_again_not_cut_mid_sentence():
+    long = _sections(False, " The trend rule says hold cash." * 60)                  # about 1900 characters
+    assert len(long[0]["body"]) > qe.MAX_BODY
+    assert qe.generate(SIG, client=_client({"zh": _sections(True), "en": long})) is None
+    fits = _sections(False, " The trend rule says hold cash." * 40)                  # about 1300: kept whole
+    out = qe.generate(SIG, client=_client({"zh": _sections(True), "en": fits}))
+    assert out and out["en"][0]["body"] == fits[0]["body"]
+    titled = [{"title": "T" * (qe.MAX_TITLE + 1), "body": "The index is 5.5% below its average."}] * 5
+    assert qe.generate(SIG, client=_client({"zh": _sections(True), "en": titled})) is None

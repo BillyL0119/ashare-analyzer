@@ -45,7 +45,7 @@ FACTOR_PLAIN = {
 
 
 def cache_key(sig: dict) -> str:
-    return f"v9:{sig.get('as_of')}:{sig.get('generated_at')}"
+    return f"v10:{sig.get('as_of')}:{sig.get('generated_at')}"
 
 
 def risk_facts(sig: dict) -> list:
@@ -80,15 +80,17 @@ def risk_facts(sig: dict) -> list:
 
 
 def desk_facts(sig: dict) -> list:
-    """The exposure, evidence and cost cards and the one-off size test, in words (each only when its block is there)."""
+    """The exposure, evidence and cost cards in words (each only when its block is there). The one-off size test
+    stays on its card: the weekly reading is about what the screen says now."""
     out = []
     ex, ev, v = sig.get("exposure") or {}, sig.get("evidence") or {}, sig.get("validation") or {}
     g, risk = ex.get("giants") or {}, ex.get("risk") or {}
     if g.get("index_weight") is not None and g.get("held") is not None and risk.get("tracking_error"):
         te = risk["tracking_error"] * (risk.get("bias") or 1)
         out.append(f"What the model's top 50 bet on: the index keeps {g['index_weight']:.1f}% of its money in its 10 largest "
-                   f"companies and the top 50 hold {g['held']} of them. With bets like this the basket's yearly return is "
-                   f"expected to land within about {te:.0f} points of the index's in two years out of three, above or below.")
+                   f"companies and the top 50 hold {g['held'] or 'none'} of them. With bets like this the basket's yearly "
+                   f"return is expected to land within about {te:.0f} points of the index's about two thirds of the time "
+                   "(above or below), and further away the rest of the time.")
     hold = (ev.get("periods") or {}).get("holdout") or {}
     gap = ((v.get("holdout") or {}).get("model (step E)") or {}).get("vs_cap_weight")
     if gap is not None and hold.get("half_width_95"):
@@ -108,14 +110,6 @@ def desk_facts(sig: dict) -> list:
                    + (f", and the monthly trend rule about {min(tr['dev'], tr['holdout']):.1f} to {max(tr['dev'], tr['holdout']):.1f} more"
                       if tr.get("dev") is not None and tr.get("holdout") is not None else "")
                    + ". An account without a per-trade conversion fee is not affected.")
-    st = sig.get("size_test") or {}
-    cur, mat = st.get("current") or {}, st.get("matched") or {}
-    if cur.get("tracking_error") and mat.get("tracking_error") and st.get("passed") is False and st.get("trial"):
-        cut = (1 - mat["tracking_error"] / cur["tracking_error"]) * 100
-        out.append(f"A basket built not to bet on company size was tested once (trial {st['trial']}, with the conditions written "
-                   f"before the run): its gap to the index was {cut:.0f}% smaller and its return could not be told apart from "
-                   "the current rule's, but it failed one of the conditions set in advance (it fell short once every trade "
-                   "pays a conversion fee), so it was NOT adopted and the rule is unchanged.")
     return out
 
 
@@ -241,6 +235,9 @@ SYSTEM = (
 )
 
 
+MAX_TITLE, MAX_BODY = 80, 1600          # characters; the longest section (the ten picks with their names) runs to about 1200
+
+
 def _clean(sections, cjk: bool, allowed: set):
     if not isinstance(sections, list) or not 3 <= len(sections) <= 7:
         return None
@@ -258,7 +255,9 @@ def _clean(sections, cjk: bool, allowed: set):
             return None
         if {n.replace(",", "") for n in _NUM.findall(text)} - allowed:
             return None
-        out.append({"title": title[:60], "body": body[:900]})
+        if len(title) > MAX_TITLE or len(body) > MAX_BODY:        # never cut mid-sentence: ask again instead
+            return None
+        out.append({"title": title, "body": body})
     return out
 
 
@@ -291,7 +290,7 @@ def generate(sig: dict, client=None):
             from openai import OpenAI
             client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com", timeout=90, max_retries=0)
         resp = client.chat.completions.create(
-            model="deepseek-chat", max_tokens=2200, temperature=0.2, response_format={"type": "json_object"},
+            model="deepseek-chat", max_tokens=3200, temperature=0.2, response_format={"type": "json_object"},
             messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}])
         raw = json.loads(resp.choices[0].message.content or "{}")
     except Exception as e:
