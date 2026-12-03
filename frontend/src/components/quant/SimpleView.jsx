@@ -75,7 +75,7 @@ export default function SimpleView({ d, lang }) {
       </section>
 
       {d.portfolio_risk && <PortfolioRisk data={d.portfolio_risk} lang={zh ? 'zh' : 'en'} kind="model" />}
-      <Exposure data={d.exposure} lang={zh ? 'zh' : 'en'} />
+      <Exposure data={d.exposure} lang={zh ? 'zh' : 'en'} test={d.size_test} />
 
       <section className="qp-card" aria-label={L.howTitle}>
         <div className="qp-head"><div>

@@ -45,7 +45,7 @@ FACTOR_PLAIN = {
 
 
 def cache_key(sig: dict) -> str:
-    return f"v8:{sig.get('as_of')}:{sig.get('generated_at')}"
+    return f"v9:{sig.get('as_of')}:{sig.get('generated_at')}"
 
 
 def risk_facts(sig: dict) -> list:
@@ -76,6 +76,46 @@ def risk_facts(sig: dict) -> list:
                    f"t-statistic of 2): the 50/200-day moving-average crossover (t {f['ma_trend']['ic_t']:.1f}) and the "
                    f"pairs-trading spread against the closest same-sector stock (t {f['pair_cheap']['ic_t']:.1f}). They are "
                    "shown beside a stock's rating as information only.")
+    return out
+
+
+def desk_facts(sig: dict) -> list:
+    """The exposure, evidence and cost cards and the one-off size test, in words (each only when its block is there)."""
+    out = []
+    ex, ev, v = sig.get("exposure") or {}, sig.get("evidence") or {}, sig.get("validation") or {}
+    g, risk = ex.get("giants") or {}, ex.get("risk") or {}
+    if g.get("index_weight") is not None and g.get("held") is not None and risk.get("tracking_error"):
+        te = risk["tracking_error"] * (risk.get("bias") or 1)
+        out.append(f"What the model's top 50 bet on: the index keeps {g['index_weight']:.1f}% of its money in its 10 largest "
+                   f"companies and the top 50 hold {g['held']} of them. With bets like this the basket's yearly return is "
+                   f"expected to land within about {te:.0f} points of the index's in two years out of three, above or below.")
+    hold = (ev.get("periods") or {}).get("holdout") or {}
+    gap = ((v.get("holdout") or {}).get("model (step E)") or {}).get("vs_cap_weight")
+    if gap is not None and hold.get("half_width_95"):
+        years = next((y.get("years") for y in ev.get("years_to_know") or [] if y.get("edge") == 2), None)
+        out.append(f"How sure the record is: the stock model's {gap:+.1f} points a year over the index since November 2020 comes "
+                   f"from so few years that anything from {gap - hold['half_width_95']:+.1f} to {gap + hold['half_width_95']:+.1f} "
+                   "points a year fits the record, and that range includes no edge at all."
+                   + (f" If the true edge were 2 points a year it would take about {years:.0f} years of record to tell it from "
+                      "luck, so a few live years cannot prove the rule works; they can only show a clear failure." if years else ""))
+    c = sig.get("costs") or {}
+    per, m, tr = c.get("per_trade_pct") or {}, c.get("model") or {}, c.get("trend") or {}
+    if per.get("assumed") is not None and per.get("with_conversion") and m.get("dev") is not None and m.get("holdout") is not None:
+        lo, hi = sorted((m["dev"], m["holdout"]))
+        out.append(f"Costs: the tests assume {per['assumed']:.1f}% a trade. In an account that converts currency on every US "
+                   f"trade (another {per['with_conversion'] - per['assumed']:.1f}% each time) the stock model gives up about "
+                   f"{lo:.1f} to {hi:.1f} more points a year"
+                   + (f", and the monthly trend rule about {min(tr['dev'], tr['holdout']):.1f} to {max(tr['dev'], tr['holdout']):.1f} more"
+                      if tr.get("dev") is not None and tr.get("holdout") is not None else "")
+                   + ". An account without a per-trade conversion fee is not affected.")
+    st = sig.get("size_test") or {}
+    cur, mat = st.get("current") or {}, st.get("matched") or {}
+    if cur.get("tracking_error") and mat.get("tracking_error") and st.get("passed") is False and st.get("trial"):
+        cut = (1 - mat["tracking_error"] / cur["tracking_error"]) * 100
+        out.append(f"A basket built not to bet on company size was tested once (trial {st['trial']}, with the conditions written "
+                   f"before the run): its gap to the index was {cut:.0f}% smaller and its return could not be told apart from "
+                   "the current rule's, but it failed one of the conditions set in advance (it fell short once every trade "
+                   "pays a conversion fee), so it was NOT adopted and the rule is unchanged.")
     return out
 
 
@@ -121,6 +161,8 @@ def facts(sig: dict) -> str:
     lines.append(f"The first {TOP_LISTED} by the model rule: "
                  + "; ".join(f"#{r['rank']} {r['ticker']} ({r['name']}, {r['sector']})" for r in top[:TOP_LISTED]) + ".")
     lines += risk_facts(sig)
+    extra = desk_facts(sig)
+    lines += extra[:1]                                   # what the basket bets on belongs with the picks
     if v:
         cash = "cash earns the 3-month Treasury bill rate" if "T-bill" in str(v.get("cash")) else "cash earns 0"
         lines.append(f"Tested results (after trading costs, {cash}). Development period {v['dev_period']} and the "
@@ -164,10 +206,11 @@ def facts(sig: dict) -> str:
                      if not t["above"] else
                      "So right now: the trend rule says stay invested, so both the stock model and the combined way "
                      "hold stocks next month.")
+    lines += extra[1:]
     live = sig.get("live")
     if live:
-        lines.append(f"Live tracking of these rules started on {live['started']}; results need one to three years "
-                     "before they mean anything.")
+        lines.append(f"Live tracking of these rules started on {live['started']}; a few years of it can show a clear "
+                     "failure of the rule, not prove that it works.")
     lines.append("Worst drawdown means the biggest fall from a high point to a later low.")
     return "\n".join(lines)
 
@@ -181,14 +224,17 @@ SYSTEM = (
     "stock model's edge was small and could be luck. Plain words, short sentences, no jargon left unexplained. "
     "Write 5 short sections, in this order: (1) the market now and what the trend rule says; (2) what the model rule "
     "picks now: name the first tickers given with their company names and say in one sentence what the ranking "
-    "favours, and if a short-interest fact is given, one sentence on how many picks are heavily shorted and what that "
-    "means for risk; (3) the ways to use them and what each says right now (use the 'So right now' fact); (4) what the "
-    "tests showed: for each way give only the last-six-years return per year and worst drawdown, one line each, then "
-    "one sentence that the stock model's edge could be luck and one that the trend rule mainly cuts big falls; "
+    "favours, if a 'What the model's top 50 bet on' fact is given, one sentence on how many of the index's largest "
+    "companies the picks hold and how far from the index a year can land, and if a short-interest fact is given, one "
+    "sentence on how many picks are heavily shorted and what that means for risk; (3) the ways to use them and what "
+    "each says right now (use the 'So right now' fact); (4) what the tests showed: for each way give only the "
+    "last-six-years return per year and worst drawdown, one line each, then one sentence that the stock model's edge "
+    "could be luck (use the 'How sure the record is' range if given), one that the trend rule mainly cuts big falls, "
+    "and, if a 'Costs' fact is given, one on what a conversion fee on every trade takes; "
     "(5) questions he should answer for himself before investing (how big a fall he can stand, how long he can "
     "wait, how much he can afford to lose); if a 'Simulated risk' fact is given, open this section with the simulated "
     "one-year bad case and deepest drop and, if given, the 2008 figure, so he can hold them against the fall he can "
-    "stand, and say it is a simulation, not a forecast. Each section at most 5 sentences. Keep every number exactly "
+    "stand, and say it is a simulation, not a forecast. Each section at most 6 sentences. Keep every number exactly "
     "as in the facts. "
     'Return JSON only: {"zh": [{"title": "...", "body": "..."}, ...5 items in Simplified Chinese], '
     '"en": [{"title": "...", "body": "..."}, ...the same 5 in English]}'

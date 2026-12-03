@@ -18,6 +18,8 @@ What goes in (derived numbers only, never raw Sharadar rows; the page is admin-o
                have to be, how bad "normal" got, and where the past gap to the index came from (fixed numbers)
   monitor      research/signal_monitor.py: the published ranking against what the stocks then did, from the weekly
                archive (research/archive.py)
+  size_test    research/size_study.py: trial 38, a basket without the bet on company size (tested once, not adopted)
+  costs        research/broker_cost.py: what a currency conversion fee on every trade takes from the two rules
 tools/quant_publish.py then runs research/quality_gate.py on the file (it adds `quality`) before anything is uploaded.
 """
 import json
@@ -53,6 +55,61 @@ def load_report(name):
         with open(os.path.join(REPORTS, name)) as fh:
             return json.load(fh)
     except (OSError, ValueError):
+        return None
+
+
+def size_test(val=None):
+    """Trial 38 (research/size_study.py): the one-off test of a basket without the bet on company size. Fixed numbers
+    for the exposure card; the basket it would hold is not passed on, because it was not adopted. val = the
+    validation block: its figure for the same rule over the same years comes from an earlier data download, and the
+    card says so where the two stand on one page."""
+    s = load_report("size_study.json")
+    if not s:
+        return None
+    try:
+        from research.size_study import DROP_SLACK, NEED_TE_CUT, RETURN_SLACK
+
+        def path(x):
+            return {"cagr": x["cagr"], "tracking_error": x["tracking_error"], "max_drawdown": x["max_drawdown"],
+                    "deepest_behind": x["relative_drawdown"]["depth"], "behind_36m": x["rolling"]["36"]["behind_pct"],
+                    "turnover": x.get("one_way_turnover_per_year")}
+        out = {"ran_at": s["ran_at"][:10], "trial": s["trial"], "period": s["period"], "passed": bool(s["passed"]),
+                "groups": s["candidate"]["groups"], "per_group": s["candidate"]["per_group"],
+                "index": s["index"], "current": path(s["current"]), "matched": path(s["matched"]),
+                "mix": {**path(s["mix"]), "share_in_basket": s["mix"]["share_in_basket"]},
+                "at_broker_cost": {k: s["at_broker_cost"][k] for k in ("current", "matched", "mix")},
+                "rule": [{"key": k, "ok": bool(x["ok"])} for k, x in zip(("te", "return", "behind", "drop"), s["rule"])],
+                "limits": {"te_cut": NEED_TE_CUT * 100, "return_slack": RETURN_SLACK, "drop_slack": DROP_SLACK},
+                "returns_apart": s["returns_apart"],
+                "size_exposure": {k: s["risk_model_view"][k]["size_exposure"] for k in ("current", "matched")},
+                "today": {"names": s["today"]["names"], "tracking_error": (s["today"].get("risk") or {}).get("tracking_error")}}
+        audited = ((val or {}).get("dev") or {}).get("model (step E)") or {}
+        if isinstance(audited.get("cagr"), (int, float)) and (val or {}).get("audited_at"):
+            out["audited"] = {"cagr": audited["cagr"], "at": val["audited_at"]}
+        return out
+    except (KeyError, TypeError, ImportError) as e:
+        print("size test block skipped:", repr(e)[:200])
+        return None
+
+
+def costs():
+    """What a currency conversion fee on every trade takes from the desk's two rules (research/broker_cost.py,
+    fixed numbers): points a year lost against the 10 bp the back-tests assume."""
+    b = load_report("broker_cost.json")
+    if not b:
+        return None
+    try:
+        m, t, per = b["model_E"], b["trend_split"], b["costs_per_one_way_trade"]
+        return {"measured_at": b["ran_at"][:10],
+                "per_trade_pct": {"assumed": r(per["usd"] * 100, 2), "with_conversion": r(per["cad"] * 100, 2)},
+                "model": {"turnover": m["one_way_turnover_per_year_pct"],
+                          "dev": r(m["dev"]["usd"]["cagr"] - m["dev"]["cad"]["cagr"], 2),
+                          "holdout": r(m["holdout"]["usd"]["cagr"] - m["holdout"]["cad"]["cagr"], 2)},
+                "trend": {"switched_per_year": t["holdout"]["switched_per_year"],
+                          "dev": r(t["dev"]["usd"][0] - t["dev"]["cad"][0], 2),
+                          "holdout": r(t["holdout"]["usd"][0] - t["holdout"]["cad"][0], 2)}}
+    except (KeyError, TypeError, IndexError) as e:
+        print("cost block skipped:", repr(e)[:200])
         return None
 
 
@@ -271,6 +328,7 @@ def build():
         factor_rec[f] = {"family": FACTORS[f][1], "description": FACTORS[f][2], "weight_ic": r(chosen[f], 4),
                          "all": b.summary(), "2000_2012": b.summary(until=20130101), "2013_now": b.summary(since=20130101)}
 
+    val = validation()
     return {
         "as_of": as_of,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -290,7 +348,7 @@ def build():
         "unrated": unrated,
         "factors": factor_rec,
         "portfolio": report,
-        "validation": validation(),
+        "validation": val,
         "rating": load_report("rating_study.json"),
         "portfolio_risk": risk,
         "timing": load_report("timing_study.json"),
@@ -298,6 +356,8 @@ def build():
         "exposure": exposure,
         "evidence": evidence,
         "monitor": monitor,
+        "size_test": size_test(val),
+        "costs": costs(),
         "short_interest": {"settlement_date": short_date, "high_pct": SHORT_HIGH_PCT,
                            "source": "FINRA equity short interest (public), counted 14 days after settlement"},
     }

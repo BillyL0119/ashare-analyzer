@@ -54,3 +54,24 @@ def test_promise_is_rejected():
 
 def test_wrong_language_is_rejected():
     assert qe.generate(SIG, client=_client({"zh": _sections(False), "en": _sections(False)})) is None
+
+
+def test_the_newer_cards_reach_the_reading_only_when_their_blocks_are_there():
+    assert qe.desk_facts(SIG) == []                                  # an older file: nothing added, nothing breaks
+    sig = {**SIG,
+           "exposure": {"giants": {"index_weight": 34.8, "held": 0}, "risk": {"tracking_error": 12.2, "bias": 1.1}},
+           "evidence": {"periods": {"holdout": {"half_width_95": 8.12}}, "years_to_know": [{"edge": 1.0, "years": 288.0}, {"edge": 2.0, "years": 72.0}]},
+           "costs": {"per_trade_pct": {"assumed": 0.1, "with_conversion": 1.6}, "model": {"dev": 1.73, "holdout": 1.61},
+                     "trend": {"dev": 2.0, "holdout": 2.2}},
+           "size_test": {"trial": 38, "passed": False, "current": {"tracking_error": 7.72}, "matched": {"tracking_error": 4.57}}}
+    bet, sure, cost, trial = qe.desk_facts(sig)
+    assert "34.8% of its money in its 10 largest" in bet and "hold 0 of them" in bet and "within about 13 points" in bet
+    assert "+4.9 points a year" in sure and "from -3.2 to +13.0" in sure and "about 72 years" in sure
+    assert "assume 0.1% a trade" in cost and "another 1.5% each time" in cost and "1.6 to 1.7 more points" in cost and "2.0 to 2.2 more" in cost
+    assert "trial 38" in trial and "41% smaller" in trial and "NOT adopted" in trial
+    text = qe.facts(sig)
+    assert text.index("What the model's top 50 bet on") < text.index("Tested results") < text.index("How sure the record is")
+    ok = _sections(False, " The picks hold 0 of the index's 10 largest companies; a conversion fee takes 1.6 to 1.7 points a year.")
+    assert qe.generate(sig, client=_client({"zh": _sections(True), "en": ok}))
+    assert qe.generate(SIG, client=_client({"zh": _sections(True), "en": ok})) is None      # those numbers are not in the old file
+    assert qe.cache_key(sig).startswith("v9:")

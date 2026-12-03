@@ -29,12 +29,10 @@ import os
 import sys
 from datetime import date
 
-import numpy as np
-
 from research.signal_monitor import spearman
 
 DATA = os.path.join(os.path.dirname(__file__), "..", "data", "quant")
-BLOCKS = ("ranking", "trend", "validation", "rating", "portfolio_risk", "live", "exposure", "evidence")
+BLOCKS = ("ranking", "trend", "validation", "rating", "portfolio_risk", "live", "exposure", "evidence", "size_test", "costs")
 WINDOW_DAYS = 14
 
 

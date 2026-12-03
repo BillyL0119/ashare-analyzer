@@ -54,6 +54,22 @@ predicted tracking error today (a risk forecast: no returns are involved).
 Machinery, checked without looking at the candidate: with one group of 50 the code below must reproduce the
 audited path of the current rule month for month (asserted in the run, and on made-up data in
 tests/test_size_study.py).
+
+RESULT (2026-12-02, the one run; the rule above was committed first, 5bb441a): NOT ADOPTED. The current rule stays.
+  10 bp     current 9.63%/yr, tracking error 7.72, deepest fall behind the index -40.4%, worst drop -57.4%
+            size-matched 9.82, 4.57, -18.9%, -52.9%          mix (59.2% in the basket) 9.50, 4.57, -26.0%, -54.8%
+            index 9.10, worst drop -51.7%
+  160 bp    current 7.90, size-matched 7.87, mix 8.47
+  1 PASS    tracking error 41% lower
+  2 FAIL    against the mix: +0.32 a year at 10 bp, -0.60 at 160 bp (the limit was -0.5). More trading (60% of the
+            basket a year against 53%) on all of the money, where the mix trades 59% of it, costs more than the
+            candidate gives back once every trade pays the conversion fee
+  3 PASS    deepest fall behind the index -18.9% against the mix's -26.0%
+  4 PASS    worst drop -52.9% against -57.4%
+  The construction did what it was built for (size exposure -1.05 -> -0.03; 16.0% of the money in the index's ten
+  largest against 1.6%, the index itself 17.3%), and at 10 bp it would have met all four. The written rule asked
+  for both costs. Return differences are noise either way (size-matched minus current t -0.33, minus the mix t 0.11).
+  Nothing here may be re-run with another cost, group count or threshold.
 """
 import json
 import math

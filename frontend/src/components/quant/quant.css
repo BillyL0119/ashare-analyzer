@@ -194,6 +194,8 @@
 .dk-bar { position: relative; display: block; width: 160px; height: 8px; }
 .dk-bar::before { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--border-primary); }
 .dk-bar i { position: absolute; top: 0; bottom: 0; background: var(--accent-blue); border-radius: 2px; }
+.dk-table td.dk-fail { font-weight: 600; color: #d9a441; }
+:root[data-theme="light"] .dk-table td.dk-fail { color: #a16207; }
 .dk-quality { margin-top: 2px; }
 .dk-quality.is-warn { color: #d9a441; }
 :root[data-theme="light"] .dk-quality.is-warn { color: #a16207; }

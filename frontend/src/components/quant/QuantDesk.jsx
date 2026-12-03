@@ -586,7 +586,7 @@ export default function QuantDesk({ lang, onOpenAuth }) {
       </section>
 
       {d.portfolio_risk && <PortfolioRisk data={d.portfolio_risk} lang={lang} kind="model" />}
-      <Exposure data={d.exposure} lang={lang} detail evidence={d.evidence} />
+      <Exposure data={d.exposure} lang={lang} detail evidence={d.evidence} test={d.size_test} />
       <Ranking d={d} L={L} F={F} zh={lang === 'zh'} />
       {d.live && <Live live={d.live} L={L} />}
       {d.validation && <Validation v={d.validation} L={L} />}

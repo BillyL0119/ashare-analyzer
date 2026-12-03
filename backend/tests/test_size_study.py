@@ -134,3 +134,52 @@ def test_the_rule_is_judged_as_written():
     assert [x["ok"] for x in S.judge(cur, {**mat, "max_drawdown": -60.1}, mix, {"matched": 8.0, "mix": 8.3})][3] is False
     assert [x["ok"] for x in S.judge(cur, {**mat, "max_drawdown": -60.0}, mix, {"matched": 8.0, "mix": 8.3})][3] is True
     assert S.mix_share(5.0, 8.0) == 0.625 and S.mix_share(9.0, 8.0) == 1.0
+
+
+def test_the_desk_gets_the_result_but_not_the_basket_that_was_not_adopted(monkeypatch):
+    from research import signals as sg
+    path = {"cagr": 9.6, "tracking_error": 7.7, "max_drawdown": -57.4, "relative_drawdown": {"depth": -40.4},
+            "rolling": {"36": {"behind_pct": 34.0}}, "one_way_turnover_per_year": 53.0}
+    report = {"ran_at": "2026-12-02 19:08", "trial": 38, "period": "2005-01 .. 2020-10", "passed": False,
+              "candidate": {"groups": 5, "per_group": 10, "keep_pct": 0.3}, "index": {"cagr": 9.1, "max_drawdown": -51.7},
+              "current": path, "matched": {**path, "tracking_error": 4.6}, "mix": {**path, "one_way_turnover_per_year": None, "share_in_basket": 59.2},
+              "at_broker_cost": {"current": 7.9, "matched": 7.87, "mix": 8.47, "matched_turnover": 59.6},
+              "rule": [{"name": "a", "ok": True}, {"name": "b", "ok": False}, {"name": "c", "ok": True}, {"name": "d", "ok": True}],
+              "returns_apart": {"matched_vs_current": {"per_year": -0.45, "t": -0.33}, "matched_vs_mix": {"per_year": 0.1, "t": 0.11}},
+              "risk_model_view": {"current": {"size_exposure": -1.05}, "matched": {"size_exposure": -0.03}},
+              "today": {"names": 42, "groups": [{"group": 1, "held": ["AAA", "BBB"]}], "risk": {"tracking_error": 5.7}}}
+    monkeypatch.setattr(sg, "load_report", lambda name: report if name == "size_study.json" else None)
+    out = sg.size_test()
+    assert out["passed"] is False and out["trial"] == 38 and out["ran_at"] == "2026-12-02"
+    assert [x["key"] for x in out["rule"]] == ["te", "return", "behind", "drop"] and [x["ok"] for x in out["rule"]] == [True, False, True, True]
+    assert out["limits"] == {"te_cut": 25.0, "return_slack": 0.5, "drop_slack": 2.0}
+    assert out["mix"]["share_in_basket"] == 59.2 and out["current"]["deepest_behind"] == -40.4 and out["matched"]["tracking_error"] == 4.6
+    assert out["today"] == {"names": 42, "tracking_error": 5.7}
+    assert "AAA" not in str(out) and "groups" not in out["today"]                 # no list of what it would hold
+    # the validation table's figure for the same rule (an earlier data download) rides along, so the card can say why
+    # two tables on one page differ; without an audited table there is nothing to explain
+    assert "audited" not in out
+    val = {"audited_at": "2026-11-24", "dev": {"model (step E)": {"cagr": 9.23}}}
+    assert sg.size_test(val)["audited"] == {"cagr": 9.23, "at": "2026-11-24"}
+    assert "audited" not in sg.size_test({"dev": {"model (step E)": {"cagr": 9.23}}})
+    assert "audited" not in sg.size_test({"audited_at": "2026-11-24", "dev": {}})
+    monkeypatch.setattr(sg, "load_report", lambda name: {"trial": 38})            # a damaged report: no block, no crash
+    assert sg.size_test() is None
+    monkeypatch.setattr(sg, "load_report", lambda name: None)
+    assert sg.size_test() is None and sg.costs() is None
+
+
+def test_the_cost_block_is_the_points_lost_to_a_conversion_fee(monkeypatch):
+    from research import signals as sg
+    report = {"ran_at": "2026-12-01 01:15", "costs_per_one_way_trade": {"usd": 0.001, "cad": 0.016},
+              "trend_split": {"dev": {"usd": [8.2, -20.0], "cad": [6.2, -21.4]},
+                              "holdout": {"switched_per_year": 1.36, "usd": [11.5, -15.6], "cad": [9.3, -19.5]}},
+              "model_E": {"dev": {"usd": {"cagr": 9.63}, "cad": {"cagr": 7.9}},
+                          "holdout": {"usd": {"cagr": 19.2}, "cad": {"cagr": 17.59}}, "one_way_turnover_per_year_pct": 51.4}}
+    monkeypatch.setattr(sg, "load_report", lambda name: report if name == "broker_cost.json" else None)
+    out = sg.costs()
+    assert out["per_trade_pct"] == {"assumed": 0.1, "with_conversion": 1.6} and out["measured_at"] == "2026-12-01"
+    assert out["model"] == {"turnover": 51.4, "dev": 1.73, "holdout": 1.61}
+    assert out["trend"] == {"switched_per_year": 1.36, "dev": 2.0, "holdout": 2.2}
+    monkeypatch.setattr(sg, "load_report", lambda name: {"model_E": {}})
+    assert sg.costs() is None

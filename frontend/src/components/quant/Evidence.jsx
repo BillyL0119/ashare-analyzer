@@ -1,4 +1,4 @@
-import { DT, distanceNow, edgeRange, liveReading, one, sg } from './deskText'
+import { DT, costReading, distanceNow, edgeRange, liveReading, one, sg } from './deskText'
 
 // How strong the evidence for the stock rule is: signals.json → evidence (research/evidence_study.py, fixed
 // numbers), the live record read against its normal range, and the weekly archive's signal monitor. Plain
@@ -22,6 +22,7 @@ export default function Evidence({ d, lang, detail = false, bare = false }) {
   const dd = all.relative_drawdown
   const at = ev.periods.holdout?.attribution
   const m = d.monitor
+  const cost = costReading(d.costs)
   const Wrap = bare ? 'div' : 'section'
   const periods = ['dev', 'holdout', 'all'].filter((p) => ev.periods[p])
   const attr = (p, k) => { const a = ev.periods[p]?.attribution; const v = STYLES.includes(k) ? a?.styles?.[k] : a?.[k]; return Number.isFinite(v) ? sg(v, 2) : '—' }
@@ -33,6 +34,7 @@ export default function Evidence({ d, lang, detail = false, bare = false }) {
       </div></div>
       <ul className="dk-list">
         {hold && <li><b>{L.lead.sure}</b>{L.sure(hold, dev)}</li>}
+        {cost && <li><b>{L.lead.cost}</b>{L.cost(cost, hold, dev)}</li>}
         {pick.length === 2 && <li><b>{L.lead.wait}</b>{L.wait(pick)}</li>}
         {dd?.from && dd.to && all.rolling?.['36'] && <li><b>{L.lead.bad}</b>{L.bad(all)}</li>}
         {live && <li><b>{L.lead.live}</b>{L.live(live, all)}</li>}

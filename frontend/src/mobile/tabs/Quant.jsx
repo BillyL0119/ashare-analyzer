@@ -105,7 +105,7 @@ export default function Quant() {
       </div>
       {t.split && <div className="m-card"><SplitTrend split={t.split} live={t.split.live} reviewAfter={d.live?.next_review_after} zh={zh} /></div>}
       {d.portfolio_risk && <div className="m-card mq-risk"><PortfolioRisk data={d.portfolio_risk} lang={zh ? 'zh' : 'en'} kind="model" bare /></div>}
-      {d.exposure?.risk && <div className="m-card mq-risk"><Exposure data={d.exposure} lang={zh ? 'zh' : 'en'} bare /></div>}
+      {d.exposure?.risk && <div className="m-card mq-risk"><Exposure data={d.exposure} lang={zh ? 'zh' : 'en'} bare test={d.size_test} /></div>}
 
       <div className="m-sec"><span>{L.listTitle}</span></div>
       <p className="m-muted mq-note">{L.listSub}</p>
