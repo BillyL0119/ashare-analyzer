@@ -29,6 +29,8 @@
   padding: calc(env(safe-area-inset-top, 0px) + 6px) 16px calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 28px); }
 .m-scroll.m-no-tabbar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); }
 .m-stack { display: flex; flex-direction: column; gap: 26px; }
+/* Keep -webkit-backdrop-filter BEFORE backdrop-filter (here and on .m-nav): with the standard one first, the build's
+   CSS minifier keeps only the prefixed one, and Chrome and Android then show the page through the bar unblurred. */
 .m-tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex;
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
   background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
