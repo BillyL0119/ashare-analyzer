@@ -7,6 +7,9 @@ import { T, SECTOR_ZH, STALE, flagTags, reasons, risks, staleDays } from '../../
 import SplitTrend from '../../components/quant/SplitTrend'
 import StockRating from '../../components/quant/StockRating'
 import PortfolioRisk from '../../components/quant/PortfolioRisk'
+import Exposure from '../../components/quant/Exposure'
+import Evidence from '../../components/quant/Evidence'
+import { DT } from '../../components/quant/deskText'
 import { partsNow, splitSummary } from '../../components/quant/splitText'
 import '../../components/factors/factors.css'
 import '../../components/quant/quant.css'
@@ -61,7 +64,8 @@ export default function Quant() {
   const header = (
     <>
       <div className="m-title" style={{ marginBottom: 4 }}>{S.title}</div>
-      <div className="m-label" style={{ margin: '0 2px 14px' }}>{S.admin}{d ? ` · ${S.asOf(d.as_of)}` : ''}</div>
+      <div className="m-label" style={{ margin: '0 2px 14px' }}>{S.admin}{d ? ` · ${S.asOf(d.as_of)}` : ''}
+        {Number.isFinite(d?.quality?.passed) ? ` · ${DT[zh ? 'zh' : 'en'].quality(d.quality)}${d.quality.warnings?.length ? DT[zh ? 'zh' : 'en'].qualityWarn(d.quality.warnings.length) : ''}` : ''}</div>
       {d && staleDays(d) && <p className="qd-stale" role="alert">{STALE[lang === 'zh' ? 'zh' : 'en'](staleDays(d))}</p>}
     </>
   )
@@ -101,6 +105,7 @@ export default function Quant() {
       </div>
       {t.split && <div className="m-card"><SplitTrend split={t.split} live={t.split.live} reviewAfter={d.live?.next_review_after} zh={zh} /></div>}
       {d.portfolio_risk && <div className="m-card mq-risk"><PortfolioRisk data={d.portfolio_risk} lang={zh ? 'zh' : 'en'} kind="model" bare /></div>}
+      {d.exposure?.risk && <div className="m-card mq-risk"><Exposure data={d.exposure} lang={zh ? 'zh' : 'en'} bare /></div>}
 
       <div className="m-sec"><span>{L.listTitle}</span></div>
       <p className="m-muted mq-note">{L.listSub}</p>
@@ -155,6 +160,8 @@ export default function Quant() {
           <p className="m-muted mq-note">{L.pastNote}</p>
         </>
       )}
+
+      {d.evidence?.periods?.all && <div className="m-card mq-risk"><Evidence d={d} lang={zh ? 'zh' : 'en'} bare /></div>}
 
       {ai && (
         <>

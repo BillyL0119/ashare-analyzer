@@ -179,3 +179,25 @@
 .qr-timing h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--text-primary); }
 .qr-timing ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--text-secondary); }
 .qr-timing p { margin: 8px 0 0; font-size: 12px; line-height: 1.55; color: var(--text-muted); max-width: 90ch; }
+
+/* ── "What these 50 bet on" and "How strong the evidence is" (Exposure.jsx, Evidence.jsx) ── */
+.dk-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; max-width: 86ch; }
+.dk-list li { font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+.dk-list li b { display: block; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.dk-gap { margin-top: 16px; }
+.dk-table { max-width: 760px; }
+.dk-table.dk-narrow { max-width: 520px; }
+.dk-table td, .dk-table th { text-align: right; font-variant-numeric: tabular-nums; }
+.dk-table td:first-child, .dk-table th:first-child { text-align: left; white-space: normal; }
+.dk-table tr.dk-total td { font-weight: 600; color: var(--text-primary); border-top: 1px solid var(--border-primary); }
+.dk-bar-cell { width: 168px; padding-left: 12px; }
+.dk-bar { position: relative; display: block; width: 160px; height: 8px; }
+.dk-bar::before { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--border-primary); }
+.dk-bar i { position: absolute; top: 0; bottom: 0; background: var(--accent-blue); border-radius: 2px; }
+.dk-quality { margin-top: 2px; }
+.dk-quality.is-warn { color: #d9a441; }
+:root[data-theme="light"] .dk-quality.is-warn { color: #a16207; }
+@media (max-width: 640px) {
+  .dk-bar-cell { display: none; }
+  .dk-table th[aria-hidden="true"] { display: none; }
+}

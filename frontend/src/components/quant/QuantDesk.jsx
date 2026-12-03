@@ -13,6 +13,9 @@ import SimpleView from './SimpleView'
 import SplitTrend from './SplitTrend'
 import StockRating from './StockRating'
 import PortfolioRisk from './PortfolioRisk'
+import Exposure from './Exposure'
+import Evidence from './Evidence'
+import { DT } from './deskText'
 import { STALE, staleDays } from './simpleText'
 
 const MODE_KEY = 'bfs_quant_mode'
@@ -546,6 +549,11 @@ export default function QuantDesk({ lang, onOpenAuth }) {
         <div>
           <h2 className="fl-title">{L.title} <span className="qd-badge">{L.onlyAdmin}</span></h2>
           <p className="qd-meta">{L.asOf(d.as_of, d.universe.size)}</p>
+          {Number.isFinite(d.quality?.passed) && (
+            <p className={`qd-meta dk-quality${d.quality.warnings?.length ? ' is-warn' : ''}`}>
+              {DT[lang === 'zh' ? 'zh' : 'en'].quality(d.quality)}{d.quality.warnings?.length ? DT[lang === 'zh' ? 'zh' : 'en'].qualityWarn(d.quality.warnings.length) : ''}
+            </p>
+          )}
         </div>
         <p className="qd-disclaimer">{L.disclaimer}</p>
       </header>
@@ -578,9 +586,11 @@ export default function QuantDesk({ lang, onOpenAuth }) {
       </section>
 
       {d.portfolio_risk && <PortfolioRisk data={d.portfolio_risk} lang={lang} kind="model" />}
+      <Exposure data={d.exposure} lang={lang} detail evidence={d.evidence} />
       <Ranking d={d} L={L} F={F} zh={lang === 'zh'} />
       {d.live && <Live live={d.live} L={L} />}
       {d.validation && <Validation v={d.validation} L={L} />}
+      <Evidence d={d} lang={lang} detail />
       <Credibility d={d} L={L} F={F} />
 
       <section className="qp-card" aria-label={L.useTitle}>

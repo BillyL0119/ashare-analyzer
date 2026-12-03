@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import useCompareStore from '../../store/compareStore'
 import { FLAG_NOTE, SECTOR_ZH, T, flagTags, reasons, risks } from './simpleText'
 import PortfolioRisk from './PortfolioRisk'
+import Exposure from './Exposure'
+import Evidence from './Evidence'
 import SplitTrend from './SplitTrend'
 import { partsNow, splitSummary } from './splitText'
 
@@ -73,6 +75,7 @@ export default function SimpleView({ d, lang }) {
       </section>
 
       {d.portfolio_risk && <PortfolioRisk data={d.portfolio_risk} lang={zh ? 'zh' : 'en'} kind="model" />}
+      <Exposure data={d.exposure} lang={zh ? 'zh' : 'en'} />
 
       <section className="qp-card" aria-label={L.howTitle}>
         <div className="qp-head"><div>
@@ -108,6 +111,7 @@ export default function SimpleView({ d, lang }) {
           {d.live && <p className="qd-foot">{L.liveNote(d.live.started, d.live.trading_days)}</p>}
         </section>
       )}
+      <Evidence d={d} lang={zh ? 'zh' : 'en'} />
     </>
   )
 }

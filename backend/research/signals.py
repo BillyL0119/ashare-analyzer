@@ -12,6 +12,13 @@ What goes in (derived numbers only, never raw Sharadar rows; the page is admin-o
   rating       research/rating_study.py: how often stocks of each level (A top 50, B rest of the top 30%, C middle,
                D bottom 30%) beat the index over 1/3/6/12 months, and how long rule E held its stocks; fixed numbers
                for the single-stock lookup on the desk
+  exposure     research/exposure.py: what today's 50 bet on against the index (sector weights, style tilts, where the
+               predicted tracking error comes from, the giants it does not hold)
+  evidence     research/evidence_study.py: how wide the uncertainty of the rule's record is, how long a record would
+               have to be, how bad "normal" got, and where the past gap to the index came from (fixed numbers)
+  monitor      research/signal_monitor.py: the published ranking against what the stocks then did, from the weekly
+               archive (research/archive.py)
+tools/quant_publish.py then runs research/quality_gate.py on the file (it adds `quality`) before anything is uploaded.
 """
 import json
 import os
@@ -235,6 +242,29 @@ def build():
         row["risk"] = {k: share[row["ticker"]][k] for k in ("tail_share", "vol", "beta")}
     live = live_update(as_of, rows, P, list(lv), dates, tbill_annual(), top_n=TOP_N,
                        keep_n=sum(1 for x in rows if x["keep"]), invested_by_day=invested_by_day)
+    # what the 50 bet on against the index; a failure here must not cost the week's ranking
+    try:
+        from research.exposure import current as exposure_now
+        exposure = exposure_now(months, latest, codes, labels, order[:TOP_N])
+    except Exception as e:                                  # noqa: BLE001
+        print("exposure report skipped:", repr(e)[:200])
+        exposure = None
+    evidence = load_report("evidence_study.json")
+    if exposure and evidence:
+        # the risk model's tracking error runs low by this factor (realised gap / predicted gap, 2005 to now)
+        exposure["risk"]["bias"] = ((evidence["periods"]["all"].get("risk_model")) or {}).get("bias")
+    try:
+        from research.archive import compact, load_all
+        from research.signal_monitor import build as monitor_build
+        day = lambda d: f"{str(d)[:4]}-{str(d)[4:6]}-{str(d)[6:]}"          # noqa: E731
+        kept = load_all()
+        if as_of not in {a["as_of"] for a in kept}:            # this week's ranking is kept once the file passes its checks
+            kept.append(compact({"as_of": as_of, "ranking": rows, "trend": {"split": split}}))
+        monitor = monitor_build(kept, [day(d) for d in P.dates], P.tickers, adj,
+                                backtest=(evidence or {}).get("periods", {}).get("all", {}).get("ic"))
+    except Exception as e:                                  # noqa: BLE001
+        print("signal monitor skipped:", repr(e)[:200])
+        monitor = None
     factor_rec = {}
     for f in chosen:
         b = books[("large", f)]
@@ -265,6 +295,9 @@ def build():
         "portfolio_risk": risk,
         "timing": load_report("timing_study.json"),
         "live": live,
+        "exposure": exposure,
+        "evidence": evidence,
+        "monitor": monitor,
         "short_interest": {"settlement_date": short_date, "high_pct": SHORT_HIGH_PCT,
                            "source": "FINRA equity short interest (public), counted 14 days after settlement"},
     }
