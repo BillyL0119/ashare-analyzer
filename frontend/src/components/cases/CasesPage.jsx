@@ -19,7 +19,7 @@ const CSS = `
 .cs-muted { color: var(--text-secondary); }
 .cs-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
 .cs-side { display: grid; gap: 4px; position: sticky; top: 110px; max-height: calc(100vh - 130px); overflow-y: auto; }
-.cs-pill { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-secondary); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.cs-pill { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-secondary); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .cs-pill.on { background: ${ACCENT}; border-color: ${ACCENT}; color: #fff; }
 .cs-concept { display: flex; justify-content: space-between; gap: 8px; text-align: left; width: 100%; border: none; background: none; color: var(--text-primary); padding: 7px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
 .cs-concept:hover { background: var(--bg-tertiary); }
@@ -73,7 +73,7 @@ function CaseText({ c, s }) {
         </div>
       )}
       {c.evaluate && <div><div className="cs-h">{s.evaluate}</div><div className="cs-body">{c.evaluate}</div></div>}
-      <div className="cs-q"><div className="cs-h" style={{ color: '#b45309' }}>{s.question}</div>{c.question}</div>
+      <div className="cs-q"><div className="cs-h" style={{ color: 'var(--accent-gold)' }}>{s.question}</div>{c.question}</div>
     </>
   )
 }

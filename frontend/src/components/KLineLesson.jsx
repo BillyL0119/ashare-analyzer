@@ -271,7 +271,7 @@ export default function KLineLesson({ zh }) {
           return (
             <button key={s.id} onClick={() => setSection(s.id)} style={{
               padding: '8px 20px', borderRadius: '8px 8px 0 0',
-              border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: active ? 700 : 500,
+              border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: active ? 600 : 500,
               background: active ? '#0b0f1a' : 'transparent',
               color: active ? ACCENT : MUTED,
               borderTop: active ? `2px solid ${ACCENT}` : '2px solid transparent',

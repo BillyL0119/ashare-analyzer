@@ -24,7 +24,7 @@ export default function Missions({ s, missions, onAction }) {
             <circle cx="21" cy="21" r={R} fill="none" stroke="var(--bg-tertiary)" strokeWidth="4" />
             <circle cx="21" cy="21" r={R} fill="none" stroke={ACCENT} strokeWidth="4" strokeLinecap="round"
               strokeDasharray={`${(done / missions.length) * C} ${C}`} transform="rotate(-90 21 21)" />
-            <text x="21" y="25" textAnchor="middle" fontSize="11.5" fontWeight="800" fill="var(--text-primary)">{done}/{missions.length}</text>
+            <text x="21" y="25" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="var(--text-primary)">{done}/{missions.length}</text>
           </svg>
           <div style={{ display: 'grid', gap: 1 }}>
             <b style={{ fontSize: 13.5 }}>{s.missions.title}</b>
@@ -34,7 +34,7 @@ export default function Missions({ s, missions, onAction }) {
         <div style={{ flex: '1 1 280px', minWidth: 0, paddingLeft: 14, borderLeft: `1px solid ${BDR}` }}>
           {next ? (
             <>
-              <div style={{ fontSize: 13.5, fontWeight: 650 }}>{next.title}</div>
+              <div style={{ fontSize: 13.5, fontWeight: 600 }}>{next.title}</div>
               <div style={{ fontSize: 12.5, color: MUTED, lineHeight: 1.5 }}>{next.body}</div>
             </>
           ) : <div style={{ fontSize: 13.5, color: 'var(--text-secondary)' }}>{s.missions.allDone}</div>}
@@ -58,7 +58,7 @@ export default function Missions({ s, missions, onAction }) {
                 flex: 'none', width: 16, height: 16, borderRadius: 8, display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 600,
                 background: m.done ? ACCENT : 'transparent', color: '#fff', border: m.done ? 'none' : `1.5px solid ${m === next ? ACCENT : BDR}`,
               }}>{m.done ? '✓' : ''}</span>
-              <span style={{ textDecoration: m.done ? 'line-through' : 'none', fontWeight: m === next ? 650 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.title}</span>
+              <span style={{ textDecoration: m.done ? 'line-through' : 'none', fontWeight: m === next ? 600 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.title}</span>
             </div>
           ))}
         </div>

@@ -444,7 +444,7 @@ function SectionBlock({ section, index, total, lang, exam }) {
       {section.diagram_type && <EconDiagram type={section.diagram_type} />}
       {STUDY_DIAGRAM_LINKS[section.diagram_type] && (
         <a href={STUDY_DIAGRAM_LINKS[section.diagram_type]} onClick={(e) => { e.preventDefault(); navigate(STUDY_DIAGRAM_LINKS[section.diagram_type]) }}
-          style={{ display: 'inline-flex', gap: 6, alignItems: 'center', margin: '-4px 0 14px 15px', fontSize: 13, fontWeight: 650, color: '#4f86f7', textDecoration: 'none' }}>
+          style={{ display: 'inline-flex', gap: 6, alignItems: 'center', margin: '-4px 0 14px 15px', fontSize: 13, fontWeight: 600, color: '#4f86f7', textDecoration: 'none' }}>
           {diagramNav(lang).openLab}
         </a>
       )}
@@ -1084,7 +1084,7 @@ export default function StudyCenter({ lang }) {
                 border: 'none',
                 cursor: 'pointer',
                 fontSize: 13,
-                fontWeight: active ? 700 : 500,
+                fontWeight: active ? 600 : 500,
                 background: active ? CONTENT_BG : 'transparent',
                 color: active ? exam.color : 'var(--text-secondary)',
                 borderTop: active ? `2px solid ${exam.color}` : '2px solid transparent',

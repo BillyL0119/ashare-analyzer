@@ -14,6 +14,9 @@ function scoreColor(s) {
   if (s < 75) return '#84cc16'
   return '#3fb67a'
 }
+// The same colour as text. On the white theme the lime and orange steps are far too pale to read (2:1), so the
+// theme mixes them toward the text colour there (--score-ink in index.css); on navy they are used as they are.
+const scoreInk = (s) => `color-mix(in srgb, ${scoreColor(s)} var(--score-ink, 100%), var(--text-primary))`
 
 // Semicircle gauge in plain SVG: soft full-range track, a progress arc in the same five-colour
 // scale ending in a knob at the score, and the score itself set large in the middle.
@@ -76,7 +79,7 @@ function GaugeCard({ title, score, labelZh, labelEn, vix, zh, parts, id }) {
       <div style={{ marginTop: 8 }}>
         <span style={{
           display: 'inline-block', padding: '3px 11px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, letterSpacing: '.01em',
-          color, background: `color-mix(in srgb, ${color} 14%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 35%, transparent)`,
+          color: scoreInk(score), background: `color-mix(in srgb, ${color} 14%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 35%, transparent)`,
         }}>{label}</span>
       </div>
       {parts?.length > 0 && (
@@ -91,7 +94,7 @@ function GaugeCard({ title, score, labelZh, labelEn, vix, zh, parts, id }) {
                 <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {zh ? l.zh : l.en}
                 </div>
-                <div style={{ fontSize: 16, fontWeight: 600, marginTop: 2, color: scoreColor(p.score), fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ fontSize: 16, fontWeight: 600, marginTop: 2, color: scoreInk(p.score), fontVariantNumeric: 'tabular-nums' }}>
                   {Math.round(p.score)}
                 </div>
                 {raw && <div style={{ fontSize: 10, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>{raw}</div>}
@@ -247,7 +250,8 @@ export default function GlobalSentiment({ lang }) {
       border: '1px solid var(--border-primary)',
       borderRadius: 12,
       marginBottom: 10,
-      height: 'calc(100vh - 130px)',
+      height: collapsed ? undefined : 'calc(100vh - 130px)',   // collapsed: just the title row, not an empty box
+      minHeight: collapsed || isMobile ? undefined : 800,     // room for both gauges and the note under them on a short window
       display: 'flex',
       flexDirection: 'column',
       overflow: 'hidden',
@@ -299,7 +303,7 @@ export default function GlobalSentiment({ lang }) {
                 : (zh ? '数据暂时不可用，请稍后刷新页面。' : 'Data unavailable. Please reload the page in a moment.')}
             </div>
           ) : (
-            <div style={{ animation: 'fadeIn 0.5s ease both', flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0 }}>
               {/* Map + Gauges */}
               <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: 8, flex: 1, minHeight: 0, alignItems: 'stretch' }}>
                 {/* World map */}
@@ -363,12 +367,6 @@ export default function GlobalSentiment({ lang }) {
         </div>
       )}
 
-      <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to   { opacity: 1; }
-        }
-      `}</style>
     </div>
   )
 }

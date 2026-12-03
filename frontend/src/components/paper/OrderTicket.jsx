@@ -123,7 +123,7 @@ export default function OrderTicket({ s, lang, market, view, accountKey, gameId,
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Seg value={side} onChange={setSide} options={sides} size="sm" />
         {sess && (
-          <span title={s.hoursNote} style={{ fontSize: 11.5, fontWeight: 650, color: sess.open ? UP : MUTED, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+          <span title={s.hoursNote} style={{ fontSize: 11.5, fontWeight: 600, color: sess.open ? UP : MUTED, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
             <span style={{ width: 7, height: 7, borderRadius: 4, background: sess.open ? UP : 'var(--text-muted)' }} />
             {sess.open ? s.open : sess.holiday ? s.holiday : s.closed}
             <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>· {sess.open ? s.closesAt(fmtTime(sess.closes_at, lang)) : s.opensAt(fmtTime(sess.next_open, lang))}</span>
@@ -153,7 +153,7 @@ export default function OrderTicket({ s, lang, market, view, accountKey, gameId,
         <div style={{ minHeight: 18, fontSize: 12.5 }}>
           {q?.price ? <span><b>{q.name}</b> <span style={{ color: MUTED }}>· {money(q.price, market)}</span>
             {q.chg != null && <span style={{ color: (q.chg >= 0) === (market !== 'cn') ? UP : DOWN, marginLeft: 6 }}>{q.chg > 0 ? '+' : ''}{Number(q.chg).toFixed(2)}%</span>}
-            <StockLink market={market} code={sym} name={q.name} style={{ color: ACCENT, fontWeight: 650, marginLeft: 10 }}>{s.search.viewChart} ↗</StockLink></span>
+            <StockLink market={market} code={sym} name={q.name} style={{ color: ACCENT, fontWeight: 600, marginLeft: 10 }}>{s.search.viewChart} ↗</StockLink></span>
             : q?.missing ? <span style={{ color: DOWN }}>—</span> : null}
         </div>
       </Field>

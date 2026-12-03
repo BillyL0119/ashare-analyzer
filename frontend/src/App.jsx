@@ -628,7 +628,7 @@ export default function App() {
                             padding: '4px 8px', borderRadius: 6, fontSize: 11,
                             background: lang === code ? 'var(--accent-blue-soft)' : 'var(--bg-tertiary)',
                             border: `1px solid ${lang === code ? 'var(--accent-blue)' : 'var(--border-primary)'}`,
-                            cursor: 'pointer', fontWeight: lang === code ? 700 : 400,
+                            cursor: 'pointer', fontWeight: lang === code ? 600 : 400,
                             color: lang === code ? 'var(--accent-blue)' : 'var(--text-primary)',
                           }}
                         >

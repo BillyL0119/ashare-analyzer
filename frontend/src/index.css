@@ -50,6 +50,7 @@
   --red-bright:    #e5484d;
   --on-accent:     #ffffff;
   --shadow-pop:    0 12px 32px rgba(2,8,20,0.55);   /* menus and dialogs only */
+  --score-ink:     100%;                  /* how much of a score's own colour its text keeps (see light theme) */
   --ease:          cubic-bezier(0.22, 1, 0.36, 1);
   color-scheme: dark;
 }
@@ -92,6 +93,12 @@ body {
   font-family: var(--sans);
 }
 
+/* Form controls do not inherit the page's typeface (browsers give them Arial), so every button, chip and field
+   is told to. Size and weight stay whatever the component sets. */
+button, input, select, textarea, optgroup { font-family: inherit; }
+/* <b>, <strong> and table headings default to 700; the heaviest weight on the site is 600 */
+b, strong, th { font-weight: 600; }
+
 :focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
 
 /* ── Light theme ─────────────────────────────────────────── */
@@ -129,6 +136,7 @@ body {
   --green-bright:  #15803d;   /* 5.0:1 on white */
   --red-bright:    #dc2626;   /* 4.8:1 on white */
   --shadow-pop:    0 8px 24px rgba(10,31,68,0.10);
+  --score-ink:     52%;                   /* lime and orange score text is unreadable on white: mixed toward navy */
   color-scheme: light;
 }
 

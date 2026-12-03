@@ -180,8 +180,9 @@ export default function DailyNewsPage({ lang = 'zh' }) {
   return (
     <div style={{ maxWidth: 1100, margin: '0 auto', paddingTop: 24, paddingBottom: 48 }}>
       {/* Page header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <div>
+      {/* On a phone the "updated … / refresh" pair drops under the title instead of being squeezed into a column of single letters */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px 16px', marginBottom: 20 }}>
+        <div style={{ flex: '1 1 300px', minWidth: 0 }}>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 600, color: 'var(--text-primary)', letterSpacing: '-0.3px' }}>
             {t.dnTitle}
           </h1>
@@ -192,7 +193,7 @@ export default function DailyNewsPage({ lang = 'zh' }) {
             {DISCLAIMER[lang] || DISCLAIMER.en} {AI_NOTE[lang] || AI_NOTE.en}
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, whiteSpace: 'nowrap' }}>
           {updatedAt && (
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
               {t.dnUpdated} {relativeTime(updatedAt, lang)}

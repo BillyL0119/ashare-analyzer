@@ -150,7 +150,7 @@ export default function KnowledgeCard({ lang, open, onClose }) {
             key={key}
             onClick={() => setTab(key)}
             style={{
-              flex: 1, padding: '7px 0', fontSize: 12, fontWeight: tab === key ? 700 : 400,
+              flex: 1, padding: '7px 0', fontSize: 12, fontWeight: tab === key ? 600 : 400,
               border: 'none', cursor: 'pointer',
               background: tab === key ? 'rgba(79,134,247,0.08)' : 'transparent',
               color: tab === key ? '#4f86f7' : 'var(--text-muted)',

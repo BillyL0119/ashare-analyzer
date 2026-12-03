@@ -267,7 +267,7 @@ export default function SectorRotation({ lang, defaultMarket = 'cn' }) {
 
   const pillBtn = (active) => ({
     padding: '4px 14px', borderRadius: 20, border: 'none',
-    cursor: 'pointer', fontSize: 12, fontWeight: active ? 700 : 400,
+    cursor: 'pointer', fontSize: 12, fontWeight: active ? 600 : 400,
     background: active ? `${ACCENT}` : 'var(--bg-tertiary)',
     color: active ? '#fff' : 'var(--text-muted)',
     transition: 'all 0.15s',
@@ -344,7 +344,7 @@ export default function SectorRotation({ lang, defaultMarket = 'cn' }) {
               ].map(({ key, label }) => (
                 <button key={key} onClick={() => setPeriod(key)} style={{
                   padding: '4px 12px', borderRadius: 20,
-                  cursor: 'pointer', fontSize: 11, fontWeight: period === key ? 700 : 400,
+                  cursor: 'pointer', fontSize: 11, fontWeight: period === key ? 600 : 400,
                   background: period === key ? 'rgba(127,119,194,0.15)' : 'var(--bg-tertiary)',
                   color: period === key ? ACCENT2 : 'var(--text-muted)',
                   border: `1px solid ${period === key ? ACCENT2 + '55' : 'var(--border-primary)'}`,
@@ -436,7 +436,7 @@ export default function SectorRotation({ lang, defaultMarket = 'cn' }) {
                         background: pctColor(s[pctKey], market === 'cn'),
                         flexShrink: 0,
                       }} />
-                      <span style={{ fontSize: 12, color: 'var(--text-primary)', fontWeight: i < 3 ? 700 : 400 }}>
+                      <span style={{ fontSize: 12, color: 'var(--text-primary)', fontWeight: i < 3 ? 600 : 400 }}>
                         {zh ? s.name_zh : (s[`name_${lang}`] || s.name_en)}
                       </span>
                     </div>

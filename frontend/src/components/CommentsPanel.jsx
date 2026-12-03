@@ -299,7 +299,7 @@ export default function CommentsPanel({ stocks, lang }) {
                 onClick={() => setSentiment(s)}
                 style={{
                   padding: '5px 14px', borderRadius: 20, cursor: 'pointer',
-                  fontSize: 12, fontWeight: active ? 700 : 400,
+                  fontSize: 12, fontWeight: active ? 600 : 400,
                   border: `1px solid ${active ? cfg.color : 'var(--border-primary)'}`,
                   background: active ? cfg.bg : 'transparent',
                   color: active ? cfg.color : 'var(--text-muted)',

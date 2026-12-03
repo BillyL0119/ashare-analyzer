@@ -127,7 +127,7 @@ export function buildKLineOption(candles, maData, lang = 'zh', upColor, downColo
         const date  = kline.axisValue
         const pct   = cd.pct_change ?? 0
         const color = cd.close >= cd.open ? upColor : downColor
-        let html = `<div style="font-weight:bold;margin-bottom:4px">${date}</div>`
+        let html = `<div style="font-weight:600;margin-bottom:4px">${date}</div>`
         html += `<div>${labels.open}: <span style="color:${color}">${o}</span></div>`
         html += `<div>${labels.close}: <span style="color:${color}">${c}</span></div>`
         html += `<div>${labels.high}: ${h} ${labels.low}: ${l}</div>`
@@ -357,7 +357,7 @@ export function buildOverlayOption(symbolsData) {
       borderColor: T.border,
       textStyle: { color: T.tooltipText },
       formatter: (params) => {
-        let html = `<div style="font-weight:bold">${params[0]?.axisValue}</div>`
+        let html = `<div style="font-weight:600">${params[0]?.axisValue}</div>`
         params.forEach((p) => {
           if (p.data != null)
             html += `<div style="color:${p.color}">${p.seriesName}: ${p.data}%</div>`

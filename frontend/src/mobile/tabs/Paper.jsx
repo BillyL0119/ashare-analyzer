@@ -83,7 +83,7 @@ const STATUS_COLOR = { open: 'var(--accent)', filled: '#3fb67a', cancelled: 'var
 const SHORT_MARGIN = 0.5   // extra margin the server holds on a short, as a share of its value
 
 function Row({ k, v, color, strong }) {
-  return <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span className="m-muted">{k}</span><span className="m-num" style={{ fontWeight: strong ? 750 : 600, color }}>{v}</span></div>
+  return <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><span className="m-muted">{k}</span><span className="m-num" style={{ fontWeight: strong ? 600 : 500, color }}>{v}</span></div>
 }
 
 function PriceInput({ label, value, onChange, cur }) {
@@ -172,7 +172,7 @@ function TradeSheet({ market, view, init, gameId, onClose, onDone }) {
           <div className="m-card">
             <div className="m-label" style={{ marginBottom: 8 }}>{t(CODE_LABEL[market])}</div>
             <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder={t(PLACEHOLDER[market])} autoCapitalize="characters" autoCorrect="off" autoComplete="off" enterKeyHint="search"
-              style={{ width: '100%', minWidth: 0, background: 'none', border: 0, outline: 0, fontSize: symbol ? 26 : 17, fontWeight: symbol ? 800 : 500, fontFamily: symbol ? 'ui-monospace, Menlo, monospace' : 'inherit' }} />
+              style={{ width: '100%', minWidth: 0, background: 'none', border: 0, outline: 0, fontSize: symbol ? 26 : 17, fontWeight: symbol ? 600 : 500, fontFamily: symbol ? 'ui-monospace, Menlo, monospace' : 'inherit' }} />
             <div style={{ minHeight: 18, fontSize: 13, marginTop: 4 }}>
               {quote?.price ? <span><b>{quote.name}</b> <span className="m-muted m-num">· {money(quote.price, cur)}</span>
                 <button onClick={() => nav(`/stock/${market}/${encodeURIComponent(sym)}`)} className="m-link" style={{ marginLeft: 10, fontSize: 13 }}>{t('查看走势')} ›</button></span>

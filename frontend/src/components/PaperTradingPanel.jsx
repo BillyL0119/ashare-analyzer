@@ -163,13 +163,13 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
   if (!account) return <div style={{ textAlign: 'center', padding: '60px 0', color: MUTED }}>…</div>
 
   return (
-    <div style={{ maxWidth: 1180, margin: '0 auto', width: '100%', display: 'grid', gap: 14 }}>
+    <div style={{ maxWidth: 1180, margin: '0 auto', width: '100%', display: 'grid', gap: 14, paddingTop: 24, paddingBottom: 40 }}>
       <style>{`.pt-grid { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
         @media (max-width: 900px) { .pt-grid { grid-template-columns: minmax(0, 1fr); } }`}</style>
 
       {toast && (
         <div role="status" style={{ position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)', zIndex: 9998, maxWidth: '90vw', textAlign: 'center',
-          background: 'var(--bg-secondary)', border: `1px solid color-mix(in srgb, ${toast.ok ? UP : DOWN} 40%, transparent)`, color: toast.ok ? UP : DOWN, borderRadius: 12, padding: '11px 20px', fontSize: 13.5, fontWeight: 650, boxShadow: '0 12px 32px rgba(0,0,0,.3)' }}>
+          background: 'var(--bg-secondary)', border: `1px solid color-mix(in srgb, ${toast.ok ? UP : DOWN} 40%, transparent)`, color: toast.ok ? UP : DOWN, borderRadius: 12, padding: '11px 20px', fontSize: 13.5, fontWeight: 600, boxShadow: '0 12px 32px rgba(0,0,0,.3)' }}>
           {toast.text}
         </div>
       )}

@@ -22,10 +22,10 @@ const CSS = `
 .dl-picker { display: grid; gap: 8px; }
 .dl-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .dl-group-name { font-size: 11.5px; font-weight: 600; color: var(--text-secondary); letter-spacing: .4px; min-width: 96px; }
-.dl-pill { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.dl-pill { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .dl-pill.on { background: ${ACCENT}; border-color: ${ACCENT}; color: #fff; }
 .dl-seg { display: inline-flex; border: 1px solid var(--border-primary); border-radius: 10px; overflow: hidden; flex-wrap: wrap; }
-.dl-seg button { border: none; background: transparent; color: var(--text-secondary); padding: 6px 10px; font-size: 12.5px; font-weight: 650; cursor: pointer; }
+.dl-seg button { border: none; background: transparent; color: var(--text-secondary); padding: 6px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .dl-seg button.on { background: ${ACCENT}1f; color: ${ACCENT}; }
 .dl-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .dl-side { display: grid; gap: 14px; min-width: 0; }
@@ -246,7 +246,7 @@ export default function DiagramLab({ lang, studyHref = defaultStudyHref }) {
             {kase && (
               <div className="dl-case">
                 <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', justifyContent: 'space-between' }}>
-                  <div className="dl-h" style={{ color: '#b45309', margin: 0 }}>{S.fromCase}</div>
+                  <div className="dl-h" style={{ color: 'var(--accent-gold)', margin: 0 }}>{S.fromCase}</div>
                   <button className="dl-act" onClick={closeCase} style={{ padding: '2px 8px' }} aria-label={S.closeCase}>✕</button>
                 </div>
                 <b style={{ fontSize: 15, lineHeight: 1.45 }}>{kase.title}</b>
@@ -300,7 +300,7 @@ export default function DiagramLab({ lang, studyHref = defaultStudyHref }) {
         <aside className="dl-side">
           {sideShocks}
           <div className="dl-card" style={{ borderColor: '#f59e0b55' }}>
-            <div className="dl-h" style={{ color: '#b45309' }}>{S.examTip}</div>
+            <div className="dl-h" style={{ color: 'var(--accent-gold)' }}>{S.examTip}</div>
             <p className="dl-body" style={{ fontSize: 13.5 }}>{text.tip}</p>
           </div>
           <div className="dl-card">

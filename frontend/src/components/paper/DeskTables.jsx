@@ -117,7 +117,7 @@ export function History({ s, view, market, filename }) {
     <div style={{ display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         {['all', 'buy', 'sell', ...(view?.short_ok ? ['short', 'cover'] : []), ...(all.some((t) => s.corp?.[t.type]) ? ['corp'] : [])].map((k) => (
-          <button key={k} onClick={() => setSide(k)} style={{ ...small(side === k ? ACCENT : 'var(--text-muted)'), fontWeight: side === k ? 700 : 500 }}>
+          <button key={k} onClick={() => setSide(k)} style={{ ...small(side === k ? ACCENT : 'var(--text-muted)'), fontWeight: side === k ? 600 : 500 }}>
             {k === 'all' ? s.all : k === 'corp' ? Object.values(s.corp).slice(0, 2).join(' / ') : s.side[k]}
           </button>
         ))}
@@ -167,7 +167,7 @@ export function Leaderboard({ s, rows, market }) {
       {(rows || []).map((r) => (
         <tr key={r.rank} style={r.is_me ? { background: 'rgba(79,134,247,0.08)' } : undefined}>
           <td style={{ ...td, fontWeight: 600, color: r.rank <= 3 ? '#f59e0b' : MUTED }}>{r.rank}</td>
-          <td style={{ ...td, fontWeight: r.is_me ? 800 : 500 }}>{r.nickname}{r.is_me ? s.you : ''}</td>
+          <td style={{ ...td, fontWeight: r.is_me ? 600 : 500 }}>{r.nickname}{r.is_me ? s.you : ''}</td>
           <td style={{ ...num, color: plColor(r.return_pct, market), fontWeight: 600 }}>{pct(r.return_pct)}</td>
           <td style={num}>{money(r.total_value, market, 0)}</td>
         </tr>

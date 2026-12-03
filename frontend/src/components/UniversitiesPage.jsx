@@ -365,7 +365,7 @@ function UniModal({ uni, lang, onClose }) {
             {MODAL_TABS.map(({ key, en, zh: zhLabel }) => (
               <button key={key} onClick={() => setTab(key)} style={{
                 padding: '10px 18px', background: 'none', border: 'none',
-                cursor: 'pointer', fontSize: 13, fontWeight: tab === key ? 700 : 400,
+                cursor: 'pointer', fontSize: 13, fontWeight: tab === key ? 600 : 400,
                 color: tab === key ? BLUE : 'var(--text-muted)',
                 borderBottom: tab === key ? `2px solid ${BLUE}` : '2px solid transparent',
                 transition: 'all 0.15s', whiteSpace: 'nowrap',
@@ -1699,7 +1699,7 @@ function InterviewModal({ unis, lang, onClose }) {
                   {step > n ? '✓' : n}
                 </div>
                 <span style={{
-                  fontSize: 12, fontWeight: step === n ? 700 : 400,
+                  fontSize: 12, fontWeight: step === n ? 600 : 400,
                   color: step === n ? BLUE : 'var(--text-muted)',
                 }}>
                   {label}

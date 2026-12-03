@@ -32,7 +32,7 @@ export function Seg({ value, onChange, options, size = 'md', full }) {
         <button key={o.value} role="tab" aria-selected={value === o.value} disabled={o.disabled} onClick={() => onChange(o.value)}
           style={{
             flex: full ? 1 : 'none', whiteSpace: 'nowrap', border: 'none', cursor: o.disabled ? 'not-allowed' : 'pointer', borderRadius: 999,
-            padding: size === 'sm' ? '4px 10px' : '6px 14px', fontSize: size === 'sm' ? 12 : 13, fontWeight: 650,
+            padding: size === 'sm' ? '4px 10px' : '6px 14px', fontSize: size === 'sm' ? 12 : 13, fontWeight: 600,
             background: value === o.value ? (o.color || '#4f86f7') : 'transparent',
             color: value === o.value ? '#fff' : o.disabled ? 'var(--text-muted)' : MUTED, opacity: o.disabled ? 0.5 : 1,
           }}>
@@ -62,7 +62,7 @@ export function Stat({ label, value, sub, color, big }) {
   return (
     <div style={{ minWidth: 0 }}>
       <div style={{ fontSize: 11.5, color: MUTED, fontWeight: 600, marginBottom: 3 }}>{label}</div>
-      <div className={big ? 'serif-num' : undefined} style={{ fontSize: big ? 30 : 17, fontWeight: big ? 400 : 700, color: color || 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
+      <div className={big ? 'serif-num' : undefined} style={{ fontSize: big ? 30 : 17, fontWeight: big ? 400 : 600, color: color || 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
       {sub && <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{sub}</div>}
     </div>
   )

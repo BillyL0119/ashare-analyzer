@@ -181,7 +181,7 @@ export default function CalendarPanel({ lang, onStockSelect }) {
                 border: 'none',
                 cursor: 'pointer',
                 fontSize: 12,
-                fontWeight: active ? 700 : 400,
+                fontWeight: active ? 600 : 400,
                 background: active
                   ? (cfg ? cfg.bg : 'rgba(79,134,247,0.15)')
                   : 'var(--bg-hover)',

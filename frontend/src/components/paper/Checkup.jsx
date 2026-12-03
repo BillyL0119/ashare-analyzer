@@ -41,7 +41,7 @@ export default function Checkup({ accountKey, market, gameId, lang, refreshKey }
             <div key={f.id} style={{ display: 'flex', gap: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${BDR}`, borderLeft: `3px solid ${lv.color}` }}>
               <span aria-hidden="true" style={{ flex: 'none', width: 20, height: 20, borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 600, color: '#fff', background: lv.color }}>{lv.icon}</span>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 650 }}>{f.title}</div>
+                <div style={{ fontSize: 13.5, fontWeight: 600 }}>{f.title}</div>
                 <div style={{ fontSize: 12.5, color: MUTED, lineHeight: 1.55, marginTop: 2 }}>{f.body}</div>
               </div>
             </div>

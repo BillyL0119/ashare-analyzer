@@ -223,7 +223,7 @@ export default function EarningsPanel({ lang, onStockSelect }) {
               onClick={() => setMarket(m)}
               style={{
                 padding: '5px 18px', borderRadius: 20, cursor: 'pointer',
-                fontSize: 13, fontWeight: active ? 700 : 400,
+                fontSize: 13, fontWeight: active ? 600 : 400,
                 background: active ? cfg.bg : 'rgba(255,255,255,0.05)',
                 color: active ? cfg.color : MUTED,
                 border: active ? `1px solid ${cfg.color}40` : '1px solid transparent',

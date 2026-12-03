@@ -28,12 +28,12 @@ const CSS = `
 .tm-card { background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: 14px; padding: 16px; min-width: 0; }
 .tm-h { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .2px; }
 .tm-muted { color: var(--text-secondary); }
-.tm-btn { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.tm-btn { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .tm-btn:disabled { opacity: .45; cursor: not-allowed; }
 .tm-btn.primary { background: #4f86f7; border-color: transparent; color: #fff; }
 .tm-btn:focus-visible, .tm-row:focus-visible { outline: 2px solid ${ACCENT}; outline-offset: 2px; }
 .tm-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.tm-pick { display: grid; gap: 10px; align-content: start; position: relative; overflow: hidden; }
+.tm-pick { display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; }   /* a column, so the buttons can sit on the bottom edge of every card */
 .tm-year { font-family: var(--display); font-size: 44px; font-weight: 500; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .tm-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .tm-game { display: grid; grid-template-columns: 290px minmax(0, 1fr) 310px; gap: 14px; align-items: start; }
@@ -148,13 +148,13 @@ function Picker({ s, lang, list, onPick }) {
           return (
             <div key={sc.id} className="tm-card tm-pick">
               <div className="tm-year">{sc.start_date.slice(0, 4)}</div>
-              <div style={{ fontSize: 17, fontWeight: 750 }}>{sc.title}</div>
+              <div style={{ fontSize: 17, fontWeight: 600 }}>{sc.title}</div>
               <div className="tm-muted tm-num" style={{ fontSize: 12 }}>{shortDate(sc.start_date, lang)} → {shortDate(sc.end_date, lang)} · {s.days(sc.n_days)}</div>
               <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>{sc.tagline}</p>
               <div className="tm-muted" style={{ fontSize: 12 }}>{s.startCash} <b className="tm-num" style={{ color: 'var(--text-primary)' }}>{money(sc.cash, sc.market, 0)}</b> · {s.instruments(sc.instruments)}</div>
               {pr && !pr.finished && <div className="tm-muted" style={{ fontSize: 12 }}>{s.inProgress(pr.day + 1, sc.n_days)} · <span className="tm-num" style={{ color: plColor(pr.return_pct, sc.market) }}>{pct(pr.return_pct)}</span></div>}
               {pr?.best != null && <div className="tm-muted" style={{ fontSize: 12 }}>{s.yourBest} <b className="tm-num" style={{ color: plColor(pr.best, sc.market) }}>{pct(pr.best)}</b></div>}
-              <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+              <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 4 }}>
                 {pr && !pr.finished
                   ? <><button className="tm-btn primary" onClick={() => onPick(sc.id, false)}>{s.resume}</button><button className="tm-btn" onClick={() => onPick(sc.id, true)}>{s.restart}</button></>
                   : <button className="tm-btn primary" onClick={() => onPick(sc.id, true)}>{pr ? s.replay : s.start}</button>}
@@ -318,11 +318,11 @@ function Game({ s, lang, run, busy, err, onAdvance, onTrade, onRestart, onBack, 
               <div key={i.symbol} role="button" tabIndex={0} className={`tm-row${i.symbol === inst.symbol ? ' on' : ''}`}
                 onClick={() => setSel(i.symbol)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(i.symbol) } }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 650, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.name}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.name}</div>
                   <div className="tm-muted tm-num" style={{ fontSize: 11.5 }}>{i.symbol}{i.kind === 'etf' ? ' · ETF' : ''}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div className="tm-num" style={{ fontSize: 13.5, fontWeight: 650 }}>{i.price != null ? fmt(i.price, 2) : '—'}</div>
+                  <div className="tm-num" style={{ fontSize: 13.5, fontWeight: 600 }}>{i.price != null ? fmt(i.price, 2) : '—'}</div>
                   <div className="tm-num" style={{ fontSize: 11.5, color: i.suspended ? MUTED : plColor(i.change_pct, m) }}>{i.suspended ? s.suspended : pct(i.change_pct)}</div>
                 </div>
               </div>

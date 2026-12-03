@@ -46,12 +46,12 @@ const CSS = `
 .gv-muted { color: var(--text-secondary); }
 .gv-h { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .4px; color: var(--text-secondary); }
 .gv-num { font-variant-numeric: tabular-nums; }
-.gv-btn { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.gv-btn { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .gv-btn:disabled { opacity: .45; cursor: not-allowed; }
 .gv-btn.primary { background: #4f86f7; border-color: transparent; color: #fff; }
 .gv-btn:focus-visible, .gv-chip:focus-visible, .gv-step:focus-visible { outline: 2px solid ${ACCENT}; outline-offset: 2px; }
-.gv-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
-.gv-pick { display: grid; gap: 10px; align-content: start; }
+.gv-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }   /* auto-fit: three periods share the full width */
+.gv-pick { display: flex; flex-direction: column; gap: 10px; }   /* a column, so the buttons can sit on the bottom edge of every card */
 .gv-years { font-family: var(--display); font-size: 38px; font-weight: 500; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .gv-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .gv-stats { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -67,14 +67,14 @@ const CSS = `
 .gv-rate { font-size: 40px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; line-height: 1; }
 .gv-step { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); font-size: 20px; font-weight: 600; cursor: pointer; flex: none; }
 .gv-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.gv-chip { border: 1px solid var(--border-primary); background: transparent; color: var(--text-primary); border-radius: 999px; padding: 5px 11px; font-size: 12.5px; font-weight: 650; cursor: pointer; font-variant-numeric: tabular-nums; }
+.gv-chip { border: 1px solid var(--border-primary); background: transparent; color: var(--text-primary); border-radius: 999px; padding: 5px 11px; font-size: 12.5px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
 .gv-chip.on { border-color: ${ACCENT}; background: ${ACCENT}1f; color: ${ACCENT}; }
 .gv-range { width: 100%; accent-color: ${ACCENT}; }
 .gv-ev { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border-primary); display: grid; gap: 4px; }
 .gv-ev.new { border-color: #f59e0b88; background: #f59e0b12; }
 .gv-news { display: grid; gap: 8px; max-height: 520px; overflow-y: auto; }
 .gv-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.gv-table th { text-align: right; font-weight: 650; color: var(--text-secondary); padding: 6px 8px; border-bottom: 1px solid var(--border-primary); white-space: nowrap; }
+.gv-table th { text-align: right; font-weight: 600; color: var(--text-secondary); padding: 6px 8px; border-bottom: 1px solid var(--border-primary); white-space: nowrap; }
 .gv-table th:first-child, .gv-table td:first-child { text-align: left; white-space: normal; }
 .gv-table td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--border-primary); font-variant-numeric: tabular-nums; }
 .gv-scroll { overflow-x: auto; }
@@ -205,7 +205,7 @@ function Picker({ s, list, onPick }) {
                 <span className="gv-stat">{s.rate} {pct(sc.start_rate, 2)}</span>
               </div>
               {p && <span className="gv-muted" style={{ fontSize: 12.5 }}>{p.finished ? (p.best != null ? s.best(p.best.toFixed(2)) : '') : s.progress(p.decision, sc.n_decisions)}</span>}
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
                 {p && !p.finished
                   ? <><button className="gv-btn primary" onClick={() => onPick(sc.id, false)}>{s.resume}</button><button className="gv-btn" onClick={() => onPick(sc.id, true)}>{s.replay}</button></>
                   : <button className="gv-btn primary" onClick={() => onPick(sc.id, !!p)}>{p ? s.replay : s.start}</button>}
@@ -310,7 +310,7 @@ function Decision({ run, s, busy, onDecide }) {
         <button className="gv-step" onClick={() => set(rate - 0.25)} aria-label="−0.25" disabled={busy || rate <= 0}>−</button>
         <div style={{ display: 'grid', gap: 4, minWidth: 130 }}>
           <div className="gv-rate">{rate.toFixed(2)}%</div>
-          <div className="gv-num" style={{ textAlign: 'center', fontSize: 13, fontWeight: 650, color: delta > 0 ? HOT : delta < 0 ? TARGET : 'var(--text-secondary)' }}>
+          <div className="gv-num" style={{ textAlign: 'center', fontSize: 13, fontWeight: 600, color: delta > 0 ? HOT : delta < 0 ? TARGET : 'var(--text-secondary)' }}>
             {delta === 0 ? s.hold : `${s.change} ${signedPts(delta)}`}
           </div>
         </div>
@@ -329,7 +329,7 @@ function Decision({ run, s, busy, onDecide }) {
       </button>
       <div style={{ borderTop: '1px solid var(--border-primary)', paddingTop: 10, display: 'grid', gap: 6 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 13, fontWeight: 650 }}>{s.taylor}</span>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{s.taylor}</span>
           <button className="gv-chip" onClick={() => setShowTaylor(!showTaylor)} aria-expanded={showTaylor}>{showTaylor ? s.taylorHide : s.taylorShow}</button>
         </div>
         {showTaylor && <p className="gv-muted" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.6 }}>{tv < 0 ? s.taylorNeg(pct(tv)) : s.taylorText(pct(tv))}</p>}
@@ -400,7 +400,7 @@ function Result({ run, s, lang, board, studyHref, labHref, onReplay, onBack }) {
           <h3 className="gv-h">{s.board}</h3>
           {board.rows.length === 0 && <span className="gv-muted" style={{ fontSize: 13 }}>{s.boardEmpty}</span>}
           {board.rows.map((row) => (
-            <div key={`${row.rank}-${row.nickname}`} className="gv-num" style={{ display: 'flex', gap: 10, fontSize: 13, fontWeight: row.is_me ? 750 : 400 }}>
+            <div key={`${row.rank}-${row.nickname}`} className="gv-num" style={{ display: 'flex', gap: 10, fontSize: 13, fontWeight: row.is_me ? 600 : 400 }}>
               <span style={{ width: 26 }}>{row.rank}</span>
               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.nickname || s.anon}{row.is_me ? ` (${s.meTag})` : ''}</span>
               <span>{row.miss.toFixed(2)}</span>

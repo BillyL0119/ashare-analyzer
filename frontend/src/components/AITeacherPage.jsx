@@ -299,7 +299,7 @@ export default function AITeacherPage({ lang, initialQuestion, embedded }) {
               >
                 <Icon name={c.icon} size={15} style={{ color: activeCat === i ? ACCENT : MUTED }} />
                 <span style={{
-                  fontSize: 12, fontWeight: activeCat === i ? 700 : 400,
+                  fontSize: 12, fontWeight: activeCat === i ? 600 : 400,
                   color: activeCat === i ? 'var(--text-primary)' : MUTED,
                 }}>
                   {zh ? c.name_zh : c.name_en}

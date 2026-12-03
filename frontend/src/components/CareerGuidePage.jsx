@@ -816,7 +816,7 @@ export default function CareerGuidePage({ lang }) {
               onClick={() => { if (tab.key === 'firms') setFirmCat('all'); setSubTab(tab.key) }}
               style={{
                 padding: '10px 16px', border: 'none', cursor: 'pointer', background: 'transparent', whiteSpace: 'nowrap',
-                fontSize: 14, fontWeight: on ? 700 : 500,
+                fontSize: 14, fontWeight: on ? 600 : 500,
                 color: on ? 'var(--text-primary)' : 'var(--text-muted)',
                 borderBottom: `2px solid ${on ? '#4f86f7' : 'transparent'}`, marginBottom: -1,
                 transition: 'color 0.15s',

@@ -15,13 +15,13 @@ const CSS = `
 .cl-card { background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: 14px; padding: 16px 18px; min-width: 0; display: grid; gap: 12px; }
 .cl-muted { color: var(--text-secondary); }
 .cl-h { margin: 0; font-size: 17px; }
-.cl-btn { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.cl-btn { border: 1px solid var(--border-primary); background: var(--bg-tertiary); color: var(--text-primary); border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 .cl-btn.primary { background: #4f86f7; border-color: transparent; color: #fff; }
 .cl-btn.danger { color: ${DOWN}; background: transparent; }
 .cl-btn:disabled { opacity: .5; cursor: not-allowed; }
 .cl-btn:focus-visible, .cl-input:focus-visible { outline: 2px solid ${ACCENT}; outline-offset: 2px; }
 .cl-input { width: 100%; min-width: 0; background: var(--bg-tertiary); border: 1px solid var(--border-primary); color: var(--text-primary); border-radius: 9px; padding: 9px 12px; font-size: 14px; }
-.cl-label { font-size: 12.5px; font-weight: 650; color: var(--text-secondary); display: grid; gap: 6px; }
+.cl-label { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); display: grid; gap: 6px; }
 .cl-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
 .cl-scroll { overflow-x: auto; }
 .cl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -123,7 +123,7 @@ function StudentClasses({ s, classes, onLeave }) {
                 <div key={a.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 10px', borderRadius: 10, border: '1px solid var(--border-primary)', opacity: a.done ? 0.65 : 1 }}>
                   <span aria-label={a.done ? s.done : s.todo} style={{ flex: 'none', width: 22, height: 22, borderRadius: 11, display: 'grid', placeItems: 'center', fontWeight: 600, fontSize: 12, color: '#fff', background: a.done ? UP : 'transparent', border: a.done ? 'none' : '2px solid var(--border-primary)' }}>{a.done ? '✓' : ''}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 650 }}>{a.title}</div>
+                    <div style={{ fontSize: 14, fontWeight: 600 }}>{a.title}</div>
                     <div className="cl-muted" style={{ fontSize: 12 }}>
                       {[a.due ? s.due(a.due) : '', a.result?.miss != null ? s.govScore(a.result.miss.toFixed(2), a.result.fed_miss.toFixed(2))
                         : a.result?.decision ? s.govProgress(a.result.decision, a.result.of) : ''].filter(Boolean).join(' · ')}
@@ -216,7 +216,7 @@ function Dashboard({ s, lang, id, onBack, onDeleted }) {
         {d.assignments.map((a) => (
           <div key={a.id} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-              <div style={{ fontWeight: 650, fontSize: 14 }}>{a.title}</div>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>{a.title}</div>
               <div className="cl-muted" style={{ fontSize: 12 }}>{typeLabel(s, a.type)}{a.due ? ` · ${s.due(a.due)}` : ''}</div>
             </div>
             <div style={{ flex: '0 1 220px', display: 'grid', gap: 4 }}>
@@ -260,7 +260,7 @@ function Dashboard({ s, lang, id, onBack, onDeleted }) {
               const tmDone = Object.values(r.time_machine).filter((t) => t.finished).length
               return (
                 <tr key={r.sid}>
-                  <td style={{ fontWeight: 650 }}>{r.nickname}</td>
+                  <td style={{ fontWeight: 600 }}>{r.nickname}</td>
                   <td>{r.done.length}/{d.assignments.length}</td>
                   <td>{s.missionsOf(r.missions.length)}</td>
                   <td style={{ textAlign: 'right' }}>{r.trades}</td>

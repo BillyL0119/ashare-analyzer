@@ -72,9 +72,13 @@
 .qs-split i { display: block; min-width: 3px; }
 .qs-split-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .qs-split-legend b { font-weight: 500; color: var(--text-primary); }
-.qs-peers td, .qs-peers th { white-space: normal; }
+/* Three columns that always fit the 320px rail: the company name gives way, never the figures */
+.qs-peers { table-layout: fixed; }
+.qs-peers th:first-child, .qs-peers td:first-child { width: 34%; }
+.qs-peers th:nth-child(2), .qs-peers td:nth-child(2) { width: 28%; }
+.qs-peers td, .qs-peers th { white-space: normal; padding-left: 6px; padding-right: 6px; }
 .qs-peers .two { display: block; font-size: 11.5px; color: var(--text-muted); }
-.qs-peers .nm { display: block; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--text-muted); font-weight: 400; }
+.qs-peers .nm { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--text-muted); font-weight: 400; }
 .qs-peers button.qp-link { font-weight: 500; font-size: 13px; }
 .qs-profile .qp-dl > dd { white-space: normal; overflow-wrap: anywhere; }
 .qs-desc { margin: 10px 0 0; font-size: 13px; line-height: 1.55; color: var(--text-secondary); }
