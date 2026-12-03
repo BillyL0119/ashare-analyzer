@@ -37,11 +37,15 @@
 .qs-mode button[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent, #fff); font-weight: 600; }
 .qs-mode button:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
 
-.qs-ranges { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; width: 100%; margin-bottom: 8px; }
-.qs-ranges button { display: grid; justify-items: center; gap: 1px; padding: 5px 2px; min-width: 0; }
+/* The range row is a .qp-seg and overrides its base rules (quotepage.css). The built site puts the two files in
+   separate stylesheets and loads this one first, the opposite of the dev server, so an override with the same
+   weight as the base rule loses there. Naming both classes makes it win whichever file comes last; the same
+   goes for .qp-table.qs-peers further down. Check overrides like these on the built site (vite preview). */
+.qp-seg.qs-ranges { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; width: 100%; margin-bottom: 8px; }
+.qp-seg.qs-ranges button { display: grid; justify-items: center; gap: 1px; padding: 5px 2px; min-width: 0; }
 .qs-ranges .l { font-size: 12.5px; }
 .qs-ranges .p { font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-@media (max-width: 520px) { .qs-ranges { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .qp-seg.qs-ranges { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .qs-chart { position: relative; height: 300px; }
 .qs-chart-msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--text-muted); text-align: center; padding: 0 16px; }
 @media (max-width: 520px) { .qs-chart { height: 240px; } }
@@ -114,7 +118,10 @@
 .qs-peers { table-layout: fixed; }
 .qs-peers th:first-child, .qs-peers td:first-child { width: 34%; }
 .qs-peers th:nth-child(2), .qs-peers td:nth-child(2) { width: 28%; }
-.qs-peers td, .qs-peers th { white-space: normal; padding-left: 6px; padding-right: 6px; }
+.qp-table.qs-peers td, .qp-table.qs-peers th { white-space: normal; padding-left: 6px; padding-right: 6px; }
+/* the outer edges stay flush with the card, as in every .qp-table */
+.qp-table.qs-peers th:first-child, .qp-table.qs-peers td:first-child { padding-left: 0; }
+.qp-table.qs-peers th:last-child, .qp-table.qs-peers td:last-child { padding-right: 0; }
 .qs-peers .two { display: block; font-size: 11.5px; color: var(--text-muted); }
 .qs-peers .nm { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--text-muted); font-weight: 400; }
 .qs-peers button.qp-link { font-weight: 500; font-size: 13px; }
