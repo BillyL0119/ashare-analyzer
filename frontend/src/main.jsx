@@ -11,7 +11,12 @@ import { installErrorReporting } from './utils/errorReport'
 installErrorReporting()   // page errors in visitors' browsers are reported to /api/client-errors (no personal data)
 
 // A file of the old build failed to load after a deploy: switch this tab to the new build.
-window.addEventListener('vite:preloadError', (event) => { if (reloadOnce()) event.preventDefault() })
+// The event is NOT cancelled. Cancelling makes the build tool hand the page an empty module, and in the moment
+// before the reload lands React trips over it ("Cannot read properties of undefined (reading 'default')"): the
+// visitor sees the generic error box and it is reported as a bug (seen 2026-12-02 during a deploy). Left alone,
+// the import fails with its real message, which the error boundary shows as "the site was just updated" and the
+// error report ignores (utils/chunkReload.js isChunkError).
+window.addEventListener('vite:preloadError', () => { reloadOnce() })
 
 // Web fonts: added from script so a slow or blocked fonts.googleapis.com (common in mainland China)
 // cannot hold up the first paint; the page shows in the fallback fonts and swaps when they arrive.
