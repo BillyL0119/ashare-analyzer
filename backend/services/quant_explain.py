@@ -45,7 +45,7 @@ FACTOR_PLAIN = {
 
 
 def cache_key(sig: dict) -> str:
-    return f"v10:{sig.get('as_of')}:{sig.get('generated_at')}"
+    return f"v11:{sig.get('as_of')}:{sig.get('generated_at')}"
 
 
 def risk_facts(sig: dict) -> list:
@@ -57,7 +57,7 @@ def risk_facts(sig: dict) -> list:
         y, yi = now["horizons"]["252"], pr["index"]["horizons"]["252"]
         held = (f"with {now['cash_pct']:.0f}% in cash, as the trend rule stands today" if pr.get("now") else "fully invested")
         out.append(f"Simulated risk of the model's {pr['stocks']} stocks held together, {held} (a range from a simulation, not a "
-                   f"forecast): in the worst 1 case in 20 the portfolio is down {abs(y['p5']):.1f}% after a year and its deepest "
+                   f"forecast): in the worst 5% of the simulated years the portfolio is down {abs(y['p5']):.1f}% after a year and its deepest "
                    f"drop inside the year reaches {abs(now['worst_drop']['bad']):.1f}%; the middle case is {y['p50']:+.1f}%. Holding "
                    f"the index alone, the same bad case is down {abs(yi['p5']):.1f}% after a year.")
         gfc = next((s for s in pr.get("stress") or [] if s.get("name") == "gfc_2008" and s.get("portfolio") is not None), None)
@@ -227,8 +227,9 @@ SYSTEM = (
     "and, if a 'Costs' fact is given, one on what a conversion fee on every trade takes; "
     "(5) questions he should answer for himself before investing (how big a fall he can stand, how long he can "
     "wait, how much he can afford to lose); if a 'Simulated risk' fact is given, open this section with the simulated "
-    "one-year bad case and deepest drop and, if given, the 2008 figure, so he can hold them against the fall he can "
-    "stand, and say it is a simulation, not a forecast. Each section at most 6 sentences. Keep every number exactly "
+    "one-year bad case and deepest drop, saying what is held in it (the model's stocks and the share in cash), and, "
+    "if given, the 2008 figure, so he can hold them against the fall he can stand, and say it is a simulation, not a "
+    "forecast. Each section at most 6 sentences. Keep every number exactly "
     "as in the facts. "
     'Return JSON only: {"zh": [{"title": "...", "body": "..."}, ...5 items in Simplified Chinese], '
     '"en": [{"title": "...", "body": "..."}, ...the same 5 in English]}'
