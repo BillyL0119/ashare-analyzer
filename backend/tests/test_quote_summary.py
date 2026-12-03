@@ -168,7 +168,8 @@ def stub_nasdaq(monkeypatch, info, summ, eps=None):
     monkeypatch.setattr(nq, "beta_5y_monthly", lambda s: 1.07)
     monkeypatch.setattr(nq, "avg_volume", lambda s, n=63: 42_000_000)
     monkeypatch.setattr(nq, "dividends", lambda s: [])      # forward dividend comes from the summary here
-    monkeypatch.setattr(qs, "_tencent_open", lambda s: 351.94)
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: {"open": 351.94, "high": 356.5, "low": 351.4, "volume": 12640000.0,
+                                                         "time": "2026-11-18 11:52:03"})
     monkeypatch.setattr(qs, "_next_earnings", lambda s: None)
 
 
@@ -183,6 +184,21 @@ def test_live_payload_from_fixtures(monkeypatch):
     assert d["ex_dividend_date"] == "2026-11-12" and d["target_1y"] == 360.0
     assert d["pe_ttm"] == nq.pe_ttm(351.65, 8.98) and d["market_status"] == "open"
     assert d["volume"] == 12640411 and d["trade_time"] == "11:52 AM ET" and d["extended"] is None
+    assert d["open"] == 351.94 and d["trade_date"] == "2026-11-18"
+    assert d["session_bar"] == {"date": "2026-11-18", "open": 351.94, "high": 356.5, "low": 351.4, "volume": 12640000}
+
+
+def test_session_bar_needs_a_stamp_from_the_session_and_a_consistent_range():
+    q = {"open": 100.0, "high": 103.0, "low": 99.0, "volume": 5_000_000.0, "time": "2026-12-02 16:00:01"}
+    assert qs.session_bar(q) == {"date": "2026-12-02", "open": 100.0, "high": 103.0, "low": 99.0, "volume": 5000000}
+    assert qs.session_bar({**q, "time": "2026-12-03 09:30:00"})["date"] == "2026-12-03"
+    assert qs.session_bar({**q, "time": "2026-12-03 09:29:59"}) is None      # before the open: yesterday's figures
+    assert qs.session_bar({**q, "time": "2026-12-03 04:10:00"}) is None
+    assert qs.session_bar({**q, "time": ""}) is None and qs.session_bar({**q, "time": None}) is None
+    assert qs.session_bar({**q, "open": 104.0}) is None                      # open outside its own range
+    assert qs.session_bar({**q, "low": 0.0}) is None and qs.session_bar({**q, "high": None}) is None
+    assert qs.session_bar({**q, "volume": None})["volume"] is None
+    assert qs.session_bar(None) is None and qs.session_bar({}) is None
 
 
 def test_live_hides_class_share_pe(monkeypatch):

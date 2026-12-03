@@ -11,9 +11,25 @@ const green = () => (isLight() ? '#15803d' : '#3fb67a')
 export const riseColor = (market) => (market !== 'cn' ? green() : red())
 export const fallColor = (market) => (market !== 'cn' ? red() : green())
 
+// Moving-average lines on K-line charts: one hue per period, the same hue family in both themes.
+// Picked with the dataviz palette validator against the card colour of each theme: every pair is at least 15
+// apart for full colour vision and at least 7 for red-green colour blindness (OKLab distance x 100), each line
+// has 3:1 contrast on the card, and none of them is the green or red of the candles. The 50- and 200-bar
+// lines, the pair people watch for crossings, are the two furthest apart (blue and gold).
+export const maLineColors = () => (isLight()
+  ? { 5: '#a864fd', 10: '#0994b9', 20: '#94045d', 50: '#0c3dc9', 200: '#be791f' }
+  : { 5: '#a282f1', 10: '#1a9ac0', 20: '#ef53bd', 50: '#2674ff', 200: '#d28710' })
+
+// The page's own typeface for the text drawn inside charts. With no family named, the chart library measures
+// text on a canvas outside the page, which a Chinese page resolves to a different "sans-serif" than the one it
+// then draws with: boxes around labels (the date under the crosshair) came out one character too narrow.
+export const chartFont = () => (typeof document === 'undefined' ? 'sans-serif'
+  : getComputedStyle(document.documentElement).getPropertyValue('--sans').trim() || 'sans-serif')
+
 // ── Theme-reactive palette ────────────────────────────────────────────────────
 export function getChartTheme() {
   const market = useCompareStore.getState().market
+  const ma = maLineColors()
   const isLight =
     typeof document !== 'undefined' &&
     document.documentElement.getAttribute('data-theme') === 'light'
@@ -26,10 +42,11 @@ export function getChartTheme() {
     tooltipText:isLight ? '#0a1f44'              : '#e6eefb',
     up:      riseColor(market),
     down:    fallColor(market),
-    ma5:     '#f0e68c',
-    ma10:    '#6c9cff',
-    ma20:    '#ff9800',
-    ma60:    '#a99ad6',
+    // the older K-line view (StockCard) draws 5 / 10 / 20 / 60: same colours as the quote page, 60 takes the 50-bar blue
+    ma5:     ma[5],
+    ma10:    ma[10],
+    ma20:    ma[20],
+    ma60:    ma[50],
     dif:        isLight ? '#1f3a66'              : '#e8eef9',
     dea:     '#ff9800',
     macdUp:  riseColor(market),

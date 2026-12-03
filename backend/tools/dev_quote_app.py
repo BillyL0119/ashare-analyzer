@@ -24,8 +24,8 @@ import httpx  # noqa: E402
 from fastapi import FastAPI, Request, Response  # noqa: E402
 
 from routers import (  # noqa: E402
-    events_calendar, factors, fundamentals, quote_history, quote_holders, quote_stats, quote_summary, screener,
-    us_market, us_stocks,
+    events_calendar, factors, fundamentals, quote_history, quote_holders, quote_kline, quote_stats, quote_summary,
+    screener, us_market, us_stocks,
 )
 
 PROD = os.getenv("DEV_FORWARD_TO", "https://bestfriendstock.com")
@@ -38,6 +38,7 @@ app.include_router(screener.router, prefix="/api/us/screener")
 app.include_router(quote_summary.router, prefix="/api/us/quote")
 app.include_router(quote_stats.router, prefix="/api/us/quote")
 app.include_router(quote_history.router, prefix="/api/us/quote")
+app.include_router(quote_kline.router, prefix="/api/us/quote")
 app.include_router(quote_holders.router, prefix="/api/us/quote")
 app.include_router(events_calendar.router, prefix="/api/events")
 app.include_router(factors.router, prefix="/api/us/factors")

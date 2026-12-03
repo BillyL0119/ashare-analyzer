@@ -108,16 +108,38 @@ def _extended(info, status):
 
 # ── live ──────────────────────────────────────────────────────────────────────
 
-def _tencent_open(sym):
-    """Today's opening price from the Tencent quote feed (Nasdaq's summary has none). Shares the cache of
-    get_us_realtime but skips its Polygon company lookup, which does not work from production."""
+def _tencent_quote(sym):
+    """Tencent's real-time quote of the ticker (today's open, high, low, volume, stamped in New York time), or
+    None. Shares the cache of get_us_realtime but skips its Polygon company lookup, which does not work from
+    production."""
     try:
         from routers.us_market import _cached, _ttl, us_quotes
-        q = _cached("rt:" + sym, _ttl(), lambda: us_quotes([sym]).get(sym))
-        return q.get("open") if q else None
+        return _cached("rt:" + sym, _ttl(), lambda: us_quotes([sym]).get(sym))
     except Exception as exc:
-        log.debug("tencent open %s failed: %s", sym, exc)
+        log.debug("tencent quote %s failed: %s", sym, exc)
         return None
+
+
+_TENCENT_STAMP = re.compile(r"(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})")
+
+
+def session_bar(q):
+    """The day's bar so far from one Tencent quote: {"date", "open", "high", "low", "volume"}, or None.
+
+    The K-line view draws the session in progress from it and closes the candle on the page's own price. It is
+    one snapshot, so its open, high and low belong together; Nasdaq's day range is cached for minutes and can
+    still be yesterday's just after the open. None unless the snapshot is stamped at 9:30 New York time or later
+    and the open lies inside the range: before the open Tencent still carries the previous session's figures,
+    and a candle is not drawn from figures that may belong to another day."""
+    m = _TENCENT_STAMP.match(str((q or {}).get("time") or ""))
+    if not m or (int(m.group(2)), int(m.group(3))) < (9, 30):
+        return None
+    o, h, l = q.get("open"), q.get("high"), q.get("low")
+    if not all(isinstance(v, (int, float)) and v > 0 for v in (o, h, l)) or not l <= o <= h:
+        return None
+    vol = q.get("volume")
+    return {"date": m.group(1), "open": o, "high": h, "low": l,
+            "volume": round(vol) if isinstance(vol, (int, float)) and vol > 0 else None}
 
 
 def _next_earnings(sym):
@@ -152,7 +174,7 @@ def build_live(sym: str, fast: bool = False) -> dict:
     # Start every call at once: the first answer used to wait for the quote before the others began
     jobs = {
         "summary": _pool.submit(nq.summary, sym),
-        "open": _pool.submit(_tencent_open, sym),
+        "tq": _pool.submit(_tencent_quote, sym),
     }
     info = nq.info(sym)
     if not info:
@@ -173,6 +195,7 @@ def build_live(sym: str, fast: bool = False) -> dict:
             log.warning("live %s %s failed: %s", sym, k, exc)
             got[k] = None
     summ = got["summary"] or {}
+    tq = got["tq"] or {}
     p = info.get("primaryData") or {}             # the latest trade: bid / ask / volume
     reg, _ = nq.regular_and_extended(info)         # the regular-session price (the close after hours)
     price = nq.num(reg.get("lastSalePrice"))
@@ -196,7 +219,7 @@ def build_live(sym: str, fast: bool = False) -> dict:
         "change": nq.num(reg.get("netChange")),
         "change_pct": nq.num(reg.get("percentageChange")),
         "prev_close": nq.num(nq.val(summ, "PreviousClose")),
-        "open": got["open"],
+        "open": tq.get("open"),
         "day_low": day_low, "day_high": day_high,
         "week52_low": wk_low, "week52_high": wk_high,
         "volume": round(vol) if vol is not None else None,
@@ -218,6 +241,7 @@ def build_live(sym: str, fast: bool = False) -> dict:
         "trade_date": day,
         "trade_time": tm,
         "extended": _extended(info, status),
+        "session_bar": session_bar(tq),
         "source": "Nasdaq, Tencent",
         "partial": fast,
     }

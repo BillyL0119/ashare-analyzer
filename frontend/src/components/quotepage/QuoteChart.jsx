@@ -2,6 +2,10 @@ import { useMemo, useState } from 'react'
 import ReactECharts from '../../lib/echarts'
 import useThemeStore from '../../store/themeStore'
 import { THEME, riseColor, fallColor } from '../../utils/chartHelpers'
+import { chartFont } from '../../utils/chartTheme'
+import Icon from '../Icon'
+import KLineView from './KLineView'
+import useChartChoice from './chartChoice'
 import useQuoteApi from './useQuoteApi'
 import { LOCALE, fmtPrice, fmtSignedPct, isNum, changeColor } from './format'
 import summaryStrings, { fill } from './summaryStrings'
@@ -64,6 +68,7 @@ function buildOption(chart, range, lang, theme) {
 
   return {
     animation: false,
+    textStyle: { fontFamily: chartFont() },
     grid: { left: 4, right: 56, top: 10, bottom: 22 },
     tooltip: {
       trigger: 'axis',
@@ -112,8 +117,7 @@ function buildOption(chart, range, lang, theme) {
   }
 }
 
-export default function QuoteChart({ code, lang, live }) {
-  const S = summaryStrings(lang)
+function LineView({ code, lang, live, S }) {
   const theme = useThemeStore((s) => s.theme)
   const [range, setRange] = useState('1d')
   const sessionHours = Boolean(live && live.market_status !== 'closed')
@@ -131,7 +135,7 @@ export default function QuoteChart({ code, lang, live }) {
   const option = useMemo(() => (ok ? buildOption(chart, range, lang, theme) : null), [ok, chart, range, lang, theme])
 
   return (
-    <section className="qp-card" aria-label={S.chartTitle}>
+    <>
       <div className="qp-seg qs-ranges" role="group" aria-label={S.chartTitle}>
         {RANGES.map(([k, label]) => {
           const v = ranges[k]
@@ -155,6 +159,44 @@ export default function QuoteChart({ code, lang, live }) {
       {range === '1d' && ok && isNum(chart.prev_close) && (
         <p className="qp-note">{fill(S.prevCloseDashed, { price: `$${fmtPrice(chart.prev_close, lang)}` })}</p>
       )}
+    </>
+  )
+}
+
+const INTERVALS = [['1d', 'kDay'], ['1wk', 'kWeek'], ['1mo', 'kMonth']]
+
+// The page opens on the line; the K-line is one press away (see chartChoice.js for how long the choice lasts).
+export default function QuoteChart({ code, lang, live }) {
+  const S = summaryStrings(lang)
+  const mode = useChartChoice((s) => s.mode)
+  const interval = useChartChoice((s) => s.interval)
+  const pickMode = useChartChoice((s) => s.setMode)
+  const pickInterval = useChartChoice((s) => s.setInterval)
+
+  return (
+    <section className="qp-card" aria-label={S.chartTitle}>
+      <div className="qs-chart-top">
+        {/* The one filled control on the card: the way from the simple line to the K-line and back */}
+        <div className="qs-mode" role="group" aria-label={S.chartType}>
+          <button type="button" aria-pressed={mode === 'line'} onClick={() => pickMode('line')}>
+            <Icon name="trend" size={16} strokeWidth={1.8} />{S.chartLine}
+          </button>
+          <button type="button" aria-pressed={mode === 'k'} onClick={() => pickMode('k')}>
+            <Icon name="candles" size={16} strokeWidth={1.8} />{S.chartCandles}
+          </button>
+        </div>
+        {mode === 'k' && (
+          <div className="qp-seg" role="group" aria-label={S.kInterval}>
+            {INTERVALS.map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={interval === key} onClick={() => pickInterval(key)}>{S[label]}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      {/* A new chart for each ticker and candle length: its window, pointer and readout start fresh */}
+      {mode === 'k'
+        ? <KLineView key={`${code}:${interval}`} code={code} lang={lang} live={live} interval={interval} />
+        : <LineView code={code} lang={lang} live={live} S={S} />}
     </section>
   )
 }

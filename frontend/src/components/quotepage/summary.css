@@ -24,6 +24,19 @@
 @media (max-width: 520px) { .qs-price { font-size: 32px; } .qs-chg { font-size: 15px; } }
 
 /* Chart with its range buttons (each shows that range's change) */
+/* Chart card, top row: the line / K-line switch on the left, the candle length (K-line only) on the right.
+   The switch is the only filled control on the card, so the way to the K-line is found at a glance. */
+.qs-chart-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
+.qs-mode { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--bg-tertiary); border: 1px solid var(--border-primary); }
+.qs-mode button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 6px 14px;
+  border: none; border-radius: 7px; background: transparent; cursor: pointer;
+  font: inherit; font-size: 13.5px; font-weight: 500; color: var(--text-primary);
+}
+.qs-mode button:not([aria-pressed="true"]):hover { background: var(--bg-hover); }
+.qs-mode button[aria-pressed="true"] { background: var(--accent-fill); color: var(--on-accent, #fff); font-weight: 600; }
+.qs-mode button:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+
 .qs-ranges { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; width: 100%; margin-bottom: 8px; }
 .qs-ranges button { display: grid; justify-items: center; gap: 1px; padding: 5px 2px; min-width: 0; }
 .qs-ranges .l { font-size: 12.5px; }
@@ -32,6 +45,31 @@
 .qs-chart { position: relative; height: 300px; }
 .qs-chart-msg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 13px; color: var(--text-muted); text-align: center; padding: 0 16px; }
 @media (max-width: 520px) { .qs-chart { height: 240px; } }
+
+/* K-line view: the figures of the candle under the pointer, then the moving averages (each one a switch) */
+.qs-chart.is-k { height: 440px; }
+@media (max-width: 520px) { .qs-chart.is-k { height: 380px; } }
+.qs-k-read, .qs-k-ma { display: flex; flex-wrap: wrap; align-items: baseline; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.qs-k-read { gap: 2px 14px; color: var(--text-primary); }
+.qs-k-read .d { font-weight: 600; }
+.qs-k-read .d em { margin-left: 6px; font-style: normal; font-weight: 400; color: var(--text-muted); }
+.qs-k-read .f { white-space: nowrap; }
+.qs-k-read i { margin-right: 4px; font-style: normal; color: var(--text-muted); }
+.qs-k-ma { gap: 2px 4px; margin: 6px 0 8px -6px; }
+.qs-k-ma button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 3px 6px;
+  border: none; border-radius: 6px; background: transparent; cursor: pointer;
+  font: inherit; font-size: 12.5px; color: var(--text-secondary); white-space: nowrap;
+}
+.qs-k-ma button:disabled { cursor: default; }
+.qs-k-ma button:not(:disabled):hover { background: var(--bg-hover); }
+.qs-k-ma button:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+.qs-k-ma .sw { flex: none; width: 14px; height: 3px; border-radius: 2px; background: var(--c); box-sizing: border-box; }
+.qs-k-ma .v { color: var(--text-primary); }
+/* switched off: hollow swatch, quiet words */
+.qs-k-ma button[aria-pressed="false"] .sw { height: 7px; background: transparent; border: 1.5px solid var(--text-muted); }
+.qs-k-ma button[aria-pressed="false"] .n, .qs-k-ma button[aria-pressed="false"] .v { color: var(--text-muted); }
+.qs-k-pane { position: absolute; left: 6px; font-size: 11px; color: var(--text-muted); pointer-events: none; }
 
 /* Key statistics: two label/value columns that fold to one when the card itself is narrow */
 .qs-stats { container-type: inline-size; }

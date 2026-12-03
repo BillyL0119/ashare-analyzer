@@ -520,12 +520,14 @@ app.include_router(macro_router, prefix="/api/macro", tags=["macro"])
 from routers.quote_summary import router as quote_summary_router
 from routers.quote_stats import router as quote_stats_router
 from routers.quote_history import router as quote_history_router
+from routers.quote_kline import router as quote_kline_router
 from routers.quote_holders import router as quote_holders_router
 from routers.events_calendar import router as events_calendar_router
 from routers.factors import router as factors_router
 app.include_router(quote_summary_router, prefix="/api/us/quote", tags=["quote"])
 app.include_router(quote_stats_router, prefix="/api/us/quote", tags=["quote"])
 app.include_router(quote_history_router, prefix="/api/us/quote", tags=["quote"])
+app.include_router(quote_kline_router, prefix="/api/us/quote", tags=["quote"])
 app.include_router(quote_holders_router, prefix="/api/us/quote", tags=["quote"])
 app.include_router(events_calendar_router, prefix="/api/events", tags=["events"])
 app.include_router(factors_router, prefix="/api/us/factors", tags=["factors"])

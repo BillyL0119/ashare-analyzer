@@ -1,0 +1,14 @@
+import { create } from 'zustand'
+
+// What the reader picked on the summary chart, kept in memory for the visit: the next ticker opens the same way.
+// Nothing is saved, so a reload or a new visit starts on the line again (the line is the default on purpose).
+const useChartChoice = create((set) => ({
+  mode: 'line',        // 'line' | 'k'
+  interval: '1d',      // length of one candle on the K-line: '1d' | '1wk' | '1mo'
+  hiddenMa: [],        // moving averages the reader switched off, e.g. [200]
+  setMode: (mode) => set({ mode }),
+  setInterval: (interval) => set({ interval }),
+  toggleMa: (n) => set((s) => ({ hiddenMa: s.hiddenMa.includes(n) ? s.hiddenMa.filter((x) => x !== n) : [...s.hiddenMa, n] })),
+}))
+
+export default useChartChoice
