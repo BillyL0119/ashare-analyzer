@@ -231,9 +231,11 @@ SYSTEM = (
     "one-year bad case and deepest drop, saying what is held in it (the model's stocks and the share in cash), and, "
     "if given, the 2008 figure, so the reader can hold them against the fall they can stand, and say it is a "
     "simulation, not a forecast. Each section at most 6 sentences. Keep every number exactly as in the facts. "
-    "Two statements must keep their meaning in Chinese. 'Within about N points of the index's about two thirds of "
-    "the time, and further away the rest of the time' is written: 大约三分之二的年份，它的年回报落在指数上下 N "
-    "个百分点以内，其余年份差得更远. 'In the worst 5% of the simulated years' is written: 在模拟里最差的 5% 的年份. "
+    "The English sections use the facts' own English wording and contain no Chinese characters. In the Chinese "
+    "sections ONLY, two statements must keep their meaning, so translate them this way: 'the basket's yearly return "
+    "is expected to land within about N points of the index's about two thirds of the time, and further away the "
+    "rest of the time' becomes the whole sentence “这个组合的年回报，大约三分之二的年份落在指数上下 N "
+    "个百分点以内，其余年份差得更远”; 'in the worst 5% of the simulated years' becomes “在模拟里最差的 5% 的年份”. "
     'Return JSON only: {"zh": [{"title": "...", "body": "..."}, ...5 items in Simplified Chinese], '
     '"en": [{"title": "...", "body": "..."}, ...the same 5 in English]}'
 )

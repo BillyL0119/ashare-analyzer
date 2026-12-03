@@ -80,6 +80,8 @@ def test_the_newer_cards_reach_the_reading_only_when_their_blocks_are_there():
 def test_the_instructions_speak_to_the_reader_and_pin_the_two_ratio_sentences():
     assert "as 'you'" in qe.SYSTEM and " he " not in qe.SYSTEM and " his " not in qe.SYSTEM
     assert "大约三分之二的年份" in qe.SYSTEM and "最差的 5% 的年份" in qe.SYSTEM
+    assert "Chinese sections ONLY" in qe.SYSTEM and "no Chinese characters" in qe.SYSTEM      # the first try put the
+    # Chinese sentence into the English sections too; the language check refused the answer both times
 
 
 def test_a_section_that_runs_over_is_asked_for_again_not_cut_mid_sentence():
