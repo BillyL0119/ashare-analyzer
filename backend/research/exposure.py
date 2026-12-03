@@ -93,8 +93,9 @@ def describe(X, F, D, w, b, idx, codes, labels, tickers, top=8):
     }
 
 
-def current(months, latest, codes, labels, basket):
-    """Today's exposures of the equal-weight basket (columns of the panel) against the cap-weighted large caps."""
+def current(months, latest, codes, labels, basket, weights=None):
+    """Today's exposures of the basket (columns of the panel) against the cap-weighted large caps: equal amounts,
+    or the given {column: weight} (research/size_study.py)."""
     n_sec = len(labels)
     last = None
     for last in walk(months, codes, n_sec, own_variances=False):
@@ -112,7 +113,13 @@ def current(months, latest, codes, labels, basket):
         return None
     X = rm.exposures(idx, latest["signed"], beta, mc)
     w = np.zeros(len(idx))
-    w[held] = 1.0 / len(held)
+    if weights:
+        for j in basket:
+            if int(j) in pos:
+                w[pos[int(j)]] = float(weights[j])
+        w /= w.sum()
+    else:
+        w[held] = 1.0 / len(held)
     out = describe(X, rm.factor_cov(), rm.specific_var(idx, t), w, mc[idx] / mc[idx].sum(), idx, codes, labels,
                    latest["panel"].tickers)
     out["months_learned"] = int(np.isfinite(np.array(rm.f)).all(1).sum())
