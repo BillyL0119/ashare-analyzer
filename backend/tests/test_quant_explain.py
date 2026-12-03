@@ -74,7 +74,12 @@ def test_the_newer_cards_reach_the_reading_only_when_their_blocks_are_there():
     ok = _sections(False, " The picks hold none of the index's 10 largest companies; a conversion fee takes 1.6 to 1.7 points a year.")
     assert qe.generate(sig, client=_client({"zh": _sections(True), "en": ok}))
     assert qe.generate(SIG, client=_client({"zh": _sections(True), "en": ok})) is None      # those numbers are not in the old file
-    assert qe.cache_key(sig).startswith("v11:")
+    assert qe.cache_key(sig).startswith("v12:")
+
+
+def test_the_instructions_speak_to_the_reader_and_pin_the_two_ratio_sentences():
+    assert "as 'you'" in qe.SYSTEM and " he " not in qe.SYSTEM and " his " not in qe.SYSTEM
+    assert "大约三分之二的年份" in qe.SYSTEM and "最差的 5% 的年份" in qe.SYSTEM
 
 
 def test_a_section_that_runs_over_is_asked_for_again_not_cut_mid_sentence():
