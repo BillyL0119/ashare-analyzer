@@ -15,6 +15,7 @@ import StockRating from './StockRating'
 import PortfolioRisk from './PortfolioRisk'
 import Exposure from './Exposure'
 import Evidence from './Evidence'
+import ResearchLog from './ResearchLog'
 import { DT } from './deskText'
 import { STALE, staleDays } from './simpleText'
 
@@ -75,7 +76,7 @@ const S = {
     valDev: '2005–2020 开发期', valHold: '最近 6 年（只检验一次）', colRisk: '收益/风险',
     valAudit: (day) => `这些是 ${day} 查错后的数字：同样的规则，按更真实的方法重算（看到信号第二天才交易、两次调仓之间按实际持股计算、破产退市的股票多亏 30%、修正了一个让未来大涨股更容易入选的成交额数据错误）。交易成本翻倍，最近 6 年的结果每年只再少约 0.1 个百分点。`,
     valBefore: '查错前最近 6 年',
-    valNote: (n, f) => `年化收益已扣除交易成本，持有现金的月份按 3 个月美国国债利率计息。收益/风险 = 年化收益 ÷ 年波动，越高越好。整个研究检验过 ${f} 个单项因子、比较过 ${n} 种组合方案；试得越多，碰巧好看的可能越大。`,
+    valNote: (n, f) => `年化收益已扣除交易成本，持有现金的月份按 3 个月美国国债利率计息。收益/风险 = 年化收益 ÷ 年波动，越高越好。整个研究检验过 ${f} 个单项因子、做过 ${n} 次组合方案的试验（重跑也算）；试得越多，碰巧好看的可能越大。`,
     cand: { index: '直接持有指数（约等于标普 500）', 'index + trend rule': '指数 + 趋势规则',
       'model (step E)': '选股模型前 50（当前排名）', 'model + inv-vol + sector + trend': '选股 + 按波动加权 + 行业上限 + 趋势规则' },
     steps: { 'A baseline': '基础：约 200 只，每月调整', 'B +sector-neutral': '加：行业内比较', 'C +IC weights': '加：按预测力加权',
@@ -130,7 +131,7 @@ const S = {
     valDev: '2005–2020 development', valHold: 'Last six years (tested once)', colRisk: 'Return/risk',
     valAudit: (day) => `These are the figures after the ${day} audit: the same rules measured more realistically (trading the day after the signal, holding the shares between reviews, an extra 30% loss on bankrupt delistings, and a fixed data error that let future winners into the universe early). Doubling trading costs takes only about 0.1 point a year more off the last six years.`,
     valBefore: 'Last six years before the audit',
-    valNote: (n, f) => `Returns are after trading costs; months in cash earn the 3-month Treasury bill rate. Return/risk = annual return ÷ annual volatility, higher is better. ${f} single factors and ${n} combinations were tested in all; the more tried, the likelier one looks good by chance.`,
+    valNote: (n, f) => `Returns are after trading costs; months in cash earn the 3-month Treasury bill rate. Return/risk = annual return ÷ annual volatility, higher is better. ${f} single factors were tested and ${n} test runs of combinations made (repeats included); the more tried, the likelier one looks good by chance.`,
     cand: { index: 'Hold the index (about the S&P 500)', 'index + trend rule': 'Index + trend rule',
       'model (step E)': 'Stock model top 50 (current ranking)', 'model + inv-vol + sector + trend': 'Stocks + vol weights + sector cap + trend rule' },
     steps: { 'A baseline': 'Base: ~200 names, monthly', 'B +sector-neutral': '+ within-sector ranks', 'C +IC weights': '+ weighted by predictive power',
@@ -591,6 +592,7 @@ export default function QuantDesk({ lang, onOpenAuth }) {
       {d.live && <Live live={d.live} L={L} />}
       {d.validation && <Validation v={d.validation} L={L} />}
       <Evidence d={d} lang={lang} detail />
+      <ResearchLog log={d.research_log} validation={d.validation} lang={lang} />
       <Credibility d={d} L={L} F={F} />
 
       <section className="qp-card" aria-label={L.useTitle}>

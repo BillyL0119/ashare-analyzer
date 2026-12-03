@@ -20,6 +20,7 @@ What goes in (derived numbers only, never raw Sharadar rows; the page is admin-o
                archive (research/archive.py)
   size_test    research/size_study.py: trial 38, a basket without the bet on company size (tested once, not adopted)
   costs        research/broker_cost.py: what a currency conversion fee on every trade takes from the two rules
+  research_log research/trial_log.py: the trial log sorted into experiments, with what was decided about each
 tools/quant_publish.py then runs research/quality_gate.py on the file (it adds `quality`) before anything is uploaded.
 """
 import json
@@ -110,6 +111,16 @@ def costs():
                           "holdout": r(t["holdout"]["usd"][0] - t["holdout"]["cad"][0], 2)}}
     except (KeyError, TypeError, IndexError) as e:
         print("cost block skipped:", repr(e)[:200])
+        return None
+
+
+def research_log(in_use=None):
+    """The trial log (reports/trials.json) sorted into experiments with their verdicts (research/trial_log.py)."""
+    try:
+        from research.trial_log import build as build_log
+        return build_log(load_report("trials.json"), len(FACTORS), in_use)
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        print("research log skipped:", repr(e)[:200])
         return None
 
 
@@ -358,6 +369,7 @@ def build():
         "monitor": monitor,
         "size_test": size_test(val),
         "costs": costs(),
+        "research_log": research_log(len(chosen)),
         "short_interest": {"settlement_date": short_date, "high_pct": SHORT_HIGH_PCT,
                            "source": "FINRA equity short interest (public), counted 14 days after settlement"},
     }

@@ -1,4 +1,5 @@
 import { DT, costReading, distanceNow, edgeRange, liveReading, one, sg } from './deskText'
+import { RT, tally } from './researchText'
 
 // How strong the evidence for the stock rule is: signals.json → evidence (research/evidence_study.py, fixed
 // numbers), the live record read against its normal range, and the weekly archive's signal monitor. Plain
@@ -23,6 +24,7 @@ export default function Evidence({ d, lang, detail = false, bare = false }) {
   const at = ev.periods.holdout?.attribution
   const m = d.monitor
   const cost = costReading(d.costs)
+  const tried = tally(d.research_log)
   const Wrap = bare ? 'div' : 'section'
   const periods = ['dev', 'holdout', 'all'].filter((p) => ev.periods[p])
   const attr = (p, k) => { const a = ev.periods[p]?.attribution; const v = STYLES.includes(k) ? a?.styles?.[k] : a?.[k]; return Number.isFinite(v) ? sg(v, 2) : '—' }
@@ -39,6 +41,7 @@ export default function Evidence({ d, lang, detail = false, bare = false }) {
         {dd?.from && dd.to && all.rolling?.['36'] && <li><b>{L.lead.bad}</b>{L.bad(all)}</li>}
         {live && <li><b>{L.lead.live}</b>{L.live(live, all)}</li>}
         {at?.styles && Number.isFinite(at.stocks) && <li><b>{L.lead.from}</b>{L.from(at)}</li>}
+        {tried && <li><b>{L.lead.tried}</b>{RT[zh ? 'zh' : 'en'].tried(tried)}</li>}
         {detail && Number.isFinite(m?.min_gap_days) && Number.isFinite(m.archives) && <li><b>{L.lead.signal}</b>{m.steps?.length && Number.isFinite(m.mean_ic) ? L.signalNow(m) : L.signalWait(m)}</li>}
       </ul>
 
