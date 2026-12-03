@@ -65,11 +65,12 @@ def _shares(amount, price, fractional):
 
 
 def plan(*, ranking: list, held: dict, prices: dict, budget: float, parts_in: int, parts_n: int, mode: str,
-         n_names: int = 50, fractional: bool = True, whole_only=(), fx_pct: float = 0.0) -> dict:
+         n_names: int = 50, fractional: bool = True, whole_only=(), fx_pct: float = 0.0, fewer_gap=None) -> dict:
     """ranking: the desk's rows (rank, ticker, keep, ...) best first; held: {ticker: shares} bought under the rule;
     prices: {ticker: price}; budget: money given to the rule (holdings + cash); whole_only: tickers the broker sells in
-    whole shares only (fractional brokers do not offer every stock); fx_pct: conversion fee on each buy and sell.
-    Returns the target and one row per ticker with the trade (shares and dollars, + buy / − sell)."""
+    whole shares only (fractional brokers do not offer every stock); fx_pct: conversion fee on each buy and sell;
+    fewer_gap: the desk's estimate of how far a year with only n_names lands from a year with all 50 (points), for
+    the warning. Returns the target and one row per ticker with the trade (shares and dollars, + buy / − sell)."""
     whole_only = {str(t).upper() for t in whole_only}
     rows_by = {r["ticker"]: r for r in ranking}
     keep = {r["ticker"] for r in ranking if r.get("keep")}
@@ -154,7 +155,8 @@ def plan(*, ranking: list, held: dict, prices: dict, budget: float, parts_in: in
     if missing:
         warnings.append({"code": "no_price", "tickers": missing})
     if n_names < 50:
-        warnings.append({"code": "fewer_names", "n": n_names})
+        warnings.append({"code": "fewer_names", "n": n_names,
+                         **({"gap": fewer_gap} if isinstance(fewer_gap, (int, float)) and fewer_gap > 0 else {})})
     fx = {"pct": fx_pct, "cost": round((buys + sells) * fx_pct / 100, 2)} if fx_pct else None
     return {
         "mode": mode, "n_names": n_names, "fractional": fractional, "budget": round(budget, 2), "fx": fx,

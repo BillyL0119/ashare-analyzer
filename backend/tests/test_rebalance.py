@@ -30,6 +30,14 @@ def test_whole_shares_round_down_and_flag_names_out_of_reach():
     assert rows["S2"]["action"] == "cannot_afford"
     assert any(w["code"] == "cannot_afford" for w in res["warnings"])
     assert any(w["code"] == "fewer_names" for w in res["warnings"])
+    assert {"code": "fewer_names", "n": 2} in res["warnings"]     # no estimate given: the plain warning
+
+
+def test_the_fewer_names_warning_carries_the_desk_estimate_when_there_is_one():
+    kw = dict(ranking=_ranking(), held={}, prices={"S1": 30.0, "S2": 70.0}, budget=1000, parts_in=1, parts_n=1, mode="start")
+    assert {"code": "fewer_names", "n": 2, "gap": 6} in RB.plan(**kw, n_names=2, fewer_gap=6)["warnings"]
+    assert {"code": "fewer_names", "n": 2} in RB.plan(**kw, n_names=2, fewer_gap=0)["warnings"]
+    assert not any(w["code"] == "fewer_names" for w in RB.plan(**kw, n_names=50, fewer_gap=6)["warnings"])
 
 
 def test_review_keeps_top30_sells_the_rest_and_fills_from_the_top():

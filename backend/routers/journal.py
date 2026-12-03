@@ -358,6 +358,17 @@ def put_settings(body: dict = Body(...), ident: dict = Depends(auth.require_admi
     return {"broker": broker, "whole_only": whole}
 
 
+def _fewer_gap(sig: dict, n: int):
+    """The desk's estimate (research/exposure.py `fewer`) of how far a year with only the top n lands from a year
+    with all 50, in whole points, with the risk model's known shortfall added; None when the file has no figure."""
+    ex = sig.get("exposure") or {}
+    gap = (ex.get("fewer") or {}).get(str(n))
+    if not isinstance(gap, (int, float)) or gap <= 0:
+        return None
+    bias = (ex.get("risk") or {}).get("bias")
+    return round(gap * (bias if isinstance(bias, (int, float)) and bias > 1 else 1))
+
+
 @journal_router.get("/plan")
 def rule_plan(amount: float = None, n: int = 50, fractional: int = 1, review: int = 0,
               ident: dict = Depends(auth.require_admin)):
@@ -414,7 +425,7 @@ def rule_plan(amount: float = None, n: int = 50, fractional: int = 1, review: in
     broker = RB.BROKERS[st["broker"]]
     res = RB.plan(ranking=ranking, held=held, prices=prices, budget=budget, parts_in=trend["parts_in"],
                   parts_n=trend["parts_n"], mode=mode, n_names=top_n, fractional=bool(fractional),
-                  whole_only=st["whole_only"], fx_pct=broker["fx_pct"])
+                  whole_only=st["whole_only"], fx_pct=broker["fx_pct"], fewer_gap=_fewer_gap(sig, top_n))
     res.update({
         "broker": st["broker"], "broker_info": broker, "whole_only_list": st["whole_only"],
         "as_of": sig.get("as_of"), "generated_at": sig.get("generated_at"), "today": today.isoformat(), "trend": trend,

@@ -15,6 +15,9 @@ plus each stock's own part). It describes the basket; it changes no rank and pic
                    by how much: its `risk_model.bias`); the split is the useful part
         positions  the largest single differences from the index, held or not, with their share of that risk
         giants     how much of the index sits in its ten largest companies, and how many of them the basket holds
+        fewer      how far a year with only the first 20 or 30 names of the basket usually lands from a year with all
+                   of it (the same model, the two baskets against each other): a risk estimate for someone who holds
+                   fewer names than the rule; no returns are involved and no number of names is chosen by it
 """
 import math
 
@@ -22,6 +25,8 @@ import numpy as np
 
 from research.portfolio_study import market_returns
 from research.risk_model import STYLES, RiskModel, beta_matrix
+
+FEWER = (20, 30)          # the smaller baskets the journal's action list offers (services/rebalance.py)
 
 
 def walk(months, codes, n_sec, own_variances=True):
@@ -49,6 +54,25 @@ def active_risk(X, F, D, a):
     e = X.T @ a
     per_factor = e * (F @ e)
     return float(per_factor.sum()), float(np.sum(D * a * a)), per_factor, e
+
+
+def yearly_gap(X, F, D, w1, w2):
+    """Predicted yearly gap (percent, one standard deviation) between two portfolios over the same stocks."""
+    var_f, var_s, _, _ = active_risk(X, F, D, np.asarray(w1, dtype=float) - np.asarray(w2, dtype=float))
+    return math.sqrt(max(var_f + var_s, 0.0) * 12) * 100
+
+
+def fewer_names(X, F, D, held, sizes=FEWER):
+    """{"20": gap, ...}: equal amounts in the first n of `held` (best-ranked first) against equal amounts in all."""
+    full = np.zeros(X.shape[0])
+    full[held] = 1.0 / len(held)
+    out = {}
+    for n in sizes:
+        if 0 < n < len(held):
+            part = np.zeros(X.shape[0])
+            part[held[:n]] = 1.0 / n
+            out[str(n)] = round(yearly_gap(X, F, D, part, full), 1)
+    return out
 
 
 def describe(X, F, D, w, b, idx, codes, labels, tickers, top=8):
@@ -120,7 +144,9 @@ def current(months, latest, codes, labels, basket, weights=None):
         w /= w.sum()
     else:
         w[held] = 1.0 / len(held)
-    out = describe(X, rm.factor_cov(), rm.specific_var(idx, t), w, mc[idx] / mc[idx].sum(), idx, codes, labels,
-                   latest["panel"].tickers)
+    F, D = rm.factor_cov(), rm.specific_var(idx, t)
+    out = describe(X, F, D, w, mc[idx] / mc[idx].sum(), idx, codes, labels, latest["panel"].tickers)
     out["months_learned"] = int(np.isfinite(np.array(rm.f)).all(1).sum())
+    if not weights:                                     # `basket` comes best-ranked first
+        out["fewer"] = fewer_names(X, F, D, held)
     return out

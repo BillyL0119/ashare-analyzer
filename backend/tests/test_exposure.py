@@ -53,6 +53,21 @@ def test_an_equal_weight_basket_is_read_against_the_index():
     assert sum(p["risk_share"] for p in out["positions"]) <= 101                   # the top positions' shares of the whole
 
 
+def test_fewer_names_is_the_gap_between_the_short_list_and_the_whole_basket():
+    X, F, D, b, codes, labels, tickers = setup()
+    held = list(range(5, 35))                                   # 30 names, best-ranked first
+    out = ex.fewer_names(X, F, D, held, sizes=(10, 20, 30, 50))
+    assert set(out) == {"10", "20"}                             # nothing for a list as long as the basket, or longer
+    assert out["10"] > out["20"] > 0                            # the fewer the names, the further from the basket
+    # with no common factors the gap is the stocks' own risk alone: own variance x (1/n - 1/N), yearly
+    Z = np.zeros_like(X)
+    own = ex.fewer_names(Z, F, D, held, sizes=(10,))["10"]
+    assert math.isclose(own, round(math.sqrt(0.006 * (1 / 10 - 1 / 30) * 12) * 100, 1))
+    w = np.zeros(len(b))
+    w[held] = 1 / len(held)
+    assert ex.yearly_gap(X, F, D, w, w) == 0
+
+
 def test_active_stats_and_the_range_around_them():
     rng = np.random.default_rng(1)
     index = rng.normal(0.008, 0.04, 120)

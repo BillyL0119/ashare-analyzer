@@ -93,3 +93,11 @@ def test_broker_settings_are_kept_next_to_the_entries(c):
     c.post("/api/admin/journal/entries", headers=H, json={"type": "deposit", "date": "2026-11-03", "amount": 5})
     assert c.get("/api/admin/journal/settings", headers=H).json()["whole_only"] == ["THC"]  # survives a new entry
     assert c.get("/api/admin/journal/settings", headers={"Authorization": "Bearer kid"}).status_code == 403
+
+
+def test_the_fewer_names_estimate_is_read_from_the_desk_file():
+    sig = {"exposure": {"fewer": {"20": 5.4, "30": 3.6}, "risk": {"bias": 1.1}}}
+    assert journal._fewer_gap(sig, 20) == 6 and journal._fewer_gap(sig, 30) == 4      # the model runs about 10% low
+    assert journal._fewer_gap(sig, 50) is None and journal._fewer_gap({}, 20) is None  # an older file: plain warning
+    assert journal._fewer_gap({"exposure": {"fewer": {"20": 5.4}}}, 20) == 5           # no bias figure: as estimated
+    assert journal._fewer_gap({"exposure": {"fewer": {"20": "x"}, "risk": None}}, 20) is None
