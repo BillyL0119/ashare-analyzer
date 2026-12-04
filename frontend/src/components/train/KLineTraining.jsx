@@ -321,9 +321,10 @@ export default function KLineTraining({ lang }) {
   const row = at >= 0 ? rows[at] : null
   const before = !row ? null : at > 0 ? rows[at - 1][3] : round.lead[round.lead.length - 1]
   const pct = row && isNum(before) && before > 0 ? (row[3] / before - 1) * 100 : null
+  const back = round ? round.visible - 1 - at : 0      // sessions between this candle and the last one shown
   const when = !row ? DASH
     : dates ? fmtDate(dates[at], lang)
-      : at === round.visible - 1 ? S.readNow : fill(S.readBefore, { n: round.visible - 1 - at })
+      : back === 0 ? S.readNow : back === 1 ? S.readBefore1 : fill(S.readBefore, { n: back })
   const cell = (label, v) => <span className="f"><i>{label}</i>{row ? fmtPrice(v, lang, 2) : DASH}</span>
 
   const horizon = store.h
