@@ -7,6 +7,7 @@ import useChartChoice from './chartChoice'
 import useQuoteApi from './useQuoteApi'
 import { DASH, fmtCompact, fmtDate, fmtPrice, fmtShortDate, fmtSigned, fmtSignedPct, isNum, changeColor } from './format'
 import { MA_PERIODS, sma, visibleWindow, withLiveBar } from './kline'
+import { LINE_WIDTH, priceDigits } from './klineLook'
 import summaryStrings from './summaryStrings'
 
 // The K-line (candlestick) view of the summary chart: candles, five moving averages, volume underneath.
@@ -18,16 +19,12 @@ import summaryStrings from './summaryStrings'
 const OPENING_SPAN = { '1d': 120, '1wk': 104, '1mo': 120 }
 const MIN_SPAN = 20
 const openingSpan = (interval, width) => Math.min(OPENING_SPAN[interval] || 120, Math.max(40, Math.floor((width - 60) / 6)))
-// The long averages are the ones a reader follows across the whole chart, so they are drawn a little heavier.
-const LINE_WIDTH = { 5: 1.25, 10: 1.25, 20: 1.25, 50: 1.5, 200: 1.75 }
 // Layout from the bottom up (px), so the same numbers work at every chart height:
 // zoom slider, date labels, volume pane, gap, candle pane.
 const SLIDER = { bottom: 4, height: 18 }
 const VOLUME = { bottom: 48, height: 64 }
 const PRICE_BOTTOM = VOLUME.bottom + VOLUME.height + 14
 const RIGHT = 56
-
-const priceDigits = (v) => (Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 5 || v === 0 ? 2 : 3)
 
 function buildOption({ rows, lines, hidden, lang, interval, theme }) {
   const light = theme === 'light'

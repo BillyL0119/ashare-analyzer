@@ -16,6 +16,7 @@ import useAuthStore from './store/authStore'
 const PaperTradingPanel  = lazy(() => import('./components/PaperTradingPanel'))
 const StatsDisplay       = lazy(() => import('./components/StatsDisplay'))   // site stats dialog, draws charts
 const TimeMachinePage    = lazy(() => import('./components/timemachine/TimeMachinePage'))
+const KLineTraining      = lazy(() => import('./components/train/KLineTraining'))   // /kline-training: judge a hidden stretch of real history
 const CasesPage          = lazy(() => import('./components/cases/CasesPage'))
 const DiagramLab         = lazy(() => import('./components/diagrams/DiagramLab'))
 const GovernorPage       = lazy(() => import('./components/governor/GovernorPage'))
@@ -235,6 +236,7 @@ export default function App() {
       news:         'BestFriendStock | 每日大事件 - 市场重大新闻',
       paper:        'BestFriendStock | 模拟炒股 - 用虚拟资金练习美股与A股交易',
       time_machine: 'BestFriendStock | 历史穿越交易 - 回到2008金融危机、2020疫情暴跌、2015股灾做投资决定',
+      kline_training: 'BestFriendStock | K线训练 - 遮住后面的走势先判断，再和抛硬币比成绩',
       cases:        'BestFriendStock | 经济学案例库 - IB、A-Level、AP 论文可用的真实新闻案例',
       diagrams:     'BestFriendStock | 经济学图表实验室 - 可拖动的供求、AD-AS、外部性、汇率、关税图',
       governor:     'BestFriendStock | 当一次美联储主席 - 回到2021通胀、1979沃尔克、2007金融危机决定利率',
@@ -264,6 +266,7 @@ export default function App() {
       news:         'Best Friend Stock | Daily Market News',
       paper:        'Best Friend Stock | Paper Trading with $1M Virtual Cash',
       time_machine: 'Best Friend Stock | History Time Machine: Trade Through 2008, 2020 and 2022',
+      kline_training: 'Best Friend Stock | K-line training: judge a hidden chart, then compare your score with a coin',
       cases:        'Best Friend Stock | Economics Case Library: Real-World Examples for IB, A-Level and AP Essays',
       diagrams:     'Best Friend Stock | Economics Diagram Lab: Interactive Supply and Demand, AD-AS and More',
       governor:     'Best Friend Stock | Be the Fed Chair: Set Interest Rates Through 2021, 1979 and 2007',
@@ -347,6 +350,7 @@ export default function App() {
     navigate(TAB_PATHS[tab] || '/')
     if (tab === 'paper') trackFeature('paper_trading')
     else if (tab === 'time_machine') trackFeature('time_machine')
+    else if (tab === 'kline_training') trackFeature('kline_training')
     else if (tab === 'cases') trackFeature('cases')
     else if (tab === 'diagrams') trackFeature('diagrams')
     else if (tab === 'governor') trackFeature('governor')
@@ -820,6 +824,8 @@ export default function App() {
             <PaperTradingPanel lang={lang} onOpenAuth={() => setShowAuth(true)} />
           ) : appTab === 'time_machine' ? (
             <TimeMachinePage lang={lang} />
+          ) : appTab === 'kline_training' ? (
+            <KLineTraining lang={lang} />
           ) : appTab === 'cases' ? (
             <CasesPage lang={lang} caseId={caseRouteMatch?.[1]} />
           ) : appTab === 'diagrams' ? (

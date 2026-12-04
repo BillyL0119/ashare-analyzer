@@ -12,6 +12,7 @@ export const TAB_PATHS = {
   factors:      '/factors',
   paper:        '/paper',
   time_machine: '/time-machine',
+  kline_training: '/kline-training',
   cases:        '/cases',
   diagrams:     '/diagrams',
   governor:     '/governor',

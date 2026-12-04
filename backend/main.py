@@ -251,6 +251,12 @@ async def sitemap():
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://bestfriendstock.com/kline-training</loc>
+    <lastmod>{today}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://bestfriendstock.com/paper</loc>
     <lastmod>{today}</lastmod>
     <changefreq>monthly</changefreq>
@@ -531,6 +537,9 @@ app.include_router(quote_kline_router, prefix="/api/us/quote", tags=["quote"])
 app.include_router(quote_holders_router, prefix="/api/us/quote", tags=["quote"])
 app.include_router(events_calendar_router, prefix="/api/events", tags=["events"])
 app.include_router(factors_router, prefix="/api/us/factors", tags=["factors"])
+# K-line training: a hidden stretch of real history to judge, then the reveal (nothing is stored)
+from routers.kline_training import router as kline_training_router
+app.include_router(kline_training_router, prefix="/api/kline-training", tags=["practice"])
 app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
 app.include_router(admin_router, prefix="/api/admin", tags=["admin"])
 app.include_router(quant_router, prefix="/api/admin/quant", tags=["admin"])

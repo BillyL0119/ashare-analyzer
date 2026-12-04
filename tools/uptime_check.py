@@ -164,6 +164,15 @@ def listing(key: str, what: str):
     return check
 
 
+def training_chart(body, _site):
+    """A dealt round: candles, the closes before them, and the last candle at 100 (a GET that stores nothing)."""
+    d = _obj(body)
+    bars = d.get("bars") or []
+    need(d.get("id") and len(bars) >= 60 and len(d.get("lead") or []) > 100, "no chart was dealt")
+    need(bars[-1][3] == 100, "the last candle does not close at 100")
+    return f"{len(bars)} candles"
+
+
 def us_quote(body, _site):
     price = _obj(body).get("price")
     need(isinstance(price, (int, float)) and price > 0, f"no price ({price!r})")
@@ -232,6 +241,7 @@ CHECKS = [
     Check("Home page", "/", page),
     Check("Paper trading page", "/paper", page),
     Check("Time machine page", "/time-machine", page),
+    Check("K-line training page", "/kline-training", page),
     Check("Fed chair page", "/governor", page),
     Check("Diagram lab page", "/diagrams", page),
     Check("Case library page", "/cases", page),
@@ -257,6 +267,7 @@ CHECKS = [
     Check("Case library API", "/api/cases?lang=en&limit=5", newest_case(7)),
     Check("Fed chair scenarios", "/api/governor/scenarios?lang=en", listing("scenarios", "scenarios")),
     Check("Time machine scenarios", "/api/time-machine/scenarios?lang=en", listing("scenarios", "scenarios")),
+    Check("K-line training chart", "/api/kline-training/round?h=20", training_chart),
     Check("Sitemap", "/sitemap.xml", sitemap),
 ]
 

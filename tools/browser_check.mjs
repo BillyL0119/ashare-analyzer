@@ -20,7 +20,7 @@ import { chromium, devices } from 'playwright'
 
 const BASE = (process.argv[2] || 'https://bestfriendstock.com').replace(/\/$/, '')
 const PAGES = [
-  '/', '/screener', '/heatmap', '/news', '/macro', '/factors', '/paper', '/time-machine', '/cases', '/diagrams',
+  '/', '/screener', '/heatmap', '/news', '/macro', '/factors', '/paper', '/time-machine', '/kline-training', '/cases', '/diagrams',
   '/governor', '/class', '/study', '/universities', '/bank_views', '/career', '/ai-teacher',
   '/stock/us/AAPL', '/stock/cn/600519', '/stock/hk/00700', '/stock/jp/7203',
   '/about', '/terms', '/methodology', '/contact', '/privacy', '/alerts',

@@ -42,6 +42,8 @@ app.include_router(quote_kline.router, prefix="/api/us/quote")
 app.include_router(quote_holders.router, prefix="/api/us/quote")
 app.include_router(events_calendar.router, prefix="/api/events")
 app.include_router(factors.router, prefix="/api/us/factors")
+from routers import kline_training  # noqa: E402
+app.include_router(kline_training.router, prefix="/api/kline-training")
 
 # Admin quant desk with the admin check stubbed out: only ever on a dev machine, which is the only place a fake
 # session can reach it (production keeps services.auth.require_admin on every request).
