@@ -8,13 +8,16 @@ import { enablePush, permission, pushSupport } from '../../lib/push'
 import { markPushOwner } from '../../hooks/useAccountSync'
 import Icon from '../Icon'
 import { Icon as PhoneIcon } from '../../mobile/icons'
-import { alertLabel, alertStrings, money } from './alertText'
+import useQuoteApi from '../quotepage/useQuoteApi'
+import { alertLabel, alertState, alertStrings, money, moneyApart } from './alertText'
 import './alerts.css'
 
 const MOVES = [3, 5, 7, 10]
+const MA_PICKS = ['ma50', 'ma200', 'cross']
 
-// The "Alert" button next to a stock's name, and the panel it opens: a price target, a daily move, and the alerts
-// already set on this stock. variant="phone" is the round icon button of the phone UI with a bottom sheet.
+// The "Alert" button next to a stock's name, and the panel it opens: a price target, a daily move, for US stocks a
+// moving-average alert, and the alerts already set on this stock. variant="phone" is the round icon button of the
+// phone UI with a bottom sheet.
 export default function AlertButton({ market, code, name, price, lang, variant = 'desktop' }) {
   const L = alertStrings(lang)
   const [open, setOpen] = useState(false)
@@ -80,6 +83,9 @@ function AlertPanel({ market, code, name, price, lang, mine, onDone }) {
   const id = useId()
   const [target, setTarget] = useState('')
   const [move, setMove] = useState(5)
+  const [maPick, setMaPick] = useState('ma50')
+  // Where the stock stands against its averages (US stocks, signed in): said under the moving-average row
+  const stand = useQuoteApi(market === 'us' && user ? `/api/us/quote/${encodeURIComponent(code)}/ma` : null, { ttl: 10 * 60_000 })
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
@@ -98,16 +104,21 @@ function AlertPanel({ market, code, name, price, lang, mine, onDone }) {
   const valid = target !== '' && Number.isFinite(value) && value > 0
   const preview = valid && price ? (value > price ? L.willRise(money(market, value)) : value < price ? L.willFall(money(market, value)) : '') : ''
 
-  const save = async (kind) => {
-    setBusy(kind); setError(''); setOk('')
+  // row: 'price' | 'move' | 'ma' (the moving-average row sends kind "ma" with 50 or 200, or kind "cross")
+  const save = async (row) => {
+    setBusy(row); setError(''); setOk('')
+    const what = row === 'price' ? { kind: 'price', value } : row === 'move' ? { kind: 'move', value: move }
+      : maPick === 'cross' ? { kind: 'cross' } : { kind: 'ma', value: maPick === 'ma200' ? 200 : 50 }
     try {
-      await create({ market, code, name, kind, value: kind === 'price' ? value : move, ref: price })
-      setOk(kind)
+      await create({ market, code, name, ref: price, ...what })
+      setOk(row)
     } catch (e) {
       setError(L.errors[e.detail] || L.errors.failed)
     }
     setBusy('')
   }
+  // No price history at all for this ticker (the server answers 404): nothing could ever be judged
+  const maNoData = /\b404\b/.test(stand.error?.message || '')
   const turnOnPush = async () => {
     try {
       const r = await enablePush(pushKey)
@@ -142,6 +153,25 @@ function AlertPanel({ market, code, name, price, lang, mine, onDone }) {
           </button>
         </div>
       </form>
+      {market === 'us' && (
+        <form className="al-row" onSubmit={(e) => { e.preventDefault(); if (!maNoData) save('ma') }}>
+          <label htmlFor={`${id}-ma`}>{L.ma}</label>
+          <div className="al-inline">
+            <select id={`${id}-ma`} value={maPick} onChange={(e) => { setMaPick(e.target.value); setOk(''); setError('') }}>
+              {MA_PICKS.map((k) => <option key={k} value={k}>{L.maOptions[k]}</option>)}
+            </select>
+            <button type="submit" className="al-primary" disabled={busy === 'ma' || maNoData}>
+              {busy === 'ma' ? L.saving : ok === 'ma' ? L.saved : L.save}
+            </button>
+          </div>
+          {maNoData ? <small>{L.maNoData}</small> : (
+            <>
+              <small>{maPick === 'cross' ? L.crossWhat : L.maWhat(maPick === 'ma200' ? 200 : 50)}</small>
+              <small className="al-stand" aria-live="polite">{standText(stand.data, maPick, lang, L)}</small>
+            </>
+          )}
+        </form>
+      )}
       {error && <p className="al-error" role="alert">{error}</p>}
 
       <div className="al-mine">
@@ -151,7 +181,7 @@ function AlertPanel({ market, code, name, price, lang, mine, onDone }) {
             {mine.map((a) => (
               <li key={a.id} className={a.active ? '' : 'is-fired'}>
                 <span>{alertLabel(a, lang)}</span>
-                <span className="al-muted">{a.active ? L.waiting : L.firedOn(new Date(a.fired).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' }))}</span>
+                <span className="al-muted">{alertState(a, lang)}</span>
                 <button type="button" className="al-del" onClick={() => remove(a.id)} aria-label={L.removeOne(alertLabel(a, lang))}>
                   <Icon name="trash" size={15} />
                 </button>
@@ -171,6 +201,30 @@ function AlertPanel({ market, code, name, price, lang, mine, onDone }) {
       <a className="al-manage" href="/alerts" onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); onDone(); nav('/alerts') }}>{L.manage}</a>
     </div>
   )
+}
+
+const day = (iso, lang, opts) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', { timeZone: 'UTC', ...opts })
+
+// Where the stock stood at its last close against the line (or lines) the chosen alert watches, from
+// /api/us/quote/{symbol}/ma. Empty while it loads or when it could not be loaded: the alert can be set all the same.
+function standText(d, pick, lang, L) {
+  if (!d) return ''
+  const gap = lang === 'zh' ? '' : ' '                       // Chinese sentences follow each other without a space
+  if (pick === 'cross') {
+    if (d.ma200 == null) return L.maNoLine(200)
+    const [a50, a200] = moneyApart('us', d.ma50, d.ma200)
+    const last = d.last?.cross
+    return L.crossStand({ a50, a200, trend: d.trend }) + gap + (last
+      ? L.crossLast({ day: day(last.day, lang, { year: 'numeric', month: 'short', day: 'numeric' }), golden: last.dir === 'golden' })
+      : L.crossNever)
+  }
+  const n = pick === 'ma200' ? 200 : 50
+  const avg = d[`ma${n}`]
+  if (avg == null) return L.maNoLine(n)
+  const [close, line] = moneyApart('us', d.close, avg)
+  const count = d.crossed_1y?.[n]
+  return L.maStand({ day: day(d.day, lang, { month: 'short', day: 'numeric' }), close, n, line, side: d[`side${n}`] })
+    + (count == null ? '' : gap + L.maCount(count))
 }
 
 // 231.47 -> 231.5, 1688.3 -> 1688, 0.4123 -> 0.412: a starting value that is easy to edit

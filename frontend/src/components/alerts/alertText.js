@@ -1,13 +1,25 @@
-// Words for price alerts, earnings reminders and notifications (Chinese, and English for every other language).
+// Words for price alerts, moving-average alerts, earnings reminders and notifications (Chinese, and English for
+// every other language).
 // noteText() words a notification the same way the server words its browser notification (services/alerts.py).
 
 const CUR = { us: '$', cn: '¥', hk: 'HK$', jp: '¥' }
 
-export function money(market, p) {
+export function money(market, p, decimals) {
   if (p == null || !Number.isFinite(Number(p))) return '—'
   const x = Number(p)
-  const digits = market === 'jp' && x >= 100 ? (Number.isInteger(x) ? 0 : 1) : x < 1 ? 4 : 2
+  const digits = decimals ?? (market === 'jp' && x >= 100 ? (Number.isInteger(x) ? 0 : 1) : x < 1 ? 4 : 2)
   return (CUR[market] || '') + x.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+/** Two amounts that are compared in one sentence ("closed at $5.02, above its average of $5.017"): written with as
+ * many decimals, up to four, as it takes for them to read differently. Same rule as services/alerts.py money_apart. */
+export function moneyApart(market, a, b) {
+  let out = [money(market, a), money(market, b)]
+  for (const digits of [3, 4]) {
+    if (out[0] !== out[1] || a == null || b == null) break
+    out = [money(market, a, digits), money(market, b, digits)]
+  }
+  return out
 }
 
 export const AL = {
@@ -16,19 +28,33 @@ export const AL = {
     signIn: '登录后可以给股票设置价格提醒，自选股发财报前一天也会提醒你。在电脑和手机上都能看到。', signInBtn: '登录或注册',
     price: '价格到达', priceNow: (p) => `现价 ${p}`, willRise: (p) => `涨到 ${p} 时提醒你`, willFall: (p) => `跌到 ${p} 时提醒你`,
     move: '单日涨跌超过', save: '设置提醒', saving: '保存中…', saved: '已设置',
+    ma: '均线',
+    maOptions: { ma50: '收盘穿过 50 日线', ma200: '收盘穿过 200 日线', cross: '金叉或死叉' },
+    maWhat: (n) => `收盘价向上或向下穿过 ${n} 日均线时通知。每个交易日收盘后判断一次，通知后继续有效。`,
+    crossWhat: '50 日均线升到 200 日均线上方（金叉）或跌到下方（死叉）时通知。每个交易日收盘后判断一次，通知后继续有效。',
+    maStand: ({ day, close, n, line, side }) => `${day}收盘 ${close}，${side > 0 ? `在 ${n} 日均线 ${line} 上方` : side < 0 ? `在 ${n} 日均线 ${line} 下方` : `正好在 ${n} 日均线 ${line} 上`}。`,
+    maCount: (c) => (c === 0 ? '过去一年没有穿过这条线。' : `过去一年穿过这条线 ${c} 次。`),
+    maNoLine: (n) => `这只股票的交易日还不到 ${n} 个，${n} 日均线还算不出来。提醒可以先设，均线有了才开始判断。`,
+    crossStand: ({ a50, a200, trend }) => (trend > 0 ? `现在 50 日均线 ${a50} 在 200 日均线 ${a200} 上方。` : trend < 0 ? `现在 50 日均线 ${a50} 在 200 日均线 ${a200} 下方。` : `现在 50 日均线和 200 日均线都是 ${a50}。`),
+    crossLast: ({ day, golden }) => `上一次交叉：${day}（${golden ? '金叉' : '死叉'}）。`,
+    crossNever: '在我们有的数据里（最多十年）还没有交叉过。',
+    maNoData: '这只股票的历史数据不够，暂时不能设均线提醒。',
     mine: '已设的提醒', none: '这只股票还没有提醒。',
-    kinds: { above: (v) => `涨到 ${v}`, below: (v) => `跌到 ${v}`, move: (v) => `单日涨跌 ${v}% 以上` },
-    firedOn: (d) => `${d} 已触发`, waiting: '等待中', remove: '删除', removeOne: (s) => `删除提醒：${s}`,
+    kinds: {
+      above: (v) => `涨到 ${v}`, below: (v) => `跌到 ${v}`, move: (v) => `单日涨跌 ${v}% 以上`,
+      ma: (n) => `收盘价穿过 ${n} 日均线`, cross: () => '金叉或死叉',
+    },
+    firedOn: (d) => `${d} 已触发`, lastFired: (d) => `上次通知 ${d}`, waiting: '等待中', remove: '删除', removeOne: (s) => `删除提醒：${s}`,
     errors: {
       at_price: '这就是现在的价格，换一个吧。', too_far: '离现价太远了。', no_price: '暂时拿不到现价，请稍后再试。',
       bad_value: '请输入一个有效的数字。', too_many: '提醒已经到上限了（最多 30 个），先删掉一些吧。',
-      duplicate: '已经有一个一样的提醒了。', failed: '没能保存，请稍后再试。',
+      duplicate: '已经有一个一样的提醒了。', us_only: '均线提醒目前只支持美股。', failed: '没能保存，请稍后再试。',
     },
     pushAsk: '在这个浏览器里也收到通知？', pushOn: '开启通知', manage: '管理全部提醒',
     bell: '通知', bellEmpty: '还没有通知。给股票设个价格提醒，或者把美股加进自选，发财报前一天会提醒你。', bellUnread: (n) => `${n} 条新通知`,
     // the /alerts page
     pageTitle: '提醒',
-    pageLead: '你关注的股票到了目标价、一天涨跌很大，或者第二天要发财报时，这里会通知你。通知出现在网站顶部的铃铛里；开启后也会出现在浏览器通知里。',
+    pageLead: '你关注的股票到了目标价、一天涨跌很大、收盘价穿过均线，或者第二天要发财报时，这里会通知你。通知出现在网站顶部的铃铛里；开启后也会出现在浏览器通知里。',
     browser: '这个浏览器的通知',
     pushStates: {
       none: '这个浏览器不支持网页通知。提醒仍会出现在网站顶部的铃铛里。',
@@ -51,19 +77,33 @@ export const AL = {
     signIn: 'Sign in to set price alerts on stocks and get a reminder the day before a stock in your watchlist reports earnings. They follow you to every device.', signInBtn: 'Sign in or create an account',
     price: 'Price reaches', priceNow: (p) => `Now ${p}`, willRise: (p) => `We’ll tell you when it rises to ${p}`, willFall: (p) => `We’ll tell you when it falls to ${p}`,
     move: 'Moves more than', save: 'Set alert', saving: 'Saving…', saved: 'Set',
+    ma: 'Moving averages',
+    maOptions: { ma50: 'Close vs 50-day', ma200: 'Close vs 200-day', cross: 'Golden / death cross' },
+    maWhat: (n) => `Tells you when the close crosses the ${n}-day average, up or down. Checked after each close; stays on.`,
+    crossWhat: 'Tells you when the 50-day average rises above the 200-day (golden cross) or falls below it (death cross). Checked after each close; stays on.',
+    maStand: ({ day, close, n, line, side }) => `${day} close: ${close}, ${side > 0 ? `above the ${n}-day average (${line})` : side < 0 ? `below the ${n}-day average (${line})` : `exactly on the ${n}-day average (${line})`}.`,
+    maCount: (c) => (c === 0 ? 'No cross in the past year.' : c === 1 ? 'Crossed once in the past year.' : `Crossed ${c} times in the past year.`),
+    maNoLine: (n) => `Fewer than ${n} sessions of history, so there is no ${n}-day average yet. You can set the alert now; it starts watching once the average exists.`,
+    crossStand: ({ a50, a200, trend }) => (trend > 0 ? `50-day average ${a50}, above the 200-day (${a200}).` : trend < 0 ? `50-day average ${a50}, below the 200-day (${a200}).` : `The 50-day and 200-day averages are both ${a50}.`),
+    crossLast: ({ day, golden }) => `Last cross: ${day} (${golden ? 'golden' : 'death'}).`,
+    crossNever: 'No cross in the data we have (up to ten years).',
+    maNoData: 'There is not enough price history for this stock, so a moving-average alert cannot be set yet.',
     mine: 'Your alerts', none: 'No alerts on this stock yet.',
-    kinds: { above: (v) => `Rises to ${v}`, below: (v) => `Falls to ${v}`, move: (v) => `Moves ${v}% or more in a day` },
-    firedOn: (d) => `Triggered ${d}`, waiting: 'Waiting', remove: 'Remove', removeOne: (s) => `Remove alert: ${s}`,
+    kinds: {
+      above: (v) => `Rises to ${v}`, below: (v) => `Falls to ${v}`, move: (v) => `Moves ${v}% or more in a day`,
+      ma: (n) => `Close crosses ${n}-day average`, cross: () => 'Golden or death cross',
+    },
+    firedOn: (d) => `Triggered ${d}`, lastFired: (d) => `Last notified ${d}`, waiting: 'Waiting', remove: 'Remove', removeOne: (s) => `Remove alert: ${s}`,
     errors: {
       at_price: 'That is the price right now; pick another.', too_far: 'That is too far from the current price.',
       no_price: 'The current price is not available right now. Try again in a minute.', bad_value: 'Enter a valid number.',
       too_many: 'You have reached the limit of 30 alerts. Remove some first.', duplicate: 'You already have this alert.',
-      failed: 'Could not save. Try again later.',
+      us_only: 'Moving-average alerts are for US stocks only for now.', failed: 'Could not save. Try again later.',
     },
     pushAsk: 'Get them as notifications in this browser too?', pushOn: 'Turn on', manage: 'Manage all alerts',
     bell: 'Notifications', bellEmpty: 'No notifications yet. Set a price alert on a stock, or add US stocks to your watchlist to hear about earnings the day before.', bellUnread: (n) => `${n} new`,
     pageTitle: 'Alerts',
-    pageLead: 'We tell you when a stock you follow reaches your price, makes a big move in a day, or reports earnings the next day. Alerts appear under the bell at the top of the site and, once you turn them on, as browser notifications.',
+    pageLead: 'We tell you when a stock you follow reaches your price, makes a big move in a day, closes across a moving average, or reports earnings the next day. Alerts appear under the bell at the top of the site and, once you turn them on, as browser notifications.',
     browser: 'Notifications in this browser',
     pushStates: {
       none: 'This browser cannot show web notifications. Alerts still appear under the bell at the top of the site.',
@@ -112,6 +152,27 @@ export function noteText(n, lang) {
     return { title: zh ? `${when}发财报：${shown}` : `Earnings ${when}: ${shown}`, body: body + (zh ? '。' : '.'), url: '/alerts' }
   }
   const m = n.market
+  if (n.kind === 'ma') {
+    const up = n.dir === 'up', days = n.value
+    const [close, line] = moneyApart(m, n.price, n.ma)
+    return {
+      title: zh ? `${label(n)} 收盘${up ? '站上' : '跌破'} ${days} 日均线` : `${label(n)} closed ${up ? 'above' : 'below'} its ${days}-day average`,
+      body: zh ? `收盘 ${close}，${days} 日均线 ${line}。你设的提醒：收盘价穿过 ${days} 日均线。`
+        : `Close ${close}, ${days}-day average ${line}. Your alert: the close crosses the ${days}-day average.`,
+      url: `/stock/${m}/${n.code}?chart=k`,
+    }
+  }
+  if (n.kind === 'cross') {
+    const golden = n.dir === 'golden'
+    const [a50, a200] = moneyApart(m, n.ma50, n.ma200)
+    const close = money(m, n.price)
+    return {
+      title: zh ? `${label(n)} 出现${golden ? '金叉' : '死叉'}` : `${label(n)}: ${golden ? 'golden' : 'death'} cross`,
+      body: zh ? `50 日均线（${a50}）${golden ? '升到了' : '跌到了'} 200 日均线（${a200}）${golden ? '上方' : '下方'}。收盘 ${close}。`
+        : `The 50-day average (${a50}) ${golden ? 'rose above' : 'fell below'} the 200-day average (${a200}). Close ${close}.`,
+      url: `/stock/${m}/${n.code}?chart=k`,
+    }
+  }
   const price = money(m, n.price), target = money(m, n.value)
   const pct = n.pct == null ? null : Number(n.pct)
   const today = pct == null ? '' : zh ? `今天 ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%。` : ` Today ${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%.`
@@ -139,5 +200,15 @@ export function ago(ts, lang) {
 
 export function alertLabel(a, lang) {
   const L = alertStrings(lang)
-  return a.kind === 'move' ? L.kinds.move(Number(a.value)) : L.kinds[a.kind](money(a.market, a.value))
+  if (a.kind === 'move' || a.kind === 'ma') return L.kinds[a.kind](Number(a.value))
+  if (a.kind === 'cross') return L.kinds.cross()
+  return (L.kinds[a.kind] || L.kinds.above)(money(a.market, a.value))
+}
+
+/** What the list says beside an alert: waiting, when it last spoke (alerts that keep watching), or when it fired */
+export function alertState(a, lang) {
+  const L = alertStrings(lang)
+  if (!a.fired) return L.waiting
+  const d = new Date(a.fired).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' })
+  return a.active ? L.lastFired(d) : L.firedOn(d)
 }

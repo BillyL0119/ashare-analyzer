@@ -6,16 +6,23 @@ Per stock (US, A-shares, Hong Kong, Japan) a signed-in person can set:
     at that moment, so an alert never fires the minute it is created. It fires once and then stays in the list,
     marked as triggered, until it is removed.
   - a daily move, "tell me when it moves N% or more in a day": at most once per trading day, every day.
+  - a moving-average alert (US stocks): "tell me when the close crosses its 50-day (or 200-day) average", either
+    way, or "when the 50-day average crosses the 200-day one" (golden cross, death cross). Judged once a session
+    on the closing price, after the close, with the averages the K-line view draws (services/ma_signals.py).
+    It keeps watching after it fires.
 For the whole watchlist there is an earnings reminder the evening before (US stocks, Nasdaq's earnings calendar).
 
 A thread in the main backend copy (never the standby) wakes every 2 minutes. For each market that is trading (plus
 a short tail after the close; Japan's quotes are 20 minutes late) it fetches one batch of Tencent quotes for every
 stock someone has an alert on and checks the alerts. A hit goes into the person's notification list on the site
 and, if they turned them on, out as a browser notification (services/webpush.py). Earnings reminders go out
-between 17:00 and midnight New York time for the next US trading day.
+between 17:00 and midnight New York time for the next US trading day. Moving-average alerts are judged from 16:10
+New York time, ten minutes after the close.
 """
 
+import bisect
 import logging
+import math
 import os
 import re
 import secrets
@@ -25,7 +32,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from security import clean_text
-from services import us_calendar, user_data, webpush
+from services import ma_signals, us_calendar, user_data, webpush
 
 log = logging.getLogger("alerts")
 
@@ -37,6 +44,15 @@ MAX_PUSH = 5             # browsers per account
 INBOX_KEEP = 60
 CHECK_EVERY = 120        # seconds
 ET = ZoneInfo("America/New_York")
+
+PRICE_KINDS = ("above", "below", "move")     # checked against live quotes while the market trades
+MA_KINDS = ("ma", "cross")                   # checked once a session, on the close
+MA_READY = (16, 10)      # New York time from which a session's close is judged (the closing print has settled)
+MA_CLOSES = 260          # closes kept for one judgement: 200 for the long average, and room to look back
+MA_TOLERANCE = 0.005     # the history's last close and the quote's previous close must agree this well
+MA_RETRY = (15, 30, 60, 120, 240)   # minutes to wait after each failed attempt on a stock; then the next session
+MA_SPLIT_WATCH = 10      # sessions after a split in which the history is checked for having been rewritten
+MA_BATCH = 20            # stocks judged in one round
 
 # Trading hours in exchange time, with a tail after the close so the closing price is checked too.
 # The lunch breaks of Shanghai, Hong Kong and Tokyo are left in: the price simply does not move then.
@@ -59,6 +75,28 @@ def market_live(market: str, now: datetime = None) -> bool:
     if t.weekday() >= 5 or (market == "us" and not us_calendar.is_trading_day(t.date())):
         return False
     return start <= (t.hour, t.minute) < end
+
+
+def closed_session(now: datetime = None) -> date:
+    """The latest US session whose regular hours are over (16:00 New York time)."""
+    t = (now or datetime.now(timezone.utc)).astimezone(ET)
+    if us_calendar.is_trading_day(t.date()) and t.hour >= 16:
+        return t.date()
+    return us_calendar.prev_trading_day(t.date())
+
+
+def ma_session(now: datetime = None):
+    """The US session whose close can be judged now, or None while the market is open or has only just closed.
+    From MA_READY on a trading day it is that day; before the open, at weekends and on holidays it is the last
+    session, so a round missed while the server was down is made up any time before the next open."""
+    t = (now or datetime.now(timezone.utc)).astimezone(ET)
+    if not us_calendar.is_trading_day(t.date()):
+        return us_calendar.prev_trading_day(t.date())
+    if (t.hour, t.minute) >= MA_READY:
+        return t.date()
+    if (t.hour, t.minute) < (9, 30):
+        return us_calendar.prev_trading_day(t.date())
+    return None
 
 
 # ── Codes, watchlists ─────────────────────────────────────────────────────────
@@ -158,6 +196,14 @@ def new_alert(body: dict, live_price=None, now: datetime = None) -> dict:
         if value is None or not 1 <= value <= 50:
             raise AlertError("bad_value")
         alert.update(kind="move", value=round(value, 1))
+    elif kind in MA_KINDS:
+        if market != "us":
+            raise AlertError("us_only")
+        if kind == "ma" and value not in ma_signals.WINDOWS:
+            raise AlertError("bad_value")
+        # A close that was already made when the alert is set does not count: the first session judged is the
+        # next one to close, so an alert never fires the minute it is created.
+        alert.update(kind=kind, value=int(value) if kind == "ma" else None, last_day=closed_session(now).isoformat())
     else:
         raise AlertError("bad_kind")
     return alert
@@ -224,14 +270,28 @@ def unread(doc: dict) -> int:
 
 # ── Notification text (push messages; the site words them itself from the same fields) ──
 
-def money(market: str, p) -> str:
+def money(market: str, p, decimals: int = None) -> str:
     if p is None:
         return "—"
-    if market == "jp" and p >= 100:
+    if decimals is not None:
+        s = f"{p:,.{decimals}f}"
+    elif market == "jp" and p >= 100:
         s = f"{p:,.0f}" if float(p).is_integer() else f"{p:,.1f}"
     else:
         s = f"{p:,.4f}" if p < 1 else f"{p:,.2f}"
     return CUR.get(market, "") + s
+
+
+def money_apart(market: str, a, b) -> tuple:
+    """Two amounts that are compared in one sentence ("close $5.02, average $5.017"), written with as many
+    decimals, up to four, as it takes for them to read differently: a close a fraction of a cent above its
+    average must not be reported as "$5.02 above $5.02". Same rule as moneyApart in the site's alertText.js."""
+    out = money(market, a), money(market, b)
+    for decimals in (3, 4):
+        if out[0] != out[1] or a is None or b is None:
+            break
+        out = money(market, a, decimals), money(market, b, decimals)
+    return out
 
 
 def _label(n: dict) -> str:
@@ -271,6 +331,27 @@ def message(n: dict, lang: str = "en", today: date = None) -> dict:
                 "body": "价格和财报提醒会这样出现。" if zh else "Price and earnings alerts will show up like this.",
                 "url": "/alerts", "tag": "test"}
     label, m = _label(n), n["market"]
+    if k == "ma":
+        days, up = n["value"], n.get("dir") == "up"
+        close, line = money_apart(m, n.get("price"), n.get("ma"))
+        if zh:
+            title = f"{label} 收盘{'站上' if up else '跌破'} {days} 日均线"
+            body = f"收盘 {close}，{days} 日均线 {line}。你设的提醒：收盘价穿过 {days} 日均线。"
+        else:
+            title = f"{label} closed {'above' if up else 'below'} its {days}-day average"
+            body = f"Close {close}, {days}-day average {line}. Your alert: the close crosses the {days}-day average."
+        return {"title": title, "body": body, "url": f"/stock/{m}/{n['code']}?chart=k", "tag": f"ma{days}-{m}-{n['code']}"}
+    if k == "cross":
+        golden = n.get("dir") == "golden"
+        close, (a50, a200) = money(m, n.get("price")), money_apart(m, n.get("ma50"), n.get("ma200"))
+        if zh:
+            title = f"{label} 出现{'金叉' if golden else '死叉'}"
+            body = f"50 日均线（{a50}）{'升到了' if golden else '跌到了'} 200 日均线（{a200}）{'上方' if golden else '下方'}。收盘 {close}。"
+        else:
+            title = f"{label}: {'golden' if golden else 'death'} cross"
+            body = (f"The 50-day average ({a50}) {'rose above' if golden else 'fell below'} the 200-day average "
+                    f"({a200}). Close {close}.")
+        return {"title": title, "body": body, "url": f"/stock/{m}/{n['code']}?chart=k", "tag": f"cross-{m}-{n['code']}"}
     price, target = money(m, n.get("price")), money(m, n.get("value"))
     pct = n.get("pct")
     today_txt = "" if pct is None else (f"今天 {pct:+.2f}%。" if zh else f" Today {pct:+.2f}%.")
@@ -382,7 +463,8 @@ def check_prices(now: datetime = None, quotes_fn=fetch_quotes) -> int:
         return 0
     ids, wanted = [], {m: set() for m in live}
     for uid in user_data.all_ids():
-        mine = [a for a in user_data.read(uid).get("alerts") or [] if a.get("active") and a.get("market") in live]
+        mine = [a for a in user_data.read(uid).get("alerts") or []
+                if a.get("active") and a.get("market") in live and a.get("kind") in PRICE_KINDS]
         if mine:
             ids.append(uid)
             for a in mine:
@@ -407,6 +489,177 @@ def check_prices(now: datetime = None, quotes_fn=fetch_quotes) -> int:
         return out
 
     for uid in ids:
+        notes = user_data.update(uid, apply)
+        if notes:
+            made += len(notes)
+            deliver(uid, notes)
+    return made
+
+
+# ── Moving-average alerts: once a session, on the close ───────────────────────
+
+def us_close_quotes(symbols) -> dict:
+    """{symbol: {price, prev_close, day}} from Tencent. After the close `price` is the closing price (Tencent
+    keeps after-hours trades apart) and `day` the session it belongs to."""
+    from routers.us_market import tencent_quotes
+    keys = {"us" + s: s for s in sorted(set(symbols))}
+    raw = tencent_quotes(list(keys)) if keys else {}
+    return {keys[k]: {"price": q["price"], "prev_close": q.get("prev_close"), "day": quote_day(q.get("time"))}
+            for k, q in raw.items() if k in keys and q.get("price")}
+
+
+def history_rewritten(rows: list, splits: list) -> bool:
+    """False when a split of the last MA_SPLIT_WATCH sessions still shows in the history as a jump.
+
+    Nasdaq rewrites its history on a split, so that old prices are per today's share. Should it be late, the
+    closes on the two sides of the split are per different shares and an average across them means nothing: a
+    4-for-1 split would read as a fall of 75% and "cross" every line. rows: history, oldest first;
+    splits: [{"date", "ratio"}], ratio = new shares per old one, date = first session at the new price."""
+    recent = rows[-(MA_SPLIT_WATCH + 1):]
+    for sp in splits or []:
+        ratio = sp.get("ratio")
+        if not ratio or ratio <= 0 or not sp.get("date"):
+            continue
+        for before, after in zip(recent, recent[1:]):
+            if before["date"] < sp["date"] <= after["date"]:
+                move = after["close"] / before["close"]
+                # not rewritten: the move is about 1 / ratio, so move * ratio is nearer to 1 than the move itself
+                if abs(math.log(move * ratio)) < abs(math.log(move)):
+                    return False
+    return True
+
+
+def session_closes(sym: str, day: str, quote: dict, history_fn, splits_fn=None):
+    """The stock's sessions up to `day`, oldest first, as (dates, closes); None when they cannot be trusted today.
+
+    The days before come from the ten-year history (completed sessions, split-adjusted) and the last one from
+    the quote. The two must fit together: the history has to end on the session before `day`, and its last
+    close has to be the quote's previous close. They do not while a split is in one and not yet in the other,
+    or when the history is behind; judging then would report crosses that never happened. A recent split must
+    also have reached the whole history (history_rewritten)."""
+    if not quote or quote.get("day") != day or not quote.get("price"):
+        return None
+    rows = [r for r in history_fn(sym) or [] if r.get("close") and r["close"] > 0 and r.get("date") and r["date"] < day]
+    if not rows:
+        return None
+    prev = quote.get("prev_close")
+    if rows[-1]["date"] != us_calendar.prev_trading_day(day).isoformat() or not prev or prev <= 0:
+        return None
+    if abs(rows[-1]["close"] / prev - 1) > MA_TOLERANCE:
+        return None
+    rows = rows[-(MA_CLOSES - 1):]
+    if splits_fn is not None and not history_rewritten(rows, splits_fn(sym)):
+        return None
+    return [r["date"] for r in rows] + [day], [r["close"] for r in rows] + [quote["price"]]
+
+
+def ma_note(alert: dict, ev: dict, day: str, now: datetime = None):
+    """The notification for what the close did to this alert, or None when nothing it watches happened."""
+    base = {"id": "n" + secrets.token_hex(5), "ts": now_iso(now), "kind": alert["kind"], "market": alert["market"],
+            "code": alert["code"], "name": alert.get("name"), "value": alert.get("value"), "price": ev["close"],
+            "day": day, "alert": alert["id"]}
+    if alert["kind"] == "ma":
+        n = alert.get("value")
+        if not ev["price"].get(n):
+            return None
+        return {**base, "dir": ev["price"][n], "ma": round(ev["ma"][n], 4)}
+    if not ev.get("cross"):
+        return None
+    return {**base, "dir": ev["cross"], "ma50": round(ev["ma"][50], 4), "ma200": round(ev["ma"][200], 4)}
+
+
+# What is known about the session being judged: its day, the closes of the stocks judged so far, what those
+# closes did (per stock and number of sessions looked back), and the failed attempts.
+_ma_memo = {"day": None, "series": {}, "events": {}, "tries": {}, "tried_at": {}}
+
+
+def _ma_event(memo: dict, sym: str, last_day) -> dict:
+    """What the stock's close did since the session `last_day`, the last one this alert was judged on (or the one
+    that had closed when it was set). Normally that is the session before, and the question is "did today's close
+    cross"; after a session that could not be judged, the sessions since are taken together."""
+    dates, closes = memo["series"][sym]
+    back = max(1, len(dates) - bisect.bisect_right(dates, last_day or ""))
+    if (sym, back) not in memo["events"]:
+        memo["events"][(sym, back)] = ma_signals.at_close(closes, back)
+    return memo["events"][(sym, back)]
+
+
+def check_ma(now: datetime = None, quotes_fn=None, history_fn=None, splits_fn=None) -> int:
+    """One round over the moving-average alerts that have not been judged on the latest close yet.
+    Returns notifications made.
+
+    A stock's closes are put together once per session and kept for every account watching it. One whose closes
+    cannot be trusted is tried again after 15, 30, 60, 120 and 240 minutes; its alerts then wait for the next
+    session, which looks back over the one that was missed, so a line crossed in between is still reported."""
+    now = now or datetime.now(timezone.utc)
+    session = ma_session(now)
+    if not session:
+        return 0
+    day = session.isoformat()
+    memo = _ma_memo
+    if memo["day"] != day:
+        memo.update(day=day, series={}, events={}, tries={}, tried_at={})
+
+    def waiting(a):
+        return (a.get("active") and a.get("kind") in MA_KINDS and a.get("market") == "us"
+                and (a.get("last_day") or "") < day)
+
+    watchers = {}
+    for uid in user_data.all_ids():
+        mine = {a["code"] for a in user_data.read(uid).get("alerts") or [] if waiting(a)}
+        if mine:
+            watchers[uid] = mine
+    if not watchers:
+        return 0
+    stamp = now.timestamp()
+
+    def due(sym):
+        n = memo["tries"].get(sym, 0)
+        return n == 0 or (n <= len(MA_RETRY) and stamp - memo["tried_at"][sym] >= MA_RETRY[n - 1] * 60)
+
+    todo = [s for s in sorted(set().union(*watchers.values())) if s not in memo["series"] and due(s)][:MA_BATCH]
+    if todo:
+        if history_fn is None or splits_fn is None:
+            from services import nasdaq
+            history_fn, splits_fn = history_fn or nasdaq.daily_history, splits_fn or nasdaq.splits
+        try:
+            quotes = (quotes_fn or us_close_quotes)(todo)
+        except Exception as e:
+            log.warning("closing quotes for moving-average alerts failed: %s", e)
+            quotes = {}
+        for sym in todo:
+            try:
+                series = session_closes(sym, day, quotes.get(sym), history_fn, splits_fn)
+            except Exception as e:
+                log.warning("closes of %s for moving-average alerts failed: %s", sym, e)
+                series = None
+            if series:
+                memo["series"][sym] = series
+                continue
+            memo["tries"][sym] = memo["tries"].get(sym, 0) + 1
+            memo["tried_at"][sym] = stamp
+            if memo["tries"][sym] > len(MA_RETRY):
+                log.warning("moving-average alerts: %s not judged on %s (its closes do not fit together); "
+                            "left for the next session", sym, day)
+
+    def apply(doc):
+        out = []
+        for a in doc.get("alerts") or []:
+            if not waiting(a) or a["code"] not in memo["series"]:
+                continue
+            ev = _ma_event(memo, a["code"], a.get("last_day"))
+            a["last_day"] = day
+            note = ma_note(a, ev, day, now)
+            if note:
+                a["fired"], a["fired_price"] = note["ts"], ev["close"]
+                add_note(doc, note)
+                out.append(note)
+        return out
+
+    made = 0
+    for uid, codes in watchers.items():
+        if not any(c in memo["series"] for c in codes):
+            continue
         notes = user_data.update(uid, apply)
         if notes:
             made += len(notes)
@@ -480,6 +733,10 @@ def _loop():
         except Exception:
             log.exception("price alert round failed")
         try:
+            check_ma()
+        except Exception:
+            log.exception("moving-average alert round failed")
+        try:
             send_earnings()
         except Exception:
             log.exception("earnings reminders failed")
@@ -497,4 +754,5 @@ def start() -> None:
     _started = True
     threading.Thread(target=_loop, daemon=True, name="alerts").start()
     # print, not log.info: the backend has no logging config, so INFO lines never reach the pm2 log
-    print(f"alerts checker started: prices every {CHECK_EVERY} s while a market trades, earnings reminders from 17:00 ET", flush=True)
+    print(f"alerts checker started: prices every {CHECK_EVERY} s while a market trades, moving averages after the "
+          "US close, earnings reminders from 17:00 ET", flush=True)

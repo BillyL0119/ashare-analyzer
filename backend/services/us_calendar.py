@@ -44,6 +44,14 @@ def next_trading_day(day, n: int = 1) -> date:
     return d
 
 
+def prev_trading_day(day) -> date:
+    """The last trading day before `day`."""
+    d = _d(day) - timedelta(days=1)
+    while not is_trading_day(d):
+        d -= timedelta(days=1)
+    return d
+
+
 def last_trading_day(year: int, month: int) -> date:
     d = date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1)
     while not is_trading_day(d):

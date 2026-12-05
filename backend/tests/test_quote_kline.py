@@ -109,3 +109,45 @@ def test_route(monkeypatch):
     with pytest.raises(HTTPException) as e:
         qk.kline("NOPE", "1d")
     assert e.value.status_code == 404
+
+
+# ── where the stock stands against its averages ──
+
+def test_ma_route(monkeypatch):
+    # 260 sessions: flat at 100, the last close at 110, so the close has just gone above both averages
+    from datetime import timedelta
+    days, d = [], date(2025, 1, 1)
+    while len(days) < 260:
+        if d.weekday() < 5:
+            days.append(d.isoformat())
+        d += timedelta(days=1)
+    rows = [bar(day, 100, 100, 100, 100) for day in days[:-2]] + [bar(days[-2], 99, 99, 99, 99), bar(days[-1], 110, 110, 110, 110)]
+    calls = []
+    monkeypatch.setattr(nq, "daily_history", lambda s: calls.append(s) or (rows if s == "XYZ" else rows[:30] if s == "NEW" else []))
+    monkeypatch.setattr(qk, "_ma_cache", {})
+    r = qk.ma("xyz")
+    assert (r["symbol"], r["day"], r["close"], r["sessions"], r["source"]) == ("XYZ", days[-1], 110, 260, "Nasdaq")
+    assert r["ma50"] == round((48 * 100 + 99 + 110) / 50, 4) and r["ma200"] == round((198 * 100 + 99 + 110) / 200, 4)
+    assert (r["side50"], r["side200"], r["trend"]) == (1, 1, 1)
+    assert r["crossed_1y"] == {"50": 1, "200": 1}
+    assert r["last"]["50"] == {"dir": "up", "day": days[-1]} and r["last"]["200"] == {"dir": "up", "day": days[-1]}
+    # the dip to 99 put the 50-day average a hair under the 200-day one; the jump to 110 took it back above
+    assert r["last"]["cross"] == {"dir": "golden", "day": days[-1]}
+    # worked out once for the same history
+    with monkeypatch.context() as m:
+        m.setattr(qk.ma_signals, "summary", lambda *a: pytest.fail("worked out twice"))
+        assert qk.ma("XYZ") == r
+    for sym, status in (("NEW", 404), ("NOPE", 404), ("!!", 400)):
+        with pytest.raises(HTTPException) as e:
+            qk.ma(sym)
+        assert e.value.status_code == status
+
+
+def test_ma_summary_follows_a_new_session(monkeypatch):
+    monkeypatch.setattr(qk, "_ma_cache", {})
+    rows = [bar(f"2026-01-{i:02d}", 10, 10, 10, 10) for i in range(1, 29)] + [bar(f"2026-02-{i:02d}", 10, 10, 10, 10) for i in range(1, 28)]
+    first = qk.ma_summary("ABC", rows)
+    assert first["day"] == "2026-02-27" and first["ma200"] is None and first["crossed_1y"]["200"] is None
+    second = qk.ma_summary("ABC", rows + [bar("2026-02-28", 12, 12, 12, 12)])
+    assert second["day"] == "2026-02-28" and second["close"] == 12 and second["side50"] == 1
+    assert qk.ma_summary("ABC", []) is None

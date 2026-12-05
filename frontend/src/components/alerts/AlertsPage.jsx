@@ -7,7 +7,7 @@ import { currentSubscription, disablePush, enablePush, permission, pushSupport, 
 import { markPushOwner } from '../../hooks/useAccountSync'
 import CompanyLogo from '../CompanyLogo'
 import Icon from '../Icon'
-import { ago, alertLabel, alertStrings, noteText } from './alertText'
+import { ago, alertLabel, alertState, alertStrings, noteText } from './alertText'
 import './alerts.css'
 
 // /alerts: every alert the account has, notifications in this browser, earnings reminders, recent notifications.
@@ -71,7 +71,7 @@ export default function AlertsPage({ lang, phone = false }) {
                   {a.name && a.name !== a.code && <span className="alp-name">{a.name}</span>}
                 </a>
                 <span className="alp-cond">{alertLabel(a, lang)}</span>
-                <span className="alp-state">{a.active ? L.waiting : L.firedOn(new Date(a.fired).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' }))}</span>
+                <span className="alp-state">{alertState(a, lang)}</span>
                 <button type="button" className="al-del" onClick={() => remove(a.id)} aria-label={L.removeOne(`${a.code} ${alertLabel(a, lang)}`)}>
                   <Icon name="trash" size={16} />
                 </button>

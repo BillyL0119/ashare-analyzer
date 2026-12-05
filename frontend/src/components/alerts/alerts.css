@@ -10,7 +10,7 @@
 .al-btn:focus-visible, .al-bell-btn:focus-visible, .al-primary:focus-visible, .al-secondary:focus-visible,
 .al-del:focus-visible, .alp-switch:focus-visible, .al-manage:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
 
-.al-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 600; width: 320px; max-width: calc(100vw - 32px);
+.al-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 600; width: 352px; max-width: calc(100vw - 32px);
   background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: 14px; box-shadow: var(--shadow-pop); }
 
 /* ── The panel (desktop popover and phone sheet) ── */
@@ -19,6 +19,9 @@
 .al-row { display: flex; flex-direction: column; gap: 6px; margin: 0; }
 .al-row label { font-size: 12px; color: var(--text-secondary); }
 .al-row small { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; min-height: 16px; }
+/* the moving-average row: what the alert does, then where the stock stands (two lines kept free while it loads) */
+.al-row small { line-height: 1.5; }
+.al-row small.al-stand { color: var(--text-secondary); min-height: 36px; }
 .al-inline { display: flex; gap: 8px; }
 .al-inline input, .al-inline select { flex: 1; min-width: 0; height: 36px; padding: 0 10px; font: inherit; font-size: 15px;
   font-variant-numeric: tabular-nums; color: var(--text-primary); background: var(--bg-primary);
@@ -38,7 +41,8 @@
 .al-mine h3 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .al-mine ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .al-mine li { display: grid; grid-template-columns: 1fr auto 28px; align-items: center; gap: 8px; min-height: 32px; font-variant-numeric: tabular-nums; }
-.al-mine li .al-muted { font-size: 12px; }
+.al-mine li .al-muted { font-size: 12px; white-space: nowrap; }
+.al-mine li > span:first-child { padding: 5px 0; line-height: 1.4; }      /* a long condition wraps onto a second line */
 .al-mine li.is-fired > span:first-child, .alp-list li.is-fired .alp-cond { color: var(--text-muted); }
 .al-del { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; color: var(--text-muted); background: transparent;
   border: 0; border-radius: 8px; cursor: pointer; }

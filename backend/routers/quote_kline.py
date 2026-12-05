@@ -1,5 +1,6 @@
 """
 Quote pages, the K-line (candlestick) view of the summary chart: /api/us/quote/{symbol}/kline
+and where the stock stands against its 50-day and 200-day averages: /api/us/quote/{symbol}/ma
 
 Ten years of daily bars from Nasdaq (split-adjusted, not dividend-adjusted, completed sessions only), as they
 are or gathered into weeks and months. The weeks and months are the ones of the Historical data tab
@@ -20,7 +21,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
-from services import nasdaq
+from services import ma_signals, nasdaq
 
 router = APIRouter()
 
@@ -101,3 +102,43 @@ def kline(symbol: str, interval: str = Query("1d")):
         "adjusted": "splits", "source": "Nasdaq",
         "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+
+
+# Where the stock stands against its averages: worked out once per stock and last session (ten years of closes
+# take a few hundredths of a second), kept in memory.
+_ma_cache = {}
+_MA_CACHE_MAX = 400
+
+
+def ma_summary(sym: str, daily: list):
+    """ma_signals.summary of the days the K-line view draws, rounded for the page; None when there are fewer than
+    50 of them."""
+    days = [b for b in (clean_bar(r) for r in daily or []) if b]
+    if not days:
+        return None
+    key = (len(days), days[-1][0], days[-1][4])
+    hit = _ma_cache.get(sym)
+    if hit and hit[0] == key:
+        return hit[1]
+    out = ma_signals.summary([d[0] for d in days], [d[4] for d in days])
+    if out:
+        out = {**out, "ma50": _r(out["ma50"]), "ma200": None if out["ma200"] is None else _r(out["ma200"]),
+               "sessions": len(days)}
+    if len(_ma_cache) >= _MA_CACHE_MAX:
+        _ma_cache.clear()
+    _ma_cache[sym] = (key, out)
+    return out
+
+
+@router.get("/{symbol}/ma")
+def ma(symbol: str):
+    """The last completed session's close against the 50-day and 200-day averages, how often the close crossed
+    each of them in the last year, and when each kind of cross last happened. Shown under the moving-average
+    alert of a stock page, so that a reader knows what the alert watches and how often it is likely to speak."""
+    sym = nasdaq.clean_symbol(symbol)
+    if not sym:
+        raise HTTPException(400, "Invalid ticker")
+    out = ma_summary(sym, nasdaq.daily_history(sym))
+    if not out:
+        raise HTTPException(404, "Not enough price history for this ticker")
+    return {"symbol": sym, "currency": "USD", **out, "adjusted": "splits", "source": "Nasdaq"}

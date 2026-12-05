@@ -5,7 +5,7 @@ notifications and the browsers they get notifications in (services/alerts.py, se
   GET    /watchlist            {exists, items, updated}
   POST   /watchlist            {items} replaces the list
   GET    /alerts?lang=zh       {alerts, inbox, unread, settings, push_key, devices}
-  POST   /alerts               {market, code, name, kind: price|move, value, ref} -> the new alert
+  POST   /alerts               {market, code, name, kind: price|move|ma|cross, value, ref} -> the new alert
   DELETE /alerts/{id}
   POST   /alerts/settings      {earnings: bool}
   POST   /alerts/seen          every notification counts as read
