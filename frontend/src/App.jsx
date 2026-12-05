@@ -45,6 +45,7 @@ import MarketLesson from './components/home/MarketLesson'
 import PracticeGames from './components/home/PracticeGames'
 import QuoteBanner from './components/QuoteBanner'
 import useCompareStore, { VIEW_KEYS, defaultView } from './store/compareStore'
+import useChartChoice from './components/quotepage/chartChoice'
 import useLangStore, { rememberLang } from './store/langStore'
 import { TAB_PATHS } from './routes'
 import useThemeStore from './store/themeStore'
@@ -309,28 +310,39 @@ export default function App() {
     }
   }, [appTab, location.pathname])
 
-  // On mount: if URL is /stock/:market/:code, auto-load that stock
+  // A stock's address opens that stock: /stock/:market/:code. On arrival, and whenever something only changes the
+  // address: a notification, a ticker in the events calendar, the browser's Back and Forward. (Search and the
+  // lists open a stock through the store and then set the address, which by then already agrees.)
+  //   ?view=statistics   opens a given tab
+  //   ?chart=k           opens the summary on the daily K-line (a moving-average alert links here)
+  // Both are taken up once; the effect below then writes the address back from what is on show.
   useEffect(() => {
-    if (stockRouteMatch) {
-      const [, urlMarket, urlCode] = stockRouteMatch
-      if (['cn', 'us', 'hk', 'jp'].includes(urlMarket) && selectedSymbols.length === 0) {
-        const code = urlMarket === 'hk' && /^\d{1,5}$/.test(urlCode) ? urlCode.padStart(5, '0') : urlCode.toUpperCase()
-        switchMarketAndAddSymbol(urlMarket, { code, name: code })
-        // A shared link can open a given tab: /stock/us/AAPL?view=statistics
-        const view = new URLSearchParams(location.search).get('view')
-        if (view && VIEW_KEYS.has(view)) setViewMode(view)
-      }
+    if (!stockRouteMatch) return
+    const [, urlMarket, urlCode] = stockRouteMatch
+    if (!['cn', 'us', 'hk', 'jp'].includes(urlMarket)) return
+    const code = urlMarket === 'hk' && /^\d{1,5}$/.test(urlCode) ? urlCode.padStart(5, '0') : urlCode.toUpperCase()
+    const shown = useCompareStore.getState()
+    const first = shown.selectedSymbols[0]
+    if (shown.market !== urlMarket || !first || String(first.code).toUpperCase() !== code) {
+      switchMarketAndAddSymbol(urlMarket, { code, name: code })
     }
-  }, []) // eslint-disable-line
+    const params = new URLSearchParams(location.search)
+    const wantK = urlMarket === 'us' && params.get('chart') === 'k'
+    const view = wantK ? defaultView(urlMarket) : params.get('view')
+    if (view && VIEW_KEYS.has(view) && useCompareStore.getState().viewMode !== view) setViewMode(view)
+    if (wantK) useChartChoice.getState().openK()
+  }, [location.pathname, location.search]) // eslint-disable-line
 
-  // Keep URL in sync as stocks are selected / removed (replace to avoid cluttering history)
+  // Keep URL in sync as stocks are selected / removed (replace to avoid cluttering history). Read from the store
+  // as it is now: on arrival the effect above has just opened the stock, and this render does not know it yet.
   useEffect(() => {
     if (appTab !== 'analysis') return
-    if (selectedSymbols.length > 0) {
-      const s = selectedSymbols[0]
+    const shown = useCompareStore.getState()
+    if (shown.selectedSymbols.length > 0) {
+      const s = shown.selectedSymbols[0]
       // The open tab is part of the address (unless it is the stock's default tab), so links keep it
-      const view = viewMode && viewMode !== defaultView(market) ? `?view=${viewMode}` : ''
-      navigate(`/stock/${market}/${s.code}${view}`, { replace: true })
+      const view = shown.viewMode && shown.viewMode !== defaultView(shown.market) ? `?view=${shown.viewMode}` : ''
+      navigate(`/stock/${shown.market}/${s.code}${view}`, { replace: true })
     } else if (location.pathname !== '/' && location.pathname !== '/privacy') {
       // /privacy is a standalone page: a direct visit must not be bounced to the home page
       navigate('/', { replace: true })
