@@ -10,18 +10,19 @@ Rows are short lists, oldest first, because a daily answer is about 2,500 bars:
     [date, open, high, low, close, volume]                 daily
     [date, open, high, low, close, volume, last session]   weekly and monthly
 
-Today's bar and the moving averages are NOT in the answer. The page already holds the live quote, so it adds
+Today's bar and the moving averages are NOT in the K-line answer. The page already holds the live quote, so it adds
 the bar in progress and averages the closes itself (frontend/src/components/quotepage/kline.js): the last
 candle, the averages and the price in the page header then always agree, and this answer can be cached.
 
 Pure functions first (tested without network), the route at the bottom.
 """
 
+import time
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
-from services import ma_signals, nasdaq
+from services import alerts, ma_signals, nasdaq, us_calendar
 
 router = APIRouter()
 
@@ -109,21 +110,67 @@ def kline(symbol: str, interval: str = Query("1d")):
 _ma_cache = {}
 _MA_CACHE_MAX = 400
 
+# The close of the session that has just ended, for the hours before the history holds it (Nasdaq adds the day's
+# bar in the evening; the alerts are judged ten minutes after the close): {symbol: (day, close)} once the closing
+# quote was found to fit the history, and when a stock was last tried.
+_session_close = {}
+_session_tried = {}
+_SESSION_RETRY = 120                    # seconds before a stock whose quote did not fit is tried again
 
-def ma_summary(sym: str, daily: list):
+
+def session_close(sym: str, daily: list, now: datetime = None, quotes_fn=None, splits_fn=None):
+    """(day, close) of the session that has just closed, when `daily` does not hold it yet; otherwise None.
+
+    The close is the closing quote, taken under the checks the alerts use (alerts.session_closes): the quote is of
+    that session, the history ends on the session before with the quote's previous close as its last close, and
+    a recent split has reached the history. So what this page says about a close and a notification sent after
+    the same close agree. While the market is open there is nothing to add: the last close is yesterday's."""
+    session = alerts.ma_session(now)
+    if not session or not daily:
+        return None
+    day, last = session.isoformat(), daily[-1].get("date") or ""
+    if last >= day or last != us_calendar.prev_trading_day(session).isoformat():
+        return None                     # the history has the session already, or is too far behind to add to
+    hit = _session_close.get(sym)
+    if hit and hit[0] == day:
+        return hit
+    stamp = time.time()
+    if stamp - _session_tried.get(sym, 0) < _SESSION_RETRY:
+        return None
+    if len(_session_tried) >= _MA_CACHE_MAX:
+        _session_tried.clear()
+    _session_tried[sym] = stamp
+    try:
+        quote = (quotes_fn or alerts.us_close_quotes)([sym]).get(sym)
+        series = alerts.session_closes(sym, day, quote, lambda _s: daily, splits_fn or nasdaq.splits)
+    except Exception:
+        series = None
+    if not series:
+        return None
+    if len(_session_close) >= _MA_CACHE_MAX:
+        _session_close.clear()
+    _session_close[sym] = (day, series[1][-1])
+    return _session_close[sym]
+
+
+def ma_summary(sym: str, daily: list, latest=None):
     """ma_signals.summary of the days the K-line view draws, rounded for the page; None when there are fewer than
-    50 of them."""
+    50 of them. latest: (day, close) of a session newer than the history (session_close), counted as its last day."""
     days = [b for b in (clean_bar(r) for r in daily or []) if b]
     if not days:
         return None
-    key = (len(days), days[-1][0], days[-1][4])
+    dates, closes = [d[0] for d in days], [d[4] for d in days]
+    if latest and latest[0] > dates[-1]:
+        dates.append(latest[0])
+        closes.append(latest[1])
+    key = (len(dates), dates[-1], closes[-1])
     hit = _ma_cache.get(sym)
     if hit and hit[0] == key:
         return hit[1]
-    out = ma_signals.summary([d[0] for d in days], [d[4] for d in days])
+    out = ma_signals.summary(dates, closes)
     if out:
         out = {**out, "ma50": _r(out["ma50"]), "ma200": None if out["ma200"] is None else _r(out["ma200"]),
-               "sessions": len(days)}
+               "sessions": len(dates)}
     if len(_ma_cache) >= _MA_CACHE_MAX:
         _ma_cache.clear()
     _ma_cache[sym] = (key, out)
@@ -134,11 +181,16 @@ def ma_summary(sym: str, daily: list):
 def ma(symbol: str):
     """The last completed session's close against the 50-day and 200-day averages, how often the close crossed
     each of them in the last year, and when each kind of cross last happened. Shown under the moving-average
-    alert of a stock page, so that a reader knows what the alert watches and how often it is likely to speak."""
+    alert of a stock page, so that a reader knows what the alert watches and how often it is likely to speak.
+    close_from says where the last close came from: the history, or the closing quote while the history does
+    not have the session yet."""
     sym = nasdaq.clean_symbol(symbol)
     if not sym:
         raise HTTPException(400, "Invalid ticker")
-    out = ma_summary(sym, nasdaq.daily_history(sym))
+    daily = nasdaq.daily_history(sym)
+    latest = session_close(sym, daily)
+    out = ma_summary(sym, daily, latest)
     if not out:
         raise HTTPException(404, "Not enough price history for this ticker")
-    return {"symbol": sym, "currency": "USD", **out, "adjusted": "splits", "source": "Nasdaq"}
+    return {"symbol": sym, "currency": "USD", **out, "adjusted": "splits", "source": "Nasdaq",
+            "close_from": "quote" if latest and out["day"] == latest[0] else "history"}

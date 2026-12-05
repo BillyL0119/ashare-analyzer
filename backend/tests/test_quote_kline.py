@@ -1,5 +1,5 @@
-"""K-line view of the summary chart: daily rows, weekly / monthly bars, the route. No network."""
-from datetime import date
+"""K-line view of the summary chart: daily rows, weekly / monthly bars, the routes. No network."""
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 from fastapi import HTTPException
@@ -115,7 +115,6 @@ def test_route(monkeypatch):
 
 def test_ma_route(monkeypatch):
     # 260 sessions: flat at 100, the last close at 110, so the close has just gone above both averages
-    from datetime import timedelta
     days, d = [], date(2025, 1, 1)
     while len(days) < 260:
         if d.weekday() < 5:
@@ -125,8 +124,11 @@ def test_ma_route(monkeypatch):
     calls = []
     monkeypatch.setattr(nq, "daily_history", lambda s: calls.append(s) or (rows if s == "XYZ" else rows[:30] if s == "NEW" else []))
     monkeypatch.setattr(qk, "_ma_cache", {})
+    # a history that ends long ago is answered as it is: no closing quote is asked for
+    monkeypatch.setattr(qk.alerts, "us_close_quotes", lambda symbols: pytest.fail("asked for a quote"))
     r = qk.ma("xyz")
     assert (r["symbol"], r["day"], r["close"], r["sessions"], r["source"]) == ("XYZ", days[-1], 110, 260, "Nasdaq")
+    assert r["close_from"] == "history"
     assert r["ma50"] == round((48 * 100 + 99 + 110) / 50, 4) and r["ma200"] == round((198 * 100 + 99 + 110) / 200, 4)
     assert (r["side50"], r["side200"], r["trend"]) == (1, 1, 1)
     assert r["crossed_1y"] == {"50": 1, "200": 1}
@@ -151,3 +153,108 @@ def test_ma_summary_follows_a_new_session(monkeypatch):
     second = qk.ma_summary("ABC", rows + [bar("2026-02-28", 12, 12, 12, 12)])
     assert second["day"] == "2026-02-28" and second["close"] == 12 and second["side50"] == 1
     assert qk.ma_summary("ABC", []) is None
+
+
+# ── the session that has just closed, before the history has it ──
+
+def _weekdays_to(last: date, n: int) -> list:
+    out, d = [], last
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(d.isoformat())
+        d -= timedelta(days=1)
+    return out[::-1]
+
+
+def _fresh(monkeypatch):
+    for name in ("_ma_cache", "_session_close", "_session_tried"):
+        monkeypatch.setattr(qk, name, {})
+
+
+FRI_AFTER_CLOSE = datetime(2026, 12, 4, 21, 30, tzinfo=timezone.utc)        # 16:30 in New York
+NO_SPLITS = lambda sym: []                                                   # noqa: E731
+
+
+def test_session_close_adds_the_day_the_history_lacks(monkeypatch):
+    _fresh(monkeypatch)
+    days = _weekdays_to(date(2026, 12, 3), 60)                                               # ends on Thursday
+    rows = [bar(d, 100, 100, 100, 100) for d in days[:-1]] + [bar(days[-1], 101, 101, 101, 101)]
+    asked = []
+
+    def quotes(symbols):
+        asked.append(list(symbols))
+        return {"XYZ": {"price": 90.0, "prev_close": 101.0, "day": "2026-12-04"}}
+    assert qk.ma_summary("XYZ", rows)["side50"] == 1                     # Thursday: above its 50-day average
+    latest = qk.session_close("XYZ", rows, FRI_AFTER_CLOSE, quotes, NO_SPLITS)
+    assert latest == ("2026-12-04", 90.0)
+    out = qk.ma_summary("XYZ", rows, latest)
+    # Friday's close is the last day, and it fell through the average
+    assert (out["day"], out["close"], out["sessions"], out["side50"]) == ("2026-12-04", 90.0, 61, -1)
+    assert out["ma50"] == round((48 * 100 + 101 + 90) / 50, 4) and out["last"]["50"] == {"dir": "down", "day": "2026-12-04"}
+    # found once: the close of a finished session is not asked for again
+    assert qk.session_close("XYZ", rows, FRI_AFTER_CLOSE, quotes, NO_SPLITS) == latest and len(asked) == 1
+    # once the history holds the session, nothing is added and nothing is asked
+    full = rows + [bar("2026-12-04", 100, 100, 90, 90)]
+    assert qk.session_close("XYZ", full, FRI_AFTER_CLOSE, quotes, NO_SPLITS) is None and len(asked) == 1
+    assert qk.ma_summary("XYZ", full, latest) == out
+
+
+def test_session_close_only_when_the_quote_fits(monkeypatch):
+    rows = [bar(d, 100, 100, 100, 100) for d in _weekdays_to(date(2026, 12, 3), 60)]
+    fits = {"price": 90.0, "prev_close": 100.0, "day": "2026-12-04"}
+    for name, quote in (("a quote still of Thursday", {**fits, "day": "2026-12-03"}),
+                        ("a previous close that is not the history's last close", {**fits, "prev_close": 50.0}),
+                        ("no previous close", {**fits, "prev_close": None}),
+                        ("no quote", None)):
+        _fresh(monkeypatch)
+        assert qk.session_close("XYZ", rows, FRI_AFTER_CLOSE, lambda s, q=quote: {"XYZ": q} if q else {}, NO_SPLITS) is None, name
+    # a split that has not reached the history: Thursday to Friday the price halves, as a 2-for-1 split would do
+    _fresh(monkeypatch)
+    two_for_one = lambda sym: [{"date": "2026-12-03", "ratio": 2.0}]                         # noqa: E731
+    old_rows = rows[:-1] + [bar("2026-12-03", 50, 50, 50, 50)]                               # history not rewritten
+    assert qk.session_close("XYZ", old_rows, FRI_AFTER_CLOSE, lambda s: {"XYZ": {**fits, "price": 51.0, "prev_close": 50.0}}, two_for_one) is None
+    # a feed that fails is not an error of the page
+    _fresh(monkeypatch)
+
+    def broken(symbols):
+        raise OSError("feed down")
+    assert qk.session_close("XYZ", rows, FRI_AFTER_CLOSE, broken, NO_SPLITS) is None
+
+
+def test_session_close_asks_only_when_there_is_something_to_add(monkeypatch):
+    rows = [bar(d, 100, 100, 100, 100) for d in _weekdays_to(date(2026, 12, 3), 60)]
+    never = lambda symbols: pytest.fail("asked for a quote")                                 # noqa: E731
+    _fresh(monkeypatch)
+    # while the market is open, and in the ten minutes after the close, the last close is still Thursday's
+    for hour, minute in ((15, 0), (20, 59), (21, 5)):
+        assert qk.session_close("XYZ", rows, datetime(2026, 12, 4, hour, minute, tzinfo=timezone.utc), never, NO_SPLITS) is None
+    # a history that stopped earlier (a delisted stock, a feed that is behind) is left alone
+    assert qk.session_close("XYZ", rows[:-1], FRI_AFTER_CLOSE, never, NO_SPLITS) is None
+    assert qk.session_close("XYZ", [], FRI_AFTER_CLOSE, never, NO_SPLITS) is None
+    # at the weekend the session to add is still Friday's
+    asked = []
+
+    def quotes(symbols):
+        asked.append(1)
+        return {}
+    saturday = datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc)
+    assert qk.session_close("XYZ", rows, saturday, quotes, NO_SPLITS) is None and len(asked) == 1
+    # a stock whose quote did not fit is not asked about again straight away
+    assert qk.session_close("XYZ", rows, saturday, quotes, NO_SPLITS) is None and len(asked) == 1
+    monkeypatch.setattr(qk.time, "time", lambda: 10 ** 10)
+    assert qk.session_close("XYZ", rows, saturday, quotes, NO_SPLITS) is None and len(asked) == 2
+
+
+def test_ma_route_counts_the_session_that_just_closed(monkeypatch):
+    _fresh(monkeypatch)
+    rows = [bar(d, 100, 100, 100, 100) for d in _weekdays_to(date(2026, 12, 3), 60)]
+    monkeypatch.setattr(nq, "daily_history", lambda s: rows)
+    monkeypatch.setattr(nq, "splits", lambda s: [])
+    monkeypatch.setattr(qk.alerts, "ma_session", lambda now=None: date(2026, 12, 4))
+    monkeypatch.setattr(qk.alerts, "us_close_quotes", lambda symbols: {"XYZ": {"price": 110.0, "prev_close": 100.0, "day": "2026-12-04"}})
+    r = qk.ma("XYZ")
+    assert (r["day"], r["close"], r["close_from"], r["sessions"], r["side50"]) == ("2026-12-04", 110.0, "quote", 61, 1)
+    # the next day the history has the session: the same figures, now from the history
+    monkeypatch.setattr(nq, "daily_history", lambda s: rows + [bar("2026-12-04", 100, 110, 100, 110)])
+    again = qk.ma("XYZ")
+    assert again["close_from"] == "history" and {k: v for k, v in again.items() if k != "close_from"} == {k: v for k, v in r.items() if k != "close_from"}
