@@ -89,6 +89,38 @@ from routers.backtest import router as backtest_router  # noqa: E402
 from routers.evidence import router as evidence_router  # noqa: E402
 app.include_router(backtest_router, prefix="/api/stock/backtest")
 app.include_router(evidence_router, prefix="/api/evidence")
+# Build-your-own rules. "The rule on every stock" needs the factor lab's cached prices, which a dev machine does not
+# have (the page then says so). Without a DeepSeek key a stand-in reads a few fixed words from the sentence, which is
+# enough to look at the flow; the real translation is tried on the server.
+from routers.rule_lab import router as rule_lab_router  # noqa: E402
+from services import rule_text as _rule_text  # noqa: E402
+app.include_router(rule_lab_router, prefix="/api/rules")
+
+
+def _rule_stand_in(text):
+    low = text.lower()
+    buy, sell, missed = [], [], []
+    if "金叉" in text or "golden cross" in low:
+        buy.append({"k": "ma_cross", "fast": 5, "slow": 20, "dir": "up"})
+    if "死叉" in text or "death cross" in low:
+        sell.append({"k": "ma_cross", "fast": 5, "slow": 20, "dir": "down"})
+    if "超卖" in text or "oversold" in low:
+        buy.append({"k": "rsi_side", "level": 30, "dir": "below"})
+    if "超买" in text or "overbought" in low:
+        sell.append({"k": "rsi_side", "level": 70, "dir": "above"})
+    if "止损" in text or "stop" in low:
+        sell.append({"k": "stop_loss", "pct": 8})
+    if "成交量" in text:
+        missed.append("成交量")
+    if "volume" in low:
+        missed.append("volume")
+    if "bad" in low:
+        sell.append({"k": "moon_phase"})           # something outside the list: must be dropped and counted
+    return {"buy": {"all": True, "when": buy}, "sell": {"all": False, "when": sell}, "missed": missed}
+
+
+if not os.getenv("DEEPSEEK_API_KEY"):
+    _rule_text._ask = _rule_stand_in
 # Tencent's K-line feed often gives nothing outside China: on a dev machine fall back to production's history route
 from routers import us_stocks as _us  # noqa: E402
 _real_history = _us._tencent_history

@@ -128,20 +128,50 @@ def build_ma(dates: list, symbols: list, closes: np.ndarray, cash_daily: list, s
                 table[p].append((m["total_return"], m["hold_return"], m["max_drawdown"], m["hold_max_drawdown"], m["time_in_market"]))
                 row.append([_r(m["total_return"]), _r(m["hold_return"]), _r(m["max_drawdown"]), _r(m["hold_max_drawdown"])])
             out["stocks"].setdefault(sym, {})[name] = row
-        summary = {}
-        for p, vals in table.items():
-            if not vals:
-                continue
-            a = np.array(vals)
-            diff = a[:, 0] - a[:, 1]
-            summary[p] = {"n": len(a), "beat": _r((diff > 0).mean() * 100), "median_diff": _r(np.median(diff)),
-                          "avg_rule": _r(a[:, 0].mean()), "avg_hold": _r(a[:, 1].mean()),
-                          "median_rule": _r(np.median(a[:, 0])), "median_hold": _r(np.median(a[:, 1])),
-                          "dd_shallower": _r((a[:, 2] < a[:, 3]).mean() * 100),
-                          "median_dd_rule": _r(np.median(a[:, 2])), "median_dd_hold": _r(np.median(a[:, 3])),
-                          "median_time_in_market": _r(np.median(a[:, 4]), 0)}
+        summary = {p: _summary(np.array(vals)) for p, vals in table.items() if vals}
         out["windows"][name] = {"from": dates[-rows + WARM], "to": dates[-1], "bars": rows - WARM, "summary": summary}
     return out
+
+
+def _summary(a: np.ndarray) -> dict:
+    """a: one row a stock: the rule's return, buy-and-hold's, the rule's worst drop, buy-and-hold's, the share of
+    days invested (all in percent)."""
+    diff = a[:, 0] - a[:, 1]
+    return {"n": len(a), "beat": _r((diff > 0).mean() * 100), "median_diff": _r(np.median(diff)),
+            "avg_rule": _r(a[:, 0].mean()), "avg_hold": _r(a[:, 1].mean()),
+            "median_rule": _r(np.median(a[:, 0])), "median_hold": _r(np.median(a[:, 1])),
+            "dd_shallower": _r((a[:, 2] < a[:, 3]).mean() * 100),
+            "median_dd_rule": _r(np.median(a[:, 2])), "median_dd_hold": _r(np.median(a[:, 3])),
+            "median_time_in_market": _r(np.median(a[:, 4]), 0)}
+
+
+def rule_on_stocks(world: dict, rule: dict, cash_daily: list = None, skip=("SPY", *NOT_STOCKS)) -> dict:
+    """One rule a reader built (services/rules.py, already validated) on every stock with prices all through the
+    last five years: the same stocks, the same window and the same money rules as the crossover above, so the two
+    can be read side by side. The rule reads the quoted closes; the money is counted with dividends.
+
+    {"from", "to", "bars", "summary": the figures of _summary plus "never_bought" and "median_buys",
+     "stocks": {ticker: [rule's return, buy-and-hold's, rule's worst drop, buy-and-hold's]}}, or None when the
+    history is too short to test on."""
+    from services import rules
+    dates, symbols = world["dates"], world["symbols"]
+    start = max(WARM, rules.warm_days(rule))
+    rows = min(len(dates), 1260 + start)
+    if rows < start + 252:
+        return None
+    prices = world.get("prices")
+    cols = list(_usable(symbols, world["closes"][-rows:], prices[-rows:] if prices is not None else None, skip))
+    if not cols:
+        return None
+    C = np.column_stack([c for _, c, _ in cols])
+    P = np.column_stack([c if seen is None else seen for _, c, seen in cols])
+    _, held = rules.positions(P, rule, start)
+    m = rules.fast_many(C, held, start, be.FEES["us"], cash_daily[-rows:] if cash_daily is not None else None)
+    a = np.column_stack([m["total_return"], m["hold_return"], m["max_drawdown"], m["hold_max_drawdown"], m["time_in_market"]])
+    summary = _summary(a)
+    summary.update({"never_bought": int((m["buys"] == 0).sum()), "median_buys": _r(np.median(m["buys"]), 0)})
+    return {"from": dates[-rows + start], "to": dates[-1], "bars": rows - start, "summary": summary,
+            "stocks": {sym: [_r(a[j, 0]), _r(a[j, 1]), _r(a[j, 2]), _r(a[j, 3])] for j, (sym, _, _) in enumerate(cols)}}
 
 
 def _same_company(a: str, b: str) -> bool:

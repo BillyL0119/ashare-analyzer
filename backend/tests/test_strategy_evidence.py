@@ -197,3 +197,34 @@ def test_a_build_that_would_count_fewer_stocks_is_not_written(tmp_path, monkeypa
     monkeypatch.setattr(factors, "_world", lambda: None)
     assert ev.refresh(force=True) is False                                # prices not warm yet
 
+
+
+def test_a_built_rule_on_every_stock_matches_the_crossover_and_counts_stocks_that_never_traded():
+    from services import rules
+    w, _ = world()
+    cash = [0.0001] * len(w["dates"])
+    ma = ev.build_ma(w["dates"], w["symbols"], w["closes"], cash)
+    for k, (fast, slow) in enumerate(ev.be.MA_PRESETS):                    # the crossover written as a rule: same figures
+        got = ev.rule_on_stocks(w, rules.ma_rule(fast, slow), cash)
+        five = ma["windows"]["5y"]
+        assert (got["from"], got["to"], got["bars"]) == (five["from"], five["to"], five["bars"])
+        assert got["summary"]["n"] == 11 and "C2" not in got["stocks"] and "SPY" not in got["stocks"]
+        for key, val in five["summary"][f"{fast}/{slow}"].items():
+            assert got["summary"][key] == val, (fast, slow, key)
+        for sym, row in got["stocks"].items():
+            assert row == ma["stocks"][sym]["5y"][k], (sym, fast, slow)
+    never = rules.validate({"buy": {"when": [{"k": "change", "n": 1, "pct": 90, "dir": "up"}]},
+                            "sell": {"when": [{"k": "held_days", "n": 5}]}})
+    got = ev.rule_on_stocks(w, never, cash)
+    assert got["summary"]["never_bought"] == 11 and got["summary"]["median_buys"] == 0
+    assert got["summary"]["median_time_in_market"] == 0 and got["summary"]["median_rule"] > 0      # cash earned interest
+    assert len({row[0] for row in got["stocks"].values()}) == 1            # never in the market: every stock, the same cash
+    losers = sum(1 for row in got["stocks"].values() if row[1] < row[0])   # it "beats" holding only where holding lost to cash
+    assert got["summary"]["beat"] == round(100 * losers / 11, 1)
+    slow_rule = rules.validate({"buy": {"when": [{"k": "breakout", "n": 250, "dir": "high"}]},
+                                "sell": {"when": [{"k": "trail_stop", "pct": 10}]}})
+    got = ev.rule_on_stocks(w, slow_rule, cash)
+    assert got["bars"] == 1260 and got["summary"]["n"] == 11               # a longer run-in, the same five years tested
+    short = {**w, "dates": w["dates"][:300], "closes": w["closes"][:300]}
+    assert ev.rule_on_stocks(short, never, cash[:300]) is None
+

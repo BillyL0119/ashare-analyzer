@@ -1,12 +1,16 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import ReactECharts from '../lib/echarts'
 import useLangStore from '../store/langStore'
-import { getBacktest } from '../api/stockApi'
+import { getBacktest, postRuleBacktest } from '../api/stockApi'
 import { THEME } from '../utils/chartHelpers'
 import useThemeStore from '../store/themeStore'
 import useCompareStore from '../store/compareStore'
 import MaGrid from './backtest/MaGrid'
 import MaEvidence from './backtest/MaEvidence'
+import RuleBuilder from './backtest/RuleBuilder'
+import RuleChecks from './backtest/RuleChecks'
+import RuleEvidence from './backtest/RuleEvidence'
+import { canonical, defaultRule, errorText, hasPositionExit, ruleKey, ruleProblem } from './backtest/ruleKinds'
 import { CUR } from '../utils/markets'
 import useChartChoice from './quotepage/chartChoice'
 import { parseRule } from './quotepage/marks'
@@ -19,6 +23,7 @@ const STRATEGIES = [
   { key: 'rsi',  zh: 'RSI 超买超卖',       en: 'RSI Overbought/Oversold' },
   { key: 'macd', zh: 'MACD 金叉死叉',      en: 'MACD Golden/Death Cross' },
   { key: 'boll', zh: '布林带策略',         en: 'Bollinger Band Breakout' },
+  { key: 'custom', zh: '自己搭规则',       en: 'Build your own' },
 ]
 
 // fast / slow averages offered for the crossover (backend: services/backtest_engine.MA_PRESETS)
@@ -239,6 +244,11 @@ export default function BacktestPanel({ stocks }) {
   const [period, setPeriod] = useState(marked ? '10y' : '1y')
   const [ma, setMa] = useState((marked?.strategy === 'ma' && MA_PRESETS.find(([f, sl]) => f === marked.fast && sl === marked.slow)) || MA_PRESETS[0])
   const [short, setShort] = useState(false)
+  // "Build your own": the rule being edited, and the one last sent for testing (in the server's canonical form)
+  const [draft, setDraft] = useState(defaultRule)
+  const [applied, setApplied] = useState(() => canonical(defaultRule()))
+  const [tried, setTried] = useState({})            // ticker -> the rules tested on it in this visit
+  const asked = useRef(0)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -246,18 +256,39 @@ export default function BacktestPanel({ stocks }) {
 
   const stock = activeStock || stocks?.[0]
 
+  const custom = strategy === 'custom'
   const run = useCallback(async () => {
     if (!stock) return
+    const id = ++asked.current                       // an answer that comes back after a newer question is dropped
     setLoading(true); setError(null); setResult(null)
     try {
-      const r = await getBacktest(stock.code, strategy, period, ma[0], ma[1], market, us && short)
+      const r = custom
+        ? await postRuleBacktest(stock.code, applied, period, market)
+        : await getBacktest(stock.code, strategy, period, ma[0], ma[1], market, us && short)
+      if (id !== asked.current) return
       setResult(r.data)
+      if (custom) {
+        const key = ruleKey(applied)
+        setTried((t) => ((t[stock.code] || []).includes(key) ? t : { ...t, [stock.code]: [...(t[stock.code] || []), key] }))
+      }
     } catch (e) {
-      setError(e.response?.data?.detail || e.message)
+      if (id !== asked.current) return
+      const detail = e.response?.data?.detail       // a refused rule comes as {code, where, detail}: worded when shown
+      setError(detail && typeof detail === 'object' ? { detail } : detail || e.message)
     } finally {
-      setLoading(false)
+      if (id === asked.current) setLoading(false)
     }
-  }, [stock, strategy, period, ma, market, us, short])
+  }, [stock, strategy, custom, applied, period, ma, market, us, short])
+
+  // The Run button: a built rule is sent only when the reader asks, never while they are still editing it
+  const draftProblem = custom ? ruleProblem(draft) : null
+  const start = () => {
+    if (!custom) { run(); return }
+    if (draftProblem) return
+    const next = canonical(draft)
+    if (ruleKey(next) === ruleKey(applied)) run()
+    else setApplied(next)                            // the effect below runs it
+  }
 
   // Run straight away so the tab opens on a result instead of an empty form.
   useEffect(() => { run() }, [run])
@@ -338,14 +369,16 @@ export default function BacktestPanel({ stocks }) {
           </div>
         )}
 
-        {/* Strategy description */}
-        <div style={{
-          fontSize: 11, color: 'var(--text-muted)', marginBottom: 10,
-          padding: '6px 10px', background: 'var(--bg-primary)',
-          borderRadius: 6, border: '1px solid rgba(79,134,247,0.07)',
-        }}>
-          {isCN ? STRATEGY_DESC[strategy].zh : STRATEGY_DESC[strategy].en}
-        </div>
+        {/* Strategy description, or the rule builder */}
+        {custom ? <RuleBuilder rule={draft} onChange={setDraft} lang={lang} /> : (
+          <div style={{
+            fontSize: 11, color: 'var(--text-muted)', marginBottom: 10,
+            padding: '6px 10px', background: 'var(--bg-primary)',
+            borderRadius: 6, border: '1px solid rgba(79,134,247,0.07)',
+          }}>
+            {isCN ? STRATEGY_DESC[strategy].zh : STRATEGY_DESC[strategy].en}
+          </div>
+        )}
 
         {/* Period selector */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -362,28 +395,34 @@ export default function BacktestPanel({ stocks }) {
 
         {/* Run button */}
         <button
-          onClick={run}
-          disabled={loading}
+          onClick={start}
+          disabled={loading || Boolean(draftProblem)}
           style={{
-            padding: '8px 28px', borderRadius: 20, border: 'none', cursor: loading ? 'not-allowed' : 'pointer',
+            padding: '8px 28px', borderRadius: 20, border: 'none', cursor: loading || draftProblem ? 'not-allowed' : 'pointer',
             fontSize: 13, fontWeight: 600,
-            background: loading ? 'rgba(79,134,247,0.15)' : `${ACCENT}`,
-            color: loading ? 'var(--text-muted)' : '#fff',
+            background: loading || draftProblem ? 'rgba(79,134,247,0.15)' : `${ACCENT}`,
+            color: loading || draftProblem ? 'var(--text-muted)' : '#fff',
             transition: 'all 0.2s',
           }}
         >
           {loading
             ? (isCN ? '回测中…（约10-20秒）' : 'Running… (~10-20s)')
+            : custom ? (isCN ? '回测这条规则' : 'Test this rule')
             : (isCN ? '▶ 开始回测' : '▶ Run Backtest')
           }
         </button>
+        {custom && !loading && !draftProblem && result && ruleKey(canonical(draft)) !== ruleKey(applied) && (
+          <span style={{ marginLeft: 12, fontSize: 12, color: 'var(--text-muted)' }}>
+            {isCN ? '规则改过了，下面还是上一条规则的结果。' : 'The rule has changed; the result below is still the previous rule’s.'}
+          </span>
+        )}
       </div>
 
       {/* Error */}
       {error && (
         <div style={{ color: 'var(--red-bright)', fontSize: 13, padding: '10px 16px',
           background: 'rgba(229,72,77,0.08)', borderRadius: 8, border: '1px solid rgba(229,72,77,0.2)' }}>
-          {error}
+          {typeof error === 'object' ? errorText(error.detail, lang) : error}
         </div>
       )}
 
@@ -429,15 +468,21 @@ export default function BacktestPanel({ stocks }) {
             />
             <MetricCard
               label={isCN ? '胜率' : 'Win Rate'}
-              value={`${result.win_rate?.toFixed(1)}%`}
-              sub={`${result.total_trades} ${isCN ? '次交易' : 'trades'}${result.time_in_market != null ? (isCN ? ` · 持仓 ${result.time_in_market}% 的时间` : ` · invested ${result.time_in_market}% of the time`) : ''}`}
-              color={result.win_rate >= 50 ? '#3fb67a' : '#e5484d'}
+              value={result.total_trades ? `${result.win_rate?.toFixed(1)}%` : '—'}
+              sub={`${result.total_trades} ${isCN ? '次交易' : result.total_trades === 1 ? 'trade' : 'trades'}${result.time_in_market != null ? (isCN ? `，持仓 ${result.time_in_market}% 的时间` : `, invested ${result.time_in_market}% of the time`) : ''}`}
+              color={!result.total_trades ? 'var(--text-muted)' : result.win_rate >= 50 ? '#3fb67a' : '#e5484d'}
             />
           </div>
 
           {result.hold_return != null && (
             <div style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-secondary)', padding: '10px 14px', borderRadius: 10, border: `1px solid ${THEME.border}`, background: THEME.gridBg }}>
               {(() => {
+                // A rule that never bought was not tested: its "return" is what the cash earned
+                if (!result.total_trades && !result.open_position) {
+                  return isCN
+                    ? `这段时间里，这条规则一次也没有买入${result.cash_rate != null ? '，上面的收益只是现金利息' : ''}。这次回测其实没有检验到它。`
+                    : `The rule did not buy once in this period${result.cash_rate != null ? ', so the return above is cash interest only' : ''}. This run did not really test it.`
+                }
                 const d = ret - result.hold_return
                 const dd = result.hold_max_drawdown - result.max_drawdown
                 if (isCN) return `这段时间里，这条规则比“买了一直拿着”${d >= 0 ? '多' : '少'}赚 ${Math.abs(d).toFixed(1)} 个百分点，最大回撤${dd >= 0 ? '浅' : '深'} ${Math.abs(dd).toFixed(1)} 个百分点。择时规则要打败的是“拿着不动”，不是大盘。${result.open_position ? '期末仍持有，未卖出的这一笔不计入胜率。' : ''}`
@@ -462,6 +507,8 @@ export default function BacktestPanel({ stocks }) {
             <TradeTable trades={result.trades || []} isCN={isCN} />
           </div>
 
+          {result.strategy === 'custom' && <RuleChecks halves={result.halves} tries={(tried[stock.code] || []).length} code={stock.code} lang={lang} />}
+          {result.strategy === 'custom' && us && <RuleEvidence rule={result.rule} symbol={stock.code} lang={lang} />}
           {strategy === 'ma' && <MaGrid symbol={stock.code} market={market} period={period === '1y' || period === '2y' ? '5y' : period} lang={lang} active={ma} short={us && short} />}
           {strategy === 'ma' && us && <MaEvidence symbol={stock.code} lang={lang} active={ma} />}
 
@@ -479,6 +526,7 @@ export default function BacktestPanel({ stocks }) {
                 : result.total_return_prices ? '价格已把分红算进去（分红再投资），所以“一直拿着”的收益包含分红。' : '价格没有把分红加回去，“一直拿着”的收益略被低估。',
               result.cash_rate != null ? `空仓时现金按美国 3 个月国债利率计息（这段时间平均年化 ${result.cash_rate}%）。` : '空仓时现金不计利息（偏保守）。',
               ...(result.short ? [`做空的股票按年化 ${result.borrow_pct}% 付借券费；难借的股票实际会贵得多。`] : []),
+              ...(result.strategy === 'custom' && hasPositionExit(result.rule) ? ['止损、止盈也按收盘价判断，在第二天收盘成交，所以实际的亏损或盈利会和设定的比例有出入：跳空下跌时亏得比止损线多。“买入价”指买入那天的收盘价。'] : []),
               '回测是历史模拟，不代表未来收益。',
             ] : [
               `Tested from ${result.dates[0]} to ${result.dates[result.dates.length - 1]} (${result.dates.length} trading days); the ${result.warmup_days} days before that only let the indicators form.`,
@@ -488,6 +536,7 @@ export default function BacktestPanel({ stocks }) {
                 : result.total_return_prices ? 'Prices include dividends (reinvested), so buy-and-hold’s return includes them.' : 'Prices do not add dividends back, so buy-and-hold is slightly understated.',
               result.cash_rate != null ? `Idle cash earns the 3-month US Treasury bill rate (${result.cash_rate}% a year on average over this period).` : 'Idle cash earns nothing here (the conservative side).',
               ...(result.short ? [`Shares sold short pay a borrowing fee of ${result.borrow_pct}% a year; hard-to-borrow shares cost far more.`] : []),
+              ...(result.strategy === 'custom' && hasPositionExit(result.rule) ? ['Stops and targets are also read at the close and traded at the next close, so the loss or gain taken differs from the percentage set: on a gap down the loss is larger than the stop. “The price paid” is the close of the day of the buy.'] : []),
               'A back-test is a simulation of the past, not a promise about the future.',
             ]).map((x) => <li key={x}>{x}</li>)}
           </ul>

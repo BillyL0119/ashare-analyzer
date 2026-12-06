@@ -86,6 +86,16 @@ export const getMaGrid = (symbol, period, market) =>
 export const getMaEvidence = (symbol) =>
   api.get('/evidence/ma', { params: { symbol } })
 
+// Build-your-own rules (backend/routers/rule_lab.py). A rule is a list of conditions from a fixed list.
+export const postRuleBacktest = (symbol, rule, period, market) =>
+  api.post(`/rules/backtest/${encodeURIComponent(symbol)}`, { rule, period, market })
+
+export const postRuleOnStocks = (rule, symbol) =>
+  api.post('/rules/many', { rule, symbol })
+
+export const postRuleFromText = (text) =>
+  api.post('/rules/from-text', { text })
+
 export const getPairsEvidence = () =>
   api.get('/evidence/pairs')
 

@@ -1,0 +1,76 @@
+/* "Build your own" on the back-test page (RuleBuilder.jsx) and the many-stock check under its result (RuleEvidence.jsx).
+   Quiet chrome: hairlines, the page's text colours, one accent for links. The filled button stays the page's Run. */
+.rb { margin: 4px 0 14px; padding: 16px 18px; border: 1px solid var(--border-primary); border-radius: 12px; background: var(--bg-primary); }
+.rb-h { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.rb-sub { margin: 4px 0 14px; font-size: 12px; line-height: 1.6; color: var(--text-muted); max-width: 90ch; }
+.rb-note { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--text-muted); max-width: 90ch; }
+.rb-lab { font-size: 12px; color: var(--text-muted); }
+
+.rb-starters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 4px; }
+.rb-chip { padding: 5px 10px; font-size: 12px; line-height: 1.3; color: var(--text-secondary); background: transparent; border: 1px solid var(--border-primary); border-radius: 8px; cursor: pointer; }
+.rb-chip:hover { border-color: var(--border-glow); color: var(--text-primary); }
+.rb-chip[aria-pressed="true"] { border-color: var(--border-glow); background: var(--bg-hover); color: var(--text-primary); }
+
+.rb-side { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-primary); }
+.rb-side-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.rb-side h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.rb-side h4 span { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.rb-mode { display: inline-flex; border: 1px solid var(--border-primary); border-radius: 8px; overflow: hidden; }
+.rb-mode button { padding: 4px 10px; font-size: 12px; color: var(--text-muted); background: transparent; border: 0; cursor: pointer; }
+.rb-mode button + button { border-left: 1px solid var(--border-primary); }
+.rb-mode button[aria-pressed="true"] { background: var(--bg-hover); color: var(--text-primary); }
+
+.rb-list { margin: 8px 0 6px; padding: 0; list-style: none; counter-reset: rb; }
+.rb-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 8px 0; border-top: 1px solid var(--border-primary); counter-increment: rb; }
+.rb-list li:first-child { border-top: 0; }
+.rb-list li.is-bad .rb-says { color: var(--red-bright); }
+.rb-says { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 2px; font-size: 14px; line-height: 2; color: var(--text-primary); }
+.rb-says::before { content: counter(rb); width: 22px; font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+.rb-says span { white-space: pre-wrap; }
+.rb-says input { width: 64px; margin: 0 4px; padding: 4px 6px; font-family: var(--mono); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-glow); border-radius: 6px; }
+.rb-says input.is-assumed { border-bottom: 2px solid var(--accent-gold); }
+.rb-says input.is-tight { margin-right: 1px; }      /* "20-day", "8%": the unit sits against its number */
+.rb-says input:invalid { border-color: var(--red-bright); }
+.rb-acts { display: inline-flex; align-items: center; gap: 14px; margin-left: auto; }
+
+/* A text button that opens the native menu: the select lies over the words */
+.rb-menu { position: relative; display: inline-flex; font-size: 12px; color: var(--accent-blue); border-radius: 4px; }
+.rb-menu select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.rb-menu:hover { text-decoration: underline; }
+.rb-menu:has(select:focus-visible) { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+.rb-link { padding: 0; font-size: 12px; color: var(--text-muted); background: none; border: 0; cursor: pointer; }
+.rb-link:hover { color: var(--text-primary); text-decoration: underline; }
+
+.rb-bad { margin: 12px 0 0; font-size: 13px; line-height: 1.6; color: var(--red-bright); }
+.rb-reads { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-primary); }
+.rb-reads h4, .rb-ai label { display: block; margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.rb-reads p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--text-secondary); max-width: 90ch; }
+
+.rb-ai { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-primary); }
+.rb-ai-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.rb-ai-row textarea { flex: 1 1 320px; min-width: 0; padding: 8px 10px; font: inherit; font-size: 13px; line-height: 1.5; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-glow); border-radius: 8px; resize: none; }
+.rb-ai-row textarea::placeholder { color: var(--text-muted); }
+.rb-ai-row button { padding: 8px 14px; font-size: 13px; color: var(--text-primary); background: transparent; border: 1px solid var(--border-glow); border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.rb-ai-row button:hover:not(:disabled) { background: var(--bg-hover); }
+.rb-ai-row button:disabled { color: var(--text-muted); cursor: default; }
+.rb-said { margin: 10px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--text-secondary); max-width: 90ch; }
+
+/* Under the result: the two halves of the window, and how many rules were tried */
+.rb-halves { padding: 14px 16px; border: 1px solid var(--border-primary); border-radius: 12px; background: var(--card-bg, var(--bg-secondary)); }
+.rb-halves h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.rb-halves table { width: 100%; max-width: 620px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.rb-halves th, .rb-halves td { padding: 7px 10px; text-align: right; border-top: 1px solid var(--border-primary); white-space: nowrap; }
+.rb-halves thead th { border-top: 0; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.rb-halves th:first-child { text-align: left; font-weight: 500; color: var(--text-secondary); }
+.rb-halves td { color: var(--text-primary); }
+.rb-halves p { margin: 10px 0 0; font-size: 13px; line-height: 1.65; color: var(--text-secondary); max-width: 90ch; }
+
+@media (max-width: 640px) {
+  .rb { padding: 14px 12px; }
+  .rb-says { font-size: 13px; }
+  .rb-says input { width: 56px; }
+  /* every condition takes two lines on a phone: the sentence, then its two actions under the sentence's first word */
+  .rb-list li { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .rb-acts { margin-left: 22px; }
+  .rb-ai-row textarea { font-size: 16px; }          /* under 16px iOS zooms the page when the box takes focus */
+}

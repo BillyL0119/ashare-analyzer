@@ -510,6 +510,8 @@ from routers.pairs import router as pairs_router
 app.include_router(pairs_router, prefix="/api/pairs", tags=["pairs"])
 from routers.evidence import router as evidence_router
 app.include_router(evidence_router, prefix="/api/evidence", tags=["pairs"])
+from routers.rule_lab import router as rule_lab_router
+app.include_router(rule_lab_router, prefix="/api/rules", tags=["backtest"])   # build-your-own rules for the back-test
 from routers.client_errors import router as client_errors_router, admin_router as client_errors_admin, health_router as client_errors_health
 app.include_router(client_errors_router, prefix="/api/client-errors", tags=["errors"])
 app.include_router(client_errors_admin, prefix="/api/admin/client-errors", tags=["errors"])

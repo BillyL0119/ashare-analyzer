@@ -1,6 +1,6 @@
 // "计算方法与数据来源" (/methodology): where the numbers come from and how the site's own figures are made.
 // Each section matches the code it describes (backend/routers/score.py, radar.py, market.py sentiment,
-// services/monte_carlo.py, routers/backtest.py, similar.py, services/move_reasons.py, services/daily_events.py,
+// services/monte_carlo.py, routers/backtest.py, rule_lab.py, similar.py, services/move_reasons.py, services/daily_events.py,
 // services/paper_engine.py). Update the text when the method changes.
 
 export const METHOD = {
@@ -38,6 +38,11 @@ export const METHOD = {
       ] },
       { h: '策略回测', body: [
         '用最多十年的真实价格，按固定的规则（均线交叉、RSI、MACD、布林带）模拟买卖：信号在收盘时出现，下一个交易日收盘成交。美股的规则读的是图上的收盘价（按拆股调整，不含分红），和 K 线图上画的线是同一种算法，所以买卖点能在 K 线图上对上；盈亏按把分红再投入的价格算。结果和"一直拿着不动"放在一起比，给出收益曲线、交易记录和最大回撤。A 股按 T+1 规则，手续费买入 0.03%、卖出 0.13%；美股和日股每次 0.1%，港股 0.2%。美股空仓时现金按国库券利率计息，也可以选做空（借券费按年化 1% 算）。美股页面下方还有同一条规则放到几百只标普 500 股票上的统计。过去的表现不代表未来。',
+      ] },
+      { h: '自己搭规则（回测页）', body: [
+        '在回测页选"自己搭规则"，可以从一张固定的条件表里选买入条件和卖出条件，每一侧最多 4 个，可以要求全部满足，也可以满足一个就行。表里有：均线的位置和交叉、RSI、MACD、布林带、N 日新高和新低、N 日涨跌幅、连涨和连跌；卖出一侧还有止损、止盈、从最高点回落和持有天数。每个条件都按当天的收盘价判断，在下一个交易日收盘成交；手续费、现金利息和含分红的盈亏，都和上面的固定规则一样。止损和止盈也按收盘价判断，所以价格跳空时，实际亏损会比设定的比例多。服务器只认这张表里的条件和范围内的数字，不运行任何人写的代码。',
+        '也可以用一句话描述规则，由 AI 转成表里的条件。AI 只做翻译：转出来的条件要过同一道检查；表里没有的内容（比如成交量）会明说没有转；句子里没有说、由 AI 补上的数字会标出来请你核对。AI 不评价规则，也不给买卖建议。',
+        '结果下面有三样东西，帮你判断它是不是碰巧。一是把这段时间从中间切开，两半各自从空仓开始再跑一次。二是这次访问里在这只股票上已经试了几条规则。三是（美股）把同一条规则放到几百只标普 500 股票的最近五年上，样本和均线统计相同，偏向活下来的公司。在一只股票上多试几条规则，总能找到一条好看的，这不等于找到了规律。',
       ] },
       { h: '相似走势', body: [
         '用同行业公司的每日收益率和这只股票做皮尔逊相关系数，按相关程度从高到低排序。相关性高只说明过去走势像，不说明将来也会一起涨跌。',
@@ -105,6 +110,11 @@ export const METHOD = {
       ] },
       { h: 'Strategy back-tests', body: [
         'Fixed rules (moving-average cross, RSI, MACD, Bollinger bands) are traded on up to ten years of real prices: a signal appears at a close and is traded at the next day’s close. For US stocks a rule reads the quoted closes (adjusted for splits, not for dividends) with the same maths as the lines on the K-line chart, so its trades can be found on that chart; the money is counted on prices with dividends reinvested. The result is shown next to simply holding the stock, with an equity curve, the trades and the maximum drawdown. A-shares follow T+1 with fees of 0.03% to buy and 0.13% to sell; US and Japanese stocks pay 0.1% each way, Hong Kong 0.2%. For US stocks, cash earns the Treasury bill rate while out of the market, and a short side can be switched on (borrowing fee 1% a year). Under the US page the same rule is counted over several hundred S&P 500 stocks. Past results do not predict the future.',
+      ] },
+      { h: 'Build your own rule (back-test page)', body: [
+        'Under "Build your own" on the back-test page, a rule is put together from a fixed list of conditions: up to four on the buy side and four on the sell side, where either all of them or any one of them must hold. The list has the position and the crossing of moving averages, RSI, MACD, Bollinger bands, N-day highs and lows, the change over N days and runs of up or down days; the sell side also has a stop, a target, a fall from the highest close since the buy, and a number of days held. Every condition is read from a day’s close and traded at the next day’s close, with the fees, the cash interest and the dividends of the fixed rules above. Stops and targets are read at the close too, so on a gap the loss taken is larger than the percentage set. The server accepts only the conditions on this list with numbers inside their ranges; it runs no code written by a visitor.',
+        'A rule can also be described in one sentence, which AI turns into conditions from the list. The AI only translates: its conditions pass the same check, anything the list does not have (trading volume, for example) is reported as left out, and numbers the sentence did not give are marked for you to check. It does not judge the rule or give advice.',
+        'Three things under the result help to tell skill from chance. The window is cut in the middle and the rule is run again on each half, starting each with no position. The page counts how many rules have been tried on this stock in this visit. And for US stocks the same rule is run on several hundred S&P 500 stocks over the last five years, the sample of the moving-average figures, which leans towards companies that survived. Try enough rules on one stock and one of them will look good; that is not the same as finding a pattern.',
       ] },
       { h: 'Similar trends', body: [
         'Companies in the same industry are ranked by the Pearson correlation of their daily returns with this stock’s. A high correlation means the prices moved alike in the past, not that they will in future.',

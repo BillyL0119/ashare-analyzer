@@ -47,6 +47,9 @@ RATE_RULES = [
     ("/api/classes",         "POST", 120, 60),
     ("/api/moves",           "POST", 30, 60),    # AI explanation of a price move
     ("/api/us/chart-story",  "POST", 30, 60),    # AI telling of a stretch of the K-line chart
+    ("/api/rules/from-text", "POST", 20, 60),    # a sentence turned into back-test conditions by AI
+    ("/api/rules/many",      "POST", 30, 60),    # a built rule on every S&P 500 stock: CPU work per call
+    ("/api/rules",           "POST", 60, 60),    # a built rule on one stock
     ("/api/comments",        "POST", 60, 3600),
     ("/api/export",          "*",    20, 60),    # PDF/Excel generation is CPU heavy
     ("/api/backtest",        "*",    40, 60),
@@ -73,6 +76,9 @@ GLOBAL_RULES = [
     ("/api/moves",                  "POST", 60, 60),
     ("/api/us/chart-story",         "POST", 60, 60),
     ("/api/us/chart-story",         "POST", 3000, 86400),
+    ("/api/rules/from-text",        "POST", 40, 60),
+    ("/api/rules/from-text",        "POST", 2000, 86400),
+    ("/api/rules/many",             "POST", 120, 60),
     ("/api/export",                 "*",    40, 60),
 ]
 
