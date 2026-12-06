@@ -35,7 +35,7 @@ FALL_WORTH_TELLING = -3.0       # the deepest fall on the way is told from this 
 BUSY_TIMES = 2.0                # the busiest day is told when it traded this many times the stretch's average
 MAX_CROSSES = 4
 MAX_EARNINGS = 4
-V = "v3"                        # raise when the facts or the prompt change: answers kept under an older one are not used
+V = "v4"                        # raise when the facts or the prompt change: answers kept under an older one are not used
 
 
 class NoHistory(Exception):
@@ -495,7 +495,8 @@ SYSTEM = (
     "say the move was the stock's own. When nothing is on record, say the records here show no reason; never "
     "guess one. When the facts say that a kind of record begins after that day or could not be found, that is not "
     "the same as nothing having happened: never write that there was no headline or no filing that day; say the "
-    "records kept here cannot show it, or leave it out.\n"
+    "records kept here cannot show it, or leave it out. Speak of what is or is not on record only for a day you "
+    "tell about: never carry a remark about one day's records into the sentence about another day.\n"
     "3. One sentence: a general idea that this stretch illustrates, chosen to fit its biggest feature. State it "
     "as a general idea, not as a forecast for this stock. It must be true of this stretch (never call a fall a "
     "gain, or a gain a fall), and it must not say or hint at what caused a move. For example: a single stock can "
