@@ -106,3 +106,45 @@ def test_price_history_keeps_the_longest_answer(monkeypatch):
     assert len(price_history.closes("us", "X", 2500)["dates"]) == 900 and calls == [300, 2000]    # it has no more to give
     with pytest.raises(price_history.NoHistory):
         price_history.closes("xx", "X", 100)
+
+
+def test_us_rules_read_the_quoted_closes(world, monkeypatch):
+    plain = backtest.backtest("AAPL", "ma", "5y", 5, 20, "us", 0)
+    assert plain["signal_prices"] == "same"                               # this feed has one series
+    n = 2600
+    dates = _days(n)
+    paid = [50 * 1.0004 ** i for i in range(n)]                           # with dividends: a steady rise, never a cross
+    quoted = [50 + 20 * math.sin(i / 90.0) for i in range(n)]             # what the chart shows: waves
+
+    def both(market, code, bars):
+        return {"dates": dates[-bars:], "closes": paid[-bars:], "signal_closes": quoted[-bars:], "source": "test", "total_return": True}
+    monkeypatch.setattr(price_history, "closes", both)
+    monkeypatch.setattr(backtest, "_cache", {})
+    r = backtest.backtest("KO", "ma", "5y", 5, 20, "us", 0)
+    assert r["signal_prices"] == "quoted" and r["total_trades"] >= 2      # the waves trade (two full waves in five years);
+    monkeypatch.setattr(price_history, "closes", lambda m, c, b: {k: v for k, v in both(m, c, b).items() if k != "signal_closes"})
+    monkeypatch.setattr(backtest, "_cache", {})
+    assert backtest.backtest("KO", "ma", "5y", 5, 20, "us", 0)["total_trades"] == 0     # the rising series alone would not
+    monkeypatch.setattr(price_history, "closes", both)
+    monkeypatch.setattr(backtest, "_cache", {})
+    assert all(t["pnl"] > 0 for t in r["trades"])                         # and every holding earned on the rising prices
+    at = dict(zip(dates, zip(paid, quoted)))
+    for t in r["trades"] + ([r["open_trade"]] if r["open_trade"] else []):    # a trade shows the prices of its two days as quoted
+        assert t["buy_quote"] == round(at[t["buy_date"]][1], 4) and t["buy_price"] == round(at[t["buy_date"]][0], 4)
+        if "sell_date" in t:
+            assert t["sell_quote"] == round(at[t["sell_date"]][1], 4)
+    assert all("buy_quote" not in t for t in plain["trades"])             # one series: its own prices are the quoted ones
+    for strategy in ("rsi", "macd", "boll"):
+        assert backtest.backtest("KO", strategy, "5y", 5, 20, "us", 0)["signal_prices"] == "quoted"
+    grid = backtest.ma_grid("KO", "5y", "us")
+    assert max(c["trades"] for c in grid["cells"]) >= 2
+
+
+def test_price_history_cuts_the_quoted_closes_with_the_rest(monkeypatch):
+    def loader(code, bars):
+        return {"dates": [f"d{i:04d}" for i in range(500)], "closes": [float(i + 1) for i in range(500)],
+                "signal_closes": [float(i) for i in range(500)], "source": "t", "total_return": True}
+    monkeypatch.setattr(price_history, "_cache", {})
+    monkeypatch.setitem(price_history._LOADERS, "us", loader)
+    a = price_history.closes("us", "X", 100)
+    assert len(a["signal_closes"]) == len(a["closes"]) == 100 and a["signal_closes"][-1] == 499.0 and a["closes"][-1] == 500.0

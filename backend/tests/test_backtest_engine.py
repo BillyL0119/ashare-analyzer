@@ -113,3 +113,69 @@ def test_vector_crossover_matches_the_share_by_share_engine():
         assert abs(quick["max_drawdown"] - slow_run["max_drawdown"]) < 0.15
         assert abs(quick["hold_return"] - slow_run["hold_return"]) < 0.01
         assert abs(quick["time_in_market"] - slow_run["time_in_market"]) < 0.2
+
+
+# ── The indicators are the ones the K-line view draws (frontend/src/components/quotepage/kline.js) ──
+
+def test_rsi_is_wilders():
+    # The same closes and expectations as kline.test.js, so the chart's line and the back-test's rule cannot drift apart
+    closes = [44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.10, 45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28, 46.28,
+              46.00, 46.03, 46.41, 46.22, 45.64]
+    r = be.rsi_series(closes)
+    assert np.isnan(r[13]) and abs(r[14] - 70.46) < 0.01 and abs(r[15] - 66.25) < 0.01 and abs(r[16] - 66.48) < 0.01
+    d = np.diff(closes[:15])
+    assert abs(r[14] - (100 - 100 / (1 + d[d > 0].sum() / -d[d < 0].sum()))) < 1e-9          # straight from the definition
+    assert be.rsi_series(list(range(10, 40)))[-1] == 100.0 and be.rsi_series(list(range(100, 70, -1)))[-1] == 0.0
+    assert be.rsi_series([5.0] * 30)[-1] == 50.0 and np.isnan(be.rsi_series([1, 2, 3])).all()
+
+
+def test_rsi_rule_buys_under_30_and_sells_over_70():
+    closes = [100.0] * 15 + [99.0, 98.0, 97.0, 96.0, 95.0] + [96.0 + 1.5 * i for i in range(30)]
+    r, sig = be.rsi_series(closes), be.sig_rsi(closes)
+    buys, sells = [i for i, s in enumerate(sig) if s == 1], [i for i, s in enumerate(sig) if s == -1]
+    assert buys and all(r[i] < 30 <= r[i - 1] for i in buys)
+    assert sells and all(r[i] > 70 >= r[i - 1] for i in sells)
+    assert buys[0] < sells[0]
+    assert sum(1 for i in range(15, len(closes)) if r[i] < 30 <= r[i - 1]) == len(buys)       # every crossing, nothing else
+
+
+def test_bollinger_bands_use_twenty_closes():
+    closes = [100.0] * 19 + [90.0] + [100.0] * 5
+    sig = be.sig_boll(closes)
+    # day 19: the 20 closes are 19 x 100 and one 90 -> mean 99.5, deviation 2.18, lower band 95.14: a close of 90 is under it
+    assert sig[19] == 1 and sig[:19] == [0] * 19
+    win = np.array(closes[1:21])                                  # day 20 looks at days 1..20 only
+    assert sig[20] == (-1 if closes[20] >= win.mean() + 2 * win.std() else 0)
+    assert be.sig_boll([50.0] * 40) == [1] * 0 + [0] * 19 + [1] * 21     # no width: every close sits on both bands, the buy comes first
+
+
+def test_macd_rule_matches_its_lines():
+    rng = np.random.default_rng(5)
+    closes = list(60 * np.exp(np.cumsum(rng.standard_normal(400) * 0.02)))
+    line = np.array(be.ema(closes, 12)) - np.array(be.ema(closes, 26))
+    signal = np.array(be.ema(list(line), 9))
+    sig = be.sig_macd(closes)
+    for i in range(1, 400):
+        want = 1 if line[i] > signal[i] and line[i - 1] <= signal[i - 1] else -1 if line[i] < signal[i] and line[i - 1] >= signal[i - 1] else 0
+        assert sig[i] == want
+
+
+def test_a_rule_reads_the_quoted_closes_and_the_money_earns_the_total_return():
+    n = 400
+    dates = [f"d{i:04d}" for i in range(n)]
+    quoted = [100.0 - 0.1 * i for i in range(200)] + [80.0 + 0.2 * i for i in range(200)]     # falls, then rises: one cross up
+    paid = [100.0 * 1.001 ** i for i in range(n)]                                              # with dividends it only rises
+    own = be.run_ma(dates, paid, 5, 20, False, start=60)
+    assert own["total_trades"] == 0 and own["time_in_market"] == 100.0                         # read from itself: always invested
+    r = be.run_ma(dates, paid, 5, 20, False, start=60, signal_closes=quoted)
+    cross = next(i for i, s in enumerate(be.sig_ma(quoted, 5, 20)) if s == 1)
+    assert r["open_trade"] == {"side": "long", "buy_date": dates[cross + 1], "buy_price": round(paid[cross + 1], 4)}
+    assert r["open_position"] and r["total_trades"] == 0
+    assert r["time_in_market"] == round((n - cross - 1) / (n - 60) * 100, 1)
+    assert abs(r["total_return"] - ((paid[-1] / paid[cross + 1]) / 1.001 - 1) * 100) < 0.05    # earned on the total-return price
+    quick = be.fast_ma(paid, 5, 20, 60, be.FEES["us"], None, signal_closes=quoted)
+    assert abs(quick["total_return"] - r["total_return"]) < 0.05 and abs(quick["time_in_market"] - r["time_in_market"]) < 0.2
+    grid = be.ma_grid(dates, paid, False, start=201, signal_closes=quoted)
+    assert grid["cells"] and all(c["trades"] == 0 for c in grid["cells"])                      # the grid passes the quoted closes on
+    flat = be.run(dates, paid, [0] * n, False)
+    assert flat["open_trade"] is None

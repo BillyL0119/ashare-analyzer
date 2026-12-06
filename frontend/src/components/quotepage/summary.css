@@ -73,14 +73,24 @@
 /* switched off: hollow swatch, quiet words */
 .qs-k-ma button[aria-pressed="false"] .sw { height: 7px; background: transparent; border: 1.5px solid var(--text-muted); }
 .qs-k-ma button[aria-pressed="false"] .n, .qs-k-ma button[aria-pressed="false"] .v { color: var(--text-muted); }
-.qs-k-pane { position: absolute; left: 6px; font-size: 11px; color: var(--text-muted); pointer-events: none; }
+.qs-k-pane { position: absolute; left: 6px; font-size: 11px; line-height: 13px; color: var(--text-muted); pointer-events: none; }
 /* Indicators: the same switches as the averages, one row lower. With MACD or RSI chosen the chart grows by the
    height of that pane (KLineView.jsx: PANE_H + GAP), so the candles keep their room. */
 .qs-k-ma.qs-k-ind { margin-top: -6px; }
 .qs-k-ma .v i { margin-right: 4px; font-style: normal; color: var(--text-muted); }
 .qs-k-ma .sw.dash { height: 0; border-top: 2px dashed var(--c); border-radius: 0; background: none; }
-.qs-chart.is-k.has-pane { height: 538px; }
-@media (max-width: 520px) { .qs-chart.is-k.has-pane { height: 478px; } }
+/* Back-test marks: the choice of rule at the end of the indicator row, and its result under the chart */
+.qs-k-marks { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; padding: 3px 6px; font-size: 12.5px; color: var(--text-secondary); white-space: nowrap; }
+.qs-k-marks select {
+  height: 28px; padding: 0 6px; border: 1px solid var(--border-glow); border-radius: 6px; background: var(--bg-secondary);
+  font: inherit; font-size: 12.5px; color: var(--text-primary); cursor: pointer;
+}
+.qs-k-marks select:disabled { cursor: default; }
+.qs-k-marks select:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+.qs-k-tested { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.qs-k-tested .qp-link { font-size: 13px; }
+.qs-chart.is-k.has-pane { height: 540px; }
+@media (max-width: 520px) { .qs-chart.is-k.has-pane { height: 480px; } }
 
 /* Key statistics: two label/value columns that fold to one when the card itself is narrow */
 .qs-stats { container-type: inline-size; }

@@ -3,7 +3,8 @@ Evidence from hundreds of stocks for the two learning tools, so nobody has to ju
 
 One stock's back-test is an anecdote. This module runs the same rules on every S&P 500 company the factor lab has
 ten years of prices for (today's members plus past members that are still listed; total-return prices, dividends
-reinvested) and keeps the summary in data/strategy_evidence.json:
+reinvested) and keeps the summary in data/strategy_evidence.json. As on the back-test page, the crossover reads
+its averages from the quoted closes (what a chart shows) and the money is counted on the total-return prices:
 
   moving-average crossover   each of the four window pairs the page offers, over the last five years and over the
       whole history: how many stocks the rule beat buying and holding on, by how much it trailed or led in the
@@ -40,7 +41,8 @@ SECTORS = os.path.join(os.path.dirname(__file__), "..", "data", "us_gics_sectors
 MAX_AGE = 7 * 86400
 WARM = max(s for _, s in be.MA_PRESETS) + 5
 MAX_GAPS = 5                       # missing days tolerated in a stock's window (filled with the last price)
-VERSION = 2                        # the file's layout; an older file is rebuilt, and hidden until it is
+VERSION = 3                        # the file's layout or method; an older file is rebuilt, and hidden until it is
+#                                    3 (2026-12-05): the crossover reads the quoted closes, not the total-return ones
 NOT_STOCKS = {"CCZ"}               # in the price cache but not a company's shares (a Comcast exchangeable note)
 # Two share classes of one company move as one: that is an identity, not a pair to trade.
 SAME_COMPANY = [{"GOOG", "GOOGL"}, {"BRK.A", "BRK.B"}, {"NWS", "NWSA"}, {"FOX", "FOXA"}, {"DISCA", "DISCK"}, {"UA", "UAA"},
@@ -67,13 +69,17 @@ def _r(x, d=1):
     return None if x is None or not np.isfinite(x) else round(float(x), d)
 
 
-def build_ma(dates: list, symbols: list, closes: np.ndarray, cash_daily: list, skip=("SPY", *NOT_STOCKS)) -> dict:
+def build_ma(dates: list, symbols: list, closes: np.ndarray, cash_daily: list, skip=("SPY", *NOT_STOCKS),
+             prices: np.ndarray = None) -> dict:
+    """`prices`: the quoted closes of the same days and stocks (no dividends), which the averages are read from;
+    without them the rule reads `closes`."""
     out = {"presets": [f"{f}/{s}" for f, s in be.MA_PRESETS], "windows": {}, "stocks": {}}
     for name, bars in (("5y", 1260), ("all", None)):
         rows = len(dates) if bars is None else min(len(dates), bars + WARM)
         if rows < WARM + 252:
             continue
         seg, cash = closes[-rows:], cash_daily[-rows:]
+        quoted = prices[-rows:] if prices is not None else None
         table = {p: [] for p in out["presets"]}
         for j, sym in enumerate(symbols):
             if sym in skip:
@@ -81,9 +87,12 @@ def build_ma(dates: list, symbols: list, closes: np.ndarray, cash_daily: list, s
             col = _filled(seg[:, j])
             if col is None:
                 continue
+            seen = _filled(quoted[:, j]) if quoted is not None else None
+            if quoted is not None and seen is None:
+                continue
             row = []
             for (fast, slow), p in zip(be.MA_PRESETS, out["presets"]):
-                m = be.fast_ma(col, fast, slow, WARM, be.FEES["us"], cash)
+                m = be.fast_ma(col, fast, slow, WARM, be.FEES["us"], cash, signal_closes=seen)
                 table[p].append((m["total_return"], m["hold_return"], m["max_drawdown"], m["hold_max_drawdown"], m["time_in_market"]))
                 row.append([_r(m["total_return"]), _r(m["hold_return"]), _r(m["max_drawdown"]), _r(m["hold_max_drawdown"])])
             out["stocks"].setdefault(sym, {})[name] = row
@@ -233,7 +242,8 @@ def build(world: dict, sectors: dict) -> dict:
         "universe": {"priced": len(symbols) - 1, "today": sum(1 for s in symbols if s in today),
                      "past_members": sum(1 for s in symbols if s not in today and s != "SPY"), "first_date": dates[0]},
         "cash_rate": rates.average_annual(dates) if any(cash) else None,
-        "ma": build_ma(dates, symbols, closes, cash),
+        "ma": build_ma(dates, symbols, closes, cash, prices=world.get("prices")),
+        "signal_prices": "quoted" if world.get("prices") is not None else "same",
         "pairs": build_pairs(dates, symbols, closes, sectors, cash if any(cash) else None),
     }
 

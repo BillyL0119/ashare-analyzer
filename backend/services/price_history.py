@@ -11,6 +11,9 @@ on the same prices.
 
 closes(market, code, bars) -> {"dates": [...], "closes": [...], "source": str, "total_return": bool}, oldest first,
 at most `bars` days. Raises NoHistory when a stock has nothing. The longest answer per stock is kept for an hour.
+US answers from Nasdaq also carry "signal_closes": the quoted closes of the same days (adjusted for splits only),
+which is what a chart shows and what a trading rule is read from (services/backtest_engine.py); the money is
+counted on "closes". The other markets have one series for both.
 Imports of the heavy A-share module happen inside the function, so the US side also runs on a dev machine.
 """
 import logging
@@ -43,6 +46,7 @@ def _us(code: str, bars: int) -> dict:
             log.warning("dividends for %s failed: %s", code, e)
             divs = []
         return {"dates": dates, "closes": [float(x) for x in reinvest(dates, col, divs)],
+                "signal_closes": [float(x) for x in col],
                 "source": "Nasdaq daily bars, dividends reinvested", "total_return": True}
     from routers.us_stocks import _tencent_history
     candles = [c for c in _tencent_history(code, 1340 * 365 // 252) if c.get("close")]
@@ -110,4 +114,7 @@ def closes(market: str, code: str, bars: int) -> dict:
 
 
 def _cut(data: dict, bars: int) -> dict:
-    return {**data, "dates": data["dates"][-bars:], "closes": data["closes"][-bars:]}
+    out = {**data, "dates": data["dates"][-bars:], "closes": data["closes"][-bars:]}
+    if data.get("signal_closes"):
+        out["signal_closes"] = data["signal_closes"][-bars:]
+    return out

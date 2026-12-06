@@ -11,8 +11,11 @@ Query params:
 Returns the equity curve, the trades, key figures, the same money in the benchmark index, and the same money simply
 buying the stock on day one and holding it. The simulation's rules (next-day trading, fees, T+1, warm-up, interest
 on idle cash, the short side) are in services/backtest_engine.py; prices come from services/price_history.py
-(US: ten years with dividends reinvested). /ma-grid runs the crossover for a grid of window pairs and the
-first-half / second-half experiment.
+(US: ten years with dividends reinvested). For US stocks the rule reads the quoted closes (what the K-line chart
+draws) and the money is counted on the prices with dividends: "signal_prices" in the answer says which ("quoted",
+or "same" where there is one series), and each trade then also carries the quoted closes of its two days
+("buy_quote", "sell_quote"). /ma-grid runs the crossover for a grid of window pairs and the first-half /
+second-half experiment.
 Fees: A-shares buy 0.03% sell 0.13% (funds 0.03%: no stamp duty), US and Japan 0.1% each side, Hong Kong 0.2%.
 US cash earns the 3-month Treasury bill rate (services/rates.py); elsewhere idle cash earns nothing.
 Cache: 1 hour per request.
@@ -58,6 +61,24 @@ def _load(symbol: str, market: str, bars: int):
     except price_history.NoHistory:
         raise HTTPException(status_code=404, detail="No price history found for this symbol")
     return d["dates"], d["closes"], bool(d.get("fund")), d
+
+
+def _seen(src: dict, closes: list):
+    """The closes a rule is read from: the quoted ones when the feed has them for the same days, else None (the
+    engine then reads the series the money is counted on)."""
+    quoted = src.get("signal_closes")
+    return quoted if quoted and len(quoted) == len(closes) else None
+
+
+def _add_quotes(result: dict, quoted: dict) -> None:
+    """Each trade's prices as the stock was quoted on its two days ("buy_quote", "sell_quote"). The engine's own
+    "buy_price" and "sell_price" are on the series with dividends reinvested, which starts at the quoted price and
+    drifts above it year by year, so they are not prices anyone saw. The money (pnl, pnl_pct) stays the engine's:
+    a trade's return includes the dividends paid while it was open."""
+    for t in result["trades"] + ([result["open_trade"]] if result.get("open_trade") else []):
+        t["buy_quote"] = round(quoted[t["buy_date"]], 4)
+        if t.get("sell_date"):
+            t["sell_quote"] = round(quoted[t["sell_date"]], 4)
 
 
 def _window(n_loaded: int, limit: int, warm: int = 0) -> int:
@@ -116,12 +137,13 @@ def ma_grid(symbol: str, period: str = Query("5y"), market: str = Query(None)):
         return _cache[key][1]
     limit = PERIODS[period]
     try:
-        dates, closes, fund, _ = _load(symbol, mk, limit + max(be.GRID_SLOW) + 5)
+        dates, closes, fund, src = _load(symbol, mk, limit + max(be.GRID_SLOW) + 5)
         if len(closes) < 120:
             raise HTTPException(status_code=400, detail="Insufficient price data for backtest")
         st = _settings(mk, fund, dates, False)
         st.pop("allow_short")
-        result = be.ma_grid(dates, closes, mk == "cn", fund, _window(len(closes), limit, max(be.GRID_SLOW) + 1), **st)
+        result = be.ma_grid(dates, closes, mk == "cn", fund, _window(len(closes), limit, max(be.GRID_SLOW) + 1),
+                            signal_closes=_seen(src, closes), **st)
         result.update({"symbol": symbol, "market": mk, "period": period, "is_cn": mk == "cn", "fast_windows": list(be.GRID_FAST),
                        "slow_windows": list(be.GRID_SLOW)})
         _cache[key] = (now, result)
@@ -176,10 +198,13 @@ def backtest(
         pool.shutdown(wait=False)
         st = _settings(mk, fund, dates, short)
 
+        seen = _seen(src, closes)
         if strategy == "ma":
-            result = be.run_ma(dates, closes, fast, slow, mk == "cn", fund, start, **st)
+            result = be.run_ma(dates, closes, fast, slow, mk == "cn", fund, start, signal_closes=seen, **st)
         else:
-            result = be.run(dates, closes, be.SIGNALS[strategy](closes), mk == "cn", fund, start, **st)
+            result = be.run(dates, closes, be.SIGNALS[strategy](seen or closes), mk == "cn", fund, start, **st)
+        if seen:
+            _add_quotes(result, dict(zip(dates, seen)))
         dates, closes = dates[start:], closes[start:]
 
         # ── Benchmark ────────────────────────────────────────────────────────
@@ -211,6 +236,7 @@ def backtest(
             "cash_rate": rates.average_annual(dates) if st["cash_daily"] is not None else None,
             "borrow_pct": be.BORROW_ANNUAL * 100 if short else None,
             "total_return_prices": bool(src.get("total_return")),
+            "signal_prices": "quoted" if seen else "same",
             "source": src.get("source"),
         })
 

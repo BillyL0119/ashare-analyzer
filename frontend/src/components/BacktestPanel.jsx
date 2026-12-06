@@ -8,6 +8,8 @@ import useCompareStore from '../store/compareStore'
 import MaGrid from './backtest/MaGrid'
 import MaEvidence from './backtest/MaEvidence'
 import { CUR } from '../utils/markets'
+import useChartChoice from './quotepage/chartChoice'
+import { parseRule } from './quotepage/marks'
 
 const ACCENT = '#4f86f7'
 const ACCENT2 = '#7f77c2'
@@ -147,6 +149,10 @@ function TradeTable({ trades, isCN }) {
   const paged = trades.slice(page * PAGE, (page + 1) * PAGE)
   const total = Math.ceil(trades.length / PAGE)
   const hasShort = trades.some((t) => t.side === 'short')
+  // US trades carry the closes as they were quoted on the two days; the engine's own prices are on the series with
+  // dividends reinvested, which no chart shows. The money columns stay the engine's.
+  const quoted = trades.some((t) => t.buy_quote != null)
+  const price = (q, own) => (q == null ? own : q >= 1 ? q.toFixed(2) : q.toFixed(4))
 
   if (!trades.length) return (
     <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)', fontSize: 12 }}>
@@ -182,9 +188,9 @@ function TradeTable({ trades, isCN }) {
                 <tr key={i} style={{ borderTop: '1px solid rgba(79,134,247,0.06)' }}>
                   {hasShort && <td style={{ padding: '6px 10px', color: 'var(--text-secondary)' }}>{t.side === 'short' ? (isCN ? '做空' : 'Short') : (isCN ? '做多' : 'Long')}</td>}
                   <td style={{ padding: '6px 10px', color: 'var(--text-muted)' }}>{t.buy_date}</td>
-                  <td style={{ padding: '6px 10px', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{t.buy_price}</td>
+                  <td style={{ padding: '6px 10px', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{price(t.buy_quote, t.buy_price)}</td>
                   <td style={{ padding: '6px 10px', color: 'var(--text-muted)' }}>{t.sell_date}</td>
-                  <td style={{ padding: '6px 10px', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{t.sell_price}</td>
+                  <td style={{ padding: '6px 10px', color: 'var(--text-primary)', fontFamily: 'monospace' }}>{price(t.sell_quote, t.sell_price)}</td>
                   <td style={{ padding: '6px 10px', color, fontFamily: 'monospace', fontWeight: 600 }}>
                     {t.pnl >= 0 ? '+' : ''}{t.pnl.toLocaleString()}
                   </td>
@@ -197,6 +203,13 @@ function TradeTable({ trades, isCN }) {
           </tbody>
         </table>
       </div>
+      {quoted && (
+        <p style={{ margin: '10px 0 0', fontSize: 12, lineHeight: 1.6, color: 'var(--text-muted)' }}>
+          {isCN
+            ? '两个价格是当天的收盘价，和 K 线图上的一致。盈亏和收益率还算上了持有期间的分红和手续费，所以和只按这两个价格算出来的不完全一样。'
+            : 'The two prices are the closes of those days, the same as on the K-line chart. P&L and return also count the fees and the dividends paid while the trade was open, so they are not exactly what the two prices alone would give.'}
+        </p>
+      )}
       {total > 1 && (
         <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginTop: 10 }}>
           {Array.from({ length: total }, (_, i) => (
@@ -217,9 +230,14 @@ export default function BacktestPanel({ stocks }) {
   const lang = useLangStore((s) => s.lang)
   const isCN = lang === 'zh'
 
-  const [strategy, setStrategy] = useState('ma')
-  const [period, setPeriod] = useState('1y')
-  const [ma, setMa] = useState(MA_PRESETS[0])
+  const market = useCompareStore((st) => st.market)
+  const us = market === 'us'
+  // A rule whose trades the reader has marked on the K-line (US quote page) is the one this tab opens on, over the
+  // same ten years, so the trade list here is the list of those marks.
+  const [marked] = useState(() => (us ? parseRule(useChartChoice.getState().marks) : null))
+  const [strategy, setStrategy] = useState(marked?.strategy || 'ma')
+  const [period, setPeriod] = useState(marked ? '10y' : '1y')
+  const [ma, setMa] = useState((marked?.strategy === 'ma' && MA_PRESETS.find(([f, sl]) => f === marked.fast && sl === marked.slow)) || MA_PRESETS[0])
   const [short, setShort] = useState(false)
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -227,8 +245,6 @@ export default function BacktestPanel({ stocks }) {
   const [activeStock, setActiveStock] = useState(null)
 
   const stock = activeStock || stocks?.[0]
-  const market = useCompareStore((st) => st.market)
-  const us = market === 'us'
 
   const run = useCallback(async () => {
     if (!stock) return
@@ -458,14 +474,18 @@ export default function BacktestPanel({ stocks }) {
             {(isCN ? [
               `实际检验的是 ${result.dates[0]} 到 ${result.dates[result.dates.length - 1]}（${result.dates.length} 个交易日）；之前的 ${result.warmup_days} 天只用来让指标先算出来。`,
               `信号在收盘后才知道，所以按第二天的收盘价成交。手续费：买 ${result.fee_pct?.[0]}%，卖 ${result.fee_pct?.[1]}%。${result.is_cn ? 'A股按T+1处理。' : ''}`,
-              result.total_return_prices ? '价格已把分红算进去（分红再投资），所以“一直拿着”的收益包含分红。' : '价格没有把分红加回去，“一直拿着”的收益略被低估。',
+              result.signal_prices === 'quoted'
+                ? '规则读的是图上的收盘价（按拆股调整，不含分红），所以买卖点和 K 线图上线交叉的位置一致；盈亏按把分红算进去的价格算（分红再投资），“一直拿着”的收益也包含分红。'
+                : result.total_return_prices ? '价格已把分红算进去（分红再投资），所以“一直拿着”的收益包含分红。' : '价格没有把分红加回去，“一直拿着”的收益略被低估。',
               result.cash_rate != null ? `空仓时现金按美国 3 个月国债利率计息（这段时间平均年化 ${result.cash_rate}%）。` : '空仓时现金不计利息（偏保守）。',
               ...(result.short ? [`做空的股票按年化 ${result.borrow_pct}% 付借券费；难借的股票实际会贵得多。`] : []),
               '回测是历史模拟，不代表未来收益。',
             ] : [
               `Tested from ${result.dates[0]} to ${result.dates[result.dates.length - 1]} (${result.dates.length} trading days); the ${result.warmup_days} days before that only let the indicators form.`,
               `A signal is known only after the close, so it trades at the next day’s close. Fees: ${result.fee_pct?.[0]}% to buy, ${result.fee_pct?.[1]}% to sell.${result.is_cn ? ' A-shares follow T+1.' : ''}`,
-              result.total_return_prices ? 'Prices include dividends (reinvested), so buy-and-hold’s return includes them.' : 'Prices do not add dividends back, so buy-and-hold is slightly understated.',
+              result.signal_prices === 'quoted'
+                ? 'The rule reads the quoted closes (adjusted for splits, not for dividends), so its trades sit where the lines cross on the K-line chart; the money is counted on prices with dividends reinvested, and so is buy-and-hold.'
+                : result.total_return_prices ? 'Prices include dividends (reinvested), so buy-and-hold’s return includes them.' : 'Prices do not add dividends back, so buy-and-hold is slightly understated.',
               result.cash_rate != null ? `Idle cash earns the 3-month US Treasury bill rate (${result.cash_rate}% a year on average over this period).` : 'Idle cash earns nothing here (the conservative side).',
               ...(result.short ? [`Shares sold short pay a borrowing fee of ${result.borrow_pct}% a year; hard-to-borrow shares cost far more.`] : []),
               'A back-test is a simulation of the past, not a promise about the future.',

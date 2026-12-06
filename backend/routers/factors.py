@@ -49,6 +49,9 @@ def _world() -> dict:
         dates, symbols, closes = fx.build_matrix(histories, dividends=divs)
         if not dates or len(symbols) < MIN_UNIVERSE:
             return None
+        # The same days and stocks without the dividends: the quoted closes a chart shows. The factor lab does not
+        # use them; the strategy evidence reads its trading rules from them (services/strategy_evidence.py).
+        prices = fx.build_matrix(histories)[2]
         today_set = set(today)
         past = [t for t in members if t not in today_set and not any(e is None for _, e in members[t])
                 and max(e for _, e in members[t]) > dates[0]]        # left the index during the price window
@@ -58,11 +61,11 @@ def _world() -> dict:
             j = col.get(t)
             return j is not None and any(fx.is_member(members[t], d) and closes[i, j] == closes[i, j]
                                          for i, d in enumerate(dates))
-        return {"dates": dates, "symbols": symbols, "closes": closes, "universe": len(today),
+        return {"dates": dates, "symbols": symbols, "closes": closes, "prices": prices, "universe": len(today),
                 "used": sum(1 for s in symbols if s in today_set), "today": today_set, "members": members,
                 "member_source": mem.get("source"), "last_change": mem.get("last_change"),
                 "past_members": len(past), "past_priced": sum(1 for t in past if priced_while_member(t))}
-    return nq.cached("factors_world2", 6 * 3600, build)
+    return nq.cached("factors_world3", 6 * 3600, build)
 
 
 def _need_world() -> dict:

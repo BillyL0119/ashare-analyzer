@@ -8,7 +8,7 @@ import './maGrid.css'
 const S = {
   zh: {
     title: (n) => `不只看这一只：同一条规则放到 ${n} 只标普 500 股票上`,
-    sub: '规则、手续费、现金利息都和上面一样，价格含分红。每一行是一组均线参数。',
+    sub: '规则、手续费、现金利息都和上面一样：均线读图上的收盘价，盈亏含分红。每一行是一组均线参数。',
     win: { '5y': (w) => `最近五年（${w.from} 到 ${w.to}）`, all: (w) => `全部历史（${w.from} 到 ${w.to}）` },
     cols: ['快线/慢线', '赢过“一直拿着”的股票', '中间那只股票差多少', '所有股票平均：规则 / 拿着', '最大回撤更浅的股票', '中间的最大回撤：规则 / 拿着', '持仓时间'],
     day: (p) => `${p.replace('/', ' / ')} 日`, pts: (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)} 个百分点`,
@@ -20,7 +20,7 @@ const S = {
   },
   en: {
     title: (n) => `Not just this stock: the same rule on ${n} S&P 500 companies`,
-    sub: 'The same rule, fees and cash interest as above; prices include dividends. Each row is one pair of windows.',
+    sub: 'The same rule, fees and cash interest as above: the averages are read from quoted closes, the returns include dividends. Each row is one pair of windows.',
     win: { '5y': (w) => `Last five years (${w.from} to ${w.to})`, all: (w) => `Whole history (${w.from} to ${w.to})` },
     cols: ['Fast / slow', 'Stocks where it beat holding', 'The middle stock’s gap', 'Average of all stocks: rule / hold', 'Stocks with a shallower worst drop', 'Middle worst drop: rule / hold', 'Time invested'],
     day: (p) => `${p.replace('/', ' / ')} days`, pts: (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)} pts`,

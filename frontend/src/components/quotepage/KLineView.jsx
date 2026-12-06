@@ -8,6 +8,8 @@ import useQuoteApi from './useQuoteApi'
 import { DASH, fmtCompact, fmtDate, fmtPrice, fmtShortDate, fmtSigned, fmtSignedPct, isNum, changeColor } from './format'
 import { MA_PERIODS, boll, macd, rsi, sma, visibleWindow, withLiveBar } from './kline'
 import { LINE_WIDTH, priceDigits } from './klineLook'
+import { RULES, parseRule, ruleUrl, tradeMarks } from './marks'
+import useCompareStore from '../../store/compareStore'
 import summaryStrings, { fill } from './summaryStrings'
 
 // The K-line (candlestick) view of the summary chart: candles, five moving averages, volume underneath.
@@ -25,7 +27,7 @@ const SLIDER = { bottom: 4, height: 18 }
 const FOOT = 48                  // under the lowest pane: the dates and the slider
 const VOLUME_H = 64
 const PANE_H = 84                // with a pane the chart is PANE_H + GAP taller (summary.css: .has-pane)
-const GAP = 14
+const GAP = 16                   // between panes: the name of the pane below is written in it
 const RIGHT = 56
 const paneLayout = (pane) => {
   const ind = pane ? { bottom: FOOT, height: PANE_H } : null
@@ -57,7 +59,7 @@ function paneSeries(pane, ind, at, colors) {
   return [{ ...line('rsi', ind, colors.ink), markLine: guide([70, 30], { type: 'dashed', color: colors.guide, width: 1 }) }]
 }
 
-function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors }) {
+function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades }) {
   const light = theme === 'light'
   const up = riseColor('us')
   const down = fallColor('us')
@@ -141,6 +143,13 @@ function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, 
         showSymbol: false, symbol: 'none', smooth: false, connectNulls: false, silent: true, z: 2,
         lineStyle: { width: 1, type: [5, 4], color: colors.band }, itemStyle: { color: colors.band }, emphasis: { disabled: true },
       })),
+      // Back-test trades: a filled triangle under the candle of a buy, a hollow one over the candle of a sell.
+      // Shape and place carry the meaning; green and red stay with the candles.
+      ...[['buys', 0, 11, colors.mark, colors.mark], ['sells', 180, -11, colors.card, colors.mark]].map(([id, turn, shift, inside, outline]) => ({
+        id, type: 'scatter', xAxisIndex: 0, yAxisIndex: 0, data: trades ? trades[id] : [],
+        symbol: 'triangle', symbolSize: 10, symbolRotate: turn, symbolOffset: [0, shift], silent: true, z: 6,
+        itemStyle: { color: inside, borderColor: outline, borderWidth: 1.5, opacity: 1 }, emphasis: { disabled: true },
+      })),
       {
         id: 'vol', type: 'bar', xAxisIndex: 1, yAxisIndex: 1, silent: true, barMaxWidth: 18,
         data: rows.map((r) => ({ value: r[5], itemStyle: { color: r[4] >= r[1] ? up : down, opacity: 0.55 } })),
@@ -162,8 +171,8 @@ export default function KLineView({ code, lang, live, interval }) {
   const theme = useThemeStore((s) => s.theme)
   const k = useQuoteApi(`/api/us/quote/${code}/kline?interval=${interval}`, { ttl: 10 * 60_000 })
   const [hover, setHover] = useState(null)
-  // Last candle in view when the reader has moved away from the newest one; null while the newest is in view
-  const [edge, setEdge] = useState(null)
+  // The candles in view, [first, last], once the chart is drawn
+  const [span, setSpan] = useState(null)
   // Averages the reader switched off stay off for the visit (the next ticker, the next candle length)
   const hiddenMa = useChartChoice((s) => s.hiddenMa)
   const toggle = useChartChoice((s) => s.toggleMa)
@@ -172,6 +181,12 @@ export default function KLineView({ code, lang, live, interval }) {
   const pane = useChartChoice((s) => s.pane)
   const toggleBoll = useChartChoice((s) => s.toggleBoll)
   const togglePane = useChartChoice((s) => s.togglePane)
+  const rule = useChartChoice((s) => s.marks)
+  const setMarks = useChartChoice((s) => s.setMarks)
+  const openView = useCompareStore((s) => s.setViewMode)
+  // The rule is read from daily closes, so its trades are marked on the daily candles only
+  const daily = interval === '1d'
+  const bt = useQuoteApi(rule && daily ? ruleUrl(code, rule) : null, { ttl: 10 * 60_000 })
   const chartRef = useRef(null)
   const zoom = useRef(null)            // the window the reader is looking at: { from, to, len }
 
@@ -193,15 +208,20 @@ export default function KLineView({ code, lang, live, interval }) {
     void theme // colours are re-read when the theme changes
     const ma = maLineColors()
     // guide: the axis text colour at 60%, mixed here because a line's opacity would also fade its label
-    return { ma, band: ma[20], ink: THEME.dif, slow: ma[200], guide: theme === 'light' ? 'rgba(58, 79, 118, 0.6)' : 'rgba(174, 187, 209, 0.6)' }
+    return {
+      ma, band: ma[20], ink: THEME.dif, slow: ma[200], guide: theme === 'light' ? 'rgba(58, 79, 118, 0.6)' : 'rgba(174, 187, 209, 0.6)',
+      mark: theme === 'light' ? '#0a1f44' : '#f2f6fd', card: theme === 'light' ? '#ffffff' : '#141e31',
+    }
   }, [theme])
   const lines = useMemo(() => MA_PERIODS.map((n) => ({ n, values: sma(closes, n), color: colors.ma[n] }))
     .filter((m) => m.values.some((v) => v !== null)),           // ten years of months cannot hold a 200-month average
   [closes, colors])
   const bands = useMemo(() => (bollOn ? boll(closes) : null), [bollOn, closes])
   const ind = useMemo(() => (pane === 'macd' ? macd(closes) : pane === 'rsi' ? rsi(closes) : null), [pane, closes])
-  const option = useMemo(() => (ok ? buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors }) : null),
-    [ok, rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors])
+  const tested = bt.data
+  const trades = useMemo(() => (tested ? tradeMarks(tested, rows) : null), [tested, rows])
+  const option = useMemo(() => (ok ? buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades }) : null),
+    [ok, rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades])
 
   // When today's candle is added and the reader was at the right edge, move the window on with it
   const len = rows.length
@@ -219,6 +239,7 @@ export default function KLineView({ code, lang, live, interval }) {
     const n = chart.getOption().xAxis[0].data.length
     const [from, to] = visibleWindow(n, zoom.current, openingSpan(interval, chart.getWidth()))
     zoom.current = { from, to, len: n }
+    setSpan([from, to])
     chart.dispatchAction({ type: 'dataZoom', startValue: from, endValue: to })
   }
   const onEvents = useMemo(() => ({
@@ -228,7 +249,7 @@ export default function KLineView({ code, lang, live, interval }) {
       if (!z || !isNum(z.startValue) || !isNum(z.endValue)) return
       const n = o.xAxis[0].data.length
       zoom.current = { from: z.startValue, to: z.endValue, len: n }
-      setEdge(z.endValue >= n - 1 ? null : z.endValue)
+      setSpan((was) => (was && was[0] === z.startValue && was[1] === z.endValue ? was : [z.startValue, z.endValue]))
     },
     updateAxisPointer: (e) => {
       const i = e.axesInfo?.find((a) => a.axisDim === 'x')?.value
@@ -239,6 +260,7 @@ export default function KLineView({ code, lang, live, interval }) {
 
   // The candle the row describes: under the pointer, else the last one in view
   const inView = (i) => i !== null && i >= 0 && i < len
+  const edge = span && span[1] < len - 1 ? span[1] : null     // null while the newest candle is in view
   const at = !ok ? -1 : inView(hover) ? hover : inView(edge) ? edge : len - 1
   const row = at >= 0 ? rows[at] : null
   const prev = at > 0 ? rows[at - 1][4] : null
@@ -253,6 +275,23 @@ export default function KLineView({ code, lang, live, interval }) {
 
   // What each indicator is, and what it says on the candle the row above describes
   const gap = lang === 'zh' || lang === 'ja' ? '' : ' '
+  const picked = parseRule(rule)
+  const ruleName = (r) => {
+    const p = parseRule(r)
+    return p.strategy === 'ma' ? fill(S.kMarksMa, { a: p.fast, b: p.slow }) : p.strategy === 'boll' ? S.kBoll : p.strategy.toUpperCase()
+  }
+  const ruleText = !picked ? '' : picked.strategy === 'ma' ? fill(S.kRuleMa, { a: picked.fast, b: picked.slow })
+    : { rsi: S.kRuleRsi, macd: S.kRuleMacd, boll: S.kRuleBoll }[picked.strategy]
+  // Marks can all lie outside the stretch on screen (a 50/200 crossing is rare): say so instead of showing nothing
+  const shown = (list) => (span && rows[span[0]] && rows[span[1]]
+    ? list.filter(([d]) => d >= rows[span[0]][0] && d <= rows[span[1]][0]).length : list.length)
+  const marked = trades ? trades.buys.length + trades.sells.length : 0
+  const outcome = !tested ? '' : [
+    fill(S.kMarksCount, { from: tested.dates?.[0], to: tested.dates?.[tested.dates.length - 1], n: tested.total_trades }),
+    fill(S.kMarksMoney, { rule: fmtSignedPct(tested.total_return, 1), hold: fmtSignedPct(tested.hold_return, 1) }),
+    tested.open_position ? S.kMarksHolding : S.kMarksCash,
+    ...(!marked ? [S.kMarksNoTrades] : shown(trades.buys) + shown(trades.sells) === 0 ? [S.kMarksOffScreen] : []),
+  ].join(gap)
   const notes = []
   if (bollOn) {
     const [hi, lo] = [bands?.up[at], bands?.lo[at]]
@@ -316,6 +355,13 @@ export default function KLineView({ code, lang, live, interval }) {
           <span className="n">RSI</span>
           {pane === 'rsi' && figure('', isNum(ind?.[at]) ? fmtPrice(ind[at], lang, 1) : DASH)}
         </button>
+        <label className="qs-k-marks">
+          <span>{S.kMarks}</span>
+          <select value={rule || ''} disabled={!ok} onChange={(e) => setMarks(e.target.value || null)}>
+            <option value="">{S.kMarksNone}</option>
+            {RULES.map((r) => <option key={r} value={r}>{ruleName(r)}</option>)}
+          </select>
+        </label>
       </div>
       <div className={`qs-chart is-k${pane ? ' has-pane' : ''}`}>
         {ok && (
@@ -325,14 +371,21 @@ export default function KLineView({ code, lang, live, interval }) {
               key={pane || 'plain'} ref={chartRef} option={option} style={{ height: '100%', width: '100%' }} opts={{ renderer: 'canvas' }}
               onChartReady={onChartReady} onEvents={onEvents}
             />
-            <span className="qs-k-pane" style={{ bottom: L.volume.bottom + VOLUME_H - 12 }} aria-hidden="true">{S.kVol}</span>
-            {pane && <span className="qs-k-pane" style={{ bottom: L.ind.bottom + PANE_H - 12 }} aria-hidden="true">{PANE_TITLE[pane]}</span>}
+            <span className="qs-k-pane" style={{ bottom: L.volume.bottom + VOLUME_H + 1 }} aria-hidden="true">{S.kVol}</span>
+            {pane && <span className="qs-k-pane" style={{ bottom: L.ind.bottom + PANE_H + 1 }} aria-hidden="true">{PANE_TITLE[pane]}</span>}
           </>
         )}
         {!ok && k.loading && <div className="qp-skel" style={{ position: 'absolute', inset: 0 }} aria-hidden="true" />}
         {!ok && !k.loading && <div className="qs-chart-msg">{k.error ? S.chartLoadError : S.chartEmpty}</div>}
       </div>
-      <p className="qp-note">{S.kNote}</p>
+      {picked && (
+        <p className="qs-k-tested" aria-live="polite">
+          {ruleText}{gap}
+          {!daily ? S.kMarksDaily : tested ? outcome : bt.error ? S.kMarksError : S.kMarksLoading}
+          {daily && tested && <>{' '}<button type="button" className="qp-link" onClick={() => openView('backtest')}>{S.kMarksMore}</button></>}
+        </p>
+      )}
+      <p className="qp-note">{S.kNote}{picked && daily ? gap + S.kMarksHow : ''}</p>
       {notes.map(([key, text]) => <p key={key} className="qp-note">{text}</p>)}
     </>
   )

@@ -51,6 +51,19 @@ def test_crossover_on_every_stock():
     assert all(isinstance(v, float) for v in (rule, hold, dd_rule, dd_hold))
 
 
+def test_crossover_reads_the_quoted_prices_when_it_has_them():
+    w, _ = world()
+    cash = [0.0001] * len(w["dates"])
+    same = ev.build_ma(w["dates"], w["symbols"], w["closes"], cash)
+    again = ev.build_ma(w["dates"], w["symbols"], w["closes"], cash, prices=w["closes"])
+    assert again["stocks"] == same["stocks"]                               # read from the same series: nothing changes
+    rising = np.cumprod(np.full(w["closes"].shape, 1.0004), axis=0)        # a quoted price that never crosses down
+    held = ev.build_ma(w["dates"], w["symbols"], w["closes"], cash, prices=rising)
+    for sym, rows in held["stocks"].items():
+        for rule, hold, dd_rule, dd_hold in rows["5y"]:
+            assert abs(rule - hold) < 0.5 and abs(dd_rule - dd_hold) < 0.5, sym   # always invested = buying and holding
+
+
 def test_pairs_are_chosen_on_the_first_half_only_and_traded_half_year_by_half_year():
     w, sectors = world()
     n = len(w["dates"])

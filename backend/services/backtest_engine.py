@@ -5,6 +5,15 @@ data feeds.
 Rules of the simulation, the same for every strategy:
   - A signal is read from a day's CLOSE and traded at the NEXT day's close. (Until 2026-12-02 it traded at the same
     close that produced the signal: a price nobody could have traded on yet, which flattered every result.)
+  - The price a rule READS and the price the money EARNS can be two series. A rule is stated on the price a chart
+    shows ("the 50-day average crosses the 200-day one", "RSI under 30"): the quoted close, adjusted for splits
+    only. What the position earns includes dividends. So the callers pass `signal_closes` (quoted closes) next to
+    `closes` (total-return closes) where they have both (US stocks). A mark on the K-line chart, a moving-average
+    alert and a back-test trade then all mean the same crossing. (Until 2026-12-05 the rules read the total-return
+    series: on a stock with a large dividend every 50/200 crossing came days or weeks away from the one on the chart.)
+  - The indicators are the textbook ones, the same the K-line view draws (frontend .../quotepage/kline.js): RSI with
+    Wilder's smoothing over 14 days, MACD 12/26/9 from exponential averages started on the first close, Bollinger
+    bands from the 20-day average and two population standard deviations of those 20 closes.
   - All the cash goes in on a buy, everything is sold on a sell; fees are charged on both sides.
   - A-shares: T+1 (what is bought cannot be sold the same day).
   - Idle cash earns the cash rate when one is given (US: the 3-month Treasury bill, services/rates.py).
@@ -35,13 +44,26 @@ def ema(data: list, span: int) -> list:
     return out
 
 
-def rsi_at(arr: np.ndarray, idx: int, period: int = 14) -> float:
-    if idx < period:
-        return 50.0
-    delta = np.diff(arr[idx - period: idx + 1])
-    ag = np.where(delta > 0, delta, 0.0).mean()
-    al = np.where(delta < 0, -delta, 0.0).mean()
-    return 100.0 if al == 0 else float(100 - 100 / (1 + ag / al))
+def rsi_series(closes, period: int = 14) -> np.ndarray:
+    """Wilder's RSI for every day, NaN until `period` daily changes exist: the average gain against the average loss,
+    each smoothed by (period - 1) / period. 100 with no losses, 0 with no gains, 50 when the price has not moved."""
+    c = np.asarray(closes, dtype=float)
+    out = np.full(len(c), np.nan)
+    if len(c) <= period:
+        return out
+    d = np.diff(c)
+    gain, loss = np.where(d > 0, d, 0.0), np.where(d < 0, -d, 0.0)
+
+    def value(g, l):
+        return 50.0 if g == 0 and l == 0 else 100.0 if l == 0 else 100 - 100 / (1 + g / l)
+
+    g, l = float(gain[:period].mean()), float(loss[:period].mean())
+    out[period] = value(g, l)
+    for i in range(period + 1, len(c)):
+        g = (g * (period - 1) + gain[i - 1]) / period
+        l = (l * (period - 1) + loss[i - 1]) / period
+        out[i] = value(g, l)
+    return out
 
 
 # ── Signals: +1 buy / -1 sell / 0 nothing, read from each day's close ──────────
@@ -72,15 +94,14 @@ def sig_ma(closes, fast: int = 5, slow: int = 20) -> list:
     return out
 
 
-def sig_rsi(closes) -> list:
-    n = len(closes)
-    arr = np.array(closes, dtype=float)
-    out = [0] * n
-    for i in range(16, n):
-        r, rp = rsi_at(arr, i), rsi_at(arr, i - 1)
-        if r < 30 and rp >= 30:
+def sig_rsi(closes, period: int = 14) -> list:
+    """Buy on the day RSI falls under 30, sell on the day it rises over 70."""
+    r = rsi_series(closes, period)
+    out = [0] * len(r)
+    for i in range(period + 1, len(r)):
+        if r[i] < 30 <= r[i - 1]:
             out[i] = 1
-        elif r > 70 and rp <= 70:
+        elif r[i] > 70 >= r[i - 1]:
             out[i] = -1
     return out
 
@@ -101,10 +122,12 @@ def sig_macd(closes) -> list:
 
 
 def sig_boll(closes, period: int = 20, k: float = 2.0) -> list:
+    """Buy on a close at or under the lower band, sell on a close at or over the upper one. The bands of a day
+    are built from that day's close and the period - 1 before it."""
     n = len(closes)
     out = [0] * n
-    for i in range(period, n):
-        win = closes[i - period: i + 1]
+    for i in range(period - 1, n):
+        win = closes[i - period + 1: i + 1]
         mid, std = np.mean(win), np.std(win)
         if closes[i] <= mid - k * std:
             out[i] = 1
@@ -222,6 +245,9 @@ def run(dates, closes, signals, is_cn: bool, fund: bool = False, start: int = 0,
         "sharpe": round(float(np.mean(excess) / std * np.sqrt(252)), 2) if std > 1e-9 else 0.0,
         "win_rate": round(len(wins) / len(trades) * 100, 2) if trades else 0.0,
         "total_trades": len(trades), "open_position": bool(shares != 0), "wiped_out": wiped,
+        # the position still held on the last day: it has an entry and no exit yet, so it is not among the trades
+        "open_trade": {"side": "long" if shares > 0 else "short", "buy_date": entry_date,
+                       "buy_price": round(entry_price, 4)} if shares != 0 else None,
         "time_in_market": round((days_long + days_short) / n * 100, 1) if n else 0.0,
         "time_short": round(days_short / n * 100, 1) if n else 0.0,
         "hold_equity": [round(v, 2) for v in hold],
@@ -231,19 +257,23 @@ def run(dates, closes, signals, is_cn: bool, fund: bool = False, start: int = 0,
     }
 
 
-def run_ma(dates, closes, fast: int, slow: int, is_cn: bool, fund: bool = False, start: int = 0, **kw) -> dict:
-    st = ma_state(closes, fast, slow)
+def run_ma(dates, closes, fast: int, slow: int, is_cn: bool, fund: bool = False, start: int = 0, *,
+           signal_closes=None, **kw) -> dict:
+    """The crossover. The averages are read from `signal_closes` (the quoted closes) when given, else from `closes`."""
+    seen = closes if signal_closes is None else signal_closes
+    st = ma_state(seen, fast, slow)
     before = st[start - 1] if start > 0 else 0
-    return run(dates, closes, sig_ma(closes, fast, slow), is_cn, fund, start,
+    return run(dates, closes, sig_ma(seen, fast, slow), is_cn, fund, start,
                invested_at_start=before == 1, short_at_start=before == -1, **kw)
 
 
-def fast_ma(closes, fast: int, slow: int, start: int, fee=FEES["us"], cash_daily=None) -> dict:
+def fast_ma(closes, fast: int, slow: int, start: int, fee=FEES["us"], cash_daily=None, signal_closes=None) -> dict:
     """The long-or-cash crossover as one vector computation (no share rounding), for running it on hundreds of stocks
     (services/strategy_evidence.py). Same rules as run_ma: the position after day k's close is the average's state at
-    day k-1. Returns percent figures; tests check it against run_ma."""
+    day k-1, and the averages are read from `signal_closes` when given. Returns percent figures; tests check it
+    against run_ma."""
     c = np.asarray(closes, dtype=float)
-    st = ma_state(c, fast, slow)
+    st = ma_state(c if signal_closes is None else np.asarray(signal_closes, dtype=float), fast, slow)
     w = c[start:]
     n = len(w)
     prev = np.concatenate([[st[start - 1] if start > 0 else 0], st[start: start + n - 1]])
@@ -265,15 +295,17 @@ def ma_grid(dates, closes, is_cn: bool, fund: bool = False, start: int = 0, **kw
     n = len(closes) - start
     mid = start + n // 2
     cash = kw.pop("cash_daily", None)
+    seen = kw.pop("signal_closes", None)                   # the quoted closes the averages are read from, if any
     cells = []
     for fast in GRID_FAST:
         for slow in GRID_SLOW:
             if fast >= slow or slow > start + 1:           # the slow average must exist before the window starts
                 continue
-            whole = run_ma(dates, closes, fast, slow, is_cn, fund, start, cash_daily=cash, **kw)
+            whole = run_ma(dates, closes, fast, slow, is_cn, fund, start, cash_daily=cash, signal_closes=seen, **kw)
             first = run_ma(dates[:mid], closes[:mid], fast, slow, is_cn, fund, start,
-                           cash_daily=None if cash is None else cash[:mid], **kw)
-            second = run_ma(dates, closes, fast, slow, is_cn, fund, mid, cash_daily=cash, **kw)
+                           cash_daily=None if cash is None else cash[:mid],
+                           signal_closes=None if seen is None else seen[:mid], **kw)
+            second = run_ma(dates, closes, fast, slow, is_cn, fund, mid, cash_daily=cash, signal_closes=seen, **kw)
             cells.append({"fast": fast, "slow": slow, "total_return": whole["total_return"], "max_drawdown": whole["max_drawdown"],
                           "trades": whole["total_trades"], "time_in_market": whole["time_in_market"],
                           "first_half": first["total_return"], "second_half": second["total_return"]})
