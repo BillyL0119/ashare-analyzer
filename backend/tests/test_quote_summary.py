@@ -64,6 +64,52 @@ def test_live_after_hours(monkeypatch):
     assert d["bid"] == 351.80                                    # bid / ask keep the latest quote
 
 
+# Nasdaq's answer through the weekend of 2026-12-05: the market is closed, the last after-hours trade is the
+# price, stamped with the date alone, and the close (410.65) is nowhere in it
+OVERNIGHT = {
+    "marketStatus": "Closed",
+    "primaryData": {"lastSalePrice": "$410.50", "netChange": "-14.26", "percentageChange": "-3.36%",
+                    "lastTradeTimestamp": "Dec 4, 2026", "bidPrice": "N/A", "askPrice": "N/A", "volume": "31,365,757"},
+    "secondaryData": None,
+}
+TQ_CLOSE = {"price": 410.65, "prev_close": 424.76, "open": 420.31, "high": 424.57, "low": 408.35, "volume": 31365757.0,
+            "time": "2026-12-04 16:00:01"}
+
+
+def test_official_close_overnight():
+    args = dict(price=410.50, change=-14.26, day="2026-12-04", tm=None, status="closed", ext=None, tq=TQ_CLOSE)
+    assert qs.official_close(**args) == {"price": 410.65, "change": -14.11, "change_pct": -3.32}
+    assert qs.after_hours_line(410.50, 410.65, "Dec 4, 2026") == \
+        {"session": "post", "price": 410.50, "change": -0.15, "change_pct": -0.04, "as_of_text": "Dec 4, 2026"}
+    # left as Nasdaq gave it:
+    for name, change in (("the session is running", dict(status="open", tm="11:52 AM ET")),
+                         ("a price stamped with a time of day", dict(tm="3:59 PM ET")),
+                         ("the close is already kept apart", dict(ext={"price": 410.50})),
+                         ("no quote from the other feed", dict(tq=None)),
+                         ("a quote of another session", dict(tq={**TQ_CLOSE, "time": "2026-12-03 16:00:01"})),
+                         ("feeds that measure from different previous closes", dict(tq={**TQ_CLOSE, "prev_close": 212.38})),
+                         ("no change figure to check the previous close with", dict(change=None)),
+                         ("a quote without a previous close", dict(tq={**TQ_CLOSE, "prev_close": None})),
+                         ("the two prices agree", dict(tq={**TQ_CLOSE, "price": 410.50}))):
+        assert qs.official_close(**{**args, **change}) is None, name
+
+
+def test_live_overnight_shows_the_close_and_the_after_hours_trade(monkeypatch):
+    summ = json.loads((FIX / "nasdaq" / "summary.json").read_text())["data"]["summaryData"]
+    stub_nasdaq(monkeypatch, OVERNIGHT, summ, eps=8.98)
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: TQ_CLOSE)
+    d = qs.build_live("TSLA")
+    assert (d["price"], d["change"], d["change_pct"], d["market_status"]) == (410.65, -14.11, -3.32, "closed")
+    assert (d["trade_date"], d["trade_time"]) == ("2026-12-04", None)
+    assert d["extended"] == {"session": "post", "price": 410.50, "change": -0.15, "change_pct": -0.04, "as_of_text": "Dec 4, 2026"}
+    assert d["pe_ttm"] == nq.pe_ttm(410.65, 8.98)                # measured against the close, like the price shown
+    assert d["session_bar"] == {"date": "2026-12-04", "open": 420.31, "high": 424.57, "low": 408.35, "volume": 31365757}
+    # without the other feed the answer is Nasdaq's own, as before
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: None)
+    d = qs.build_live("TSLA")
+    assert (d["price"], d["change"], d["change_pct"], d["extended"]) == (410.50, -14.26, -3.36, None)
+
+
 def test_live_fast_skips_the_slow_figures_and_warm_list_leads_with_views(monkeypatch):
     summ = json.loads((FIX / "nasdaq" / "summary.json").read_text())["data"]["summaryData"]
     stub_nasdaq(monkeypatch, AFTER_HOURS, summ, eps=8.98)

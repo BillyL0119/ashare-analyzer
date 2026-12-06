@@ -106,6 +106,42 @@ def _extended(info, status):
             "change_pct": nq.num(ext.get("percentageChange")), "as_of_text": text}
 
 
+CLOSE_TOLERANCE = 0.005      # the two feeds' previous closes may differ by rounding, not by more
+
+
+def official_close(price, change, day, tm, status, ext, tq):
+    """{price, change, change_pct} of the regular close for the hours when Nasdaq no longer says what it was.
+
+    During the after-hours session Nasdaq keeps the close and the after-hours trade apart (nq.regular_and_extended).
+    Once that session is over (overnight, at weekends) its quote carries the last after-hours trade as the price,
+    stamped with the date alone, and the close is gone: TSLA on 2026-12-04 closed at 410.65 and read 410.50 all
+    weekend, under a line saying "At close". Tencent's quote keeps the close; it is taken when it is of the same
+    session and the two feeds measure from the same previous close. None when Nasdaq's price is already the
+    regular one (a session in progress, or the close kept apart), when the two prices agree, or when the feeds
+    cannot be matched: the answer then stays as Nasdaq gave it. `tm` is the time in Nasdaq's stamp: a price
+    stamped with a time of day is a trade of a running session and is left alone."""
+    if status != "closed" or ext is not None or tm or price is None or change is None or not day:
+        return None
+    m = _TENCENT_STAMP.match(str((tq or {}).get("time") or ""))
+    close, prev = (tq or {}).get("price"), (tq or {}).get("prev_close")
+    if not m or m.group(1) != day:
+        return None
+    if not all(isinstance(v, (int, float)) and v > 0 for v in (close, prev)):
+        return None
+    if abs((price - change) / prev - 1) > CLOSE_TOLERANCE:
+        return None                                    # they do not measure from the same previous close
+    if round(close, 4) == round(price, 4):
+        return None
+    return {"price": close, "change": round(close - prev, 4), "change_pct": round((close / prev - 1) * 100, 2)}
+
+
+def after_hours_line(last, close, text):
+    """The after-hours line once the market has closed for the night: the last after-hours trade (what Nasdaq
+    shows as its price by then), measured from the close like the line shown during the after-hours session."""
+    return {"session": "post", "price": last, "change": round(last - close, 4),
+            "change_pct": round((last / close - 1) * 100, 2), "as_of_text": text}
+
+
 # ── live ──────────────────────────────────────────────────────────────────────
 
 def _tencent_quote(sym):
@@ -199,9 +235,15 @@ def build_live(sym: str, fast: bool = False) -> dict:
     p = info.get("primaryData") or {}             # the latest trade: bid / ask / volume
     reg, _ = nq.regular_and_extended(info)         # the regular-session price (the close after hours)
     price = nq.num(reg.get("lastSalePrice"))
+    change, change_pct = nq.num(reg.get("netChange")), nq.num(reg.get("percentageChange"))
     status = _status(info.get("marketStatus"))
     day, tm, _ = _stamp(reg.get("lastTradeTimestamp"))
     as_of_text = " ".join((reg.get("lastTradeTimestamp") or "").split()) or None
+    ext = _extended(info, status)
+    close = official_close(price, change, day, tm, status, ext, tq)
+    if close:                                      # overnight: Nasdaq's price is the last after-hours trade
+        ext = after_hours_line(price, close["price"], as_of_text)
+        price, change, change_pct = close["price"], close["change"], close["change_pct"]
 
     day_high, day_low = _pair(nq.val(summ, "TodayHighLow"))
     wk_high, wk_low = _pair(nq.val(summ, "FiftTwoWeekHighLow"))
@@ -216,8 +258,8 @@ def build_live(sym: str, fast: bool = False) -> dict:
         "asset_class": "etf" if str(info.get("assetClass", "")).lower() == "etf" else "stocks",
         "currency": p.get("currency") or "USD",
         "price": price,
-        "change": nq.num(reg.get("netChange")),
-        "change_pct": nq.num(reg.get("percentageChange")),
+        "change": change,
+        "change_pct": change_pct,
         "prev_close": nq.num(nq.val(summ, "PreviousClose")),
         "open": tq.get("open"),
         "day_low": day_low, "day_high": day_high,
@@ -240,7 +282,7 @@ def build_live(sym: str, fast: bool = False) -> dict:
         "as_of_text": as_of_text,
         "trade_date": day,
         "trade_time": tm,
-        "extended": _extended(info, status),
+        "extended": ext,
         "session_bar": session_bar(tq),
         "source": "Nasdaq, Tencent",
         "partial": fast,
