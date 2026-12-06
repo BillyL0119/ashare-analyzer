@@ -19,6 +19,7 @@ const S = {
     ddNo: (dd) => `回撤也没有普遍变浅（只有 ${dd}% 的股票更浅）。`,
     cash: (t) => `不过中间那只股票上，它只有 ${t}% 的时间持有股票，其余时间拿着现金：回撤浅主要是因为很少入场。`,
     win: (beat) => `这条规则在 ${beat}% 的股票上赢过了“一直拿着”。先别急着下结论：这只是最近五年、一个市场，换一段时间可能就不一样。`,
+    winLess: (r, h) => `不过所有股票平均下来，规则赚得还是比“一直拿着”少（${r} 对 ${h}）：它输的时候输得更多。`,
     lucky: '它在你选的这只股票上赢了，在多数股票上却没有。只在一只股票上好看的规则，多半是碰巧合了这张图。',
     never: (k) => `有 ${k} 只股票五年里一次也没有触发买入条件。`,
     mostIdle: (k, n) => `这 ${n} 只股票里有 ${k} 只五年里一次也没有触发买入条件。这条规则很少出手，上面比的主要是“拿现金”和“拿着股票”，说明不了规则本身。`,
@@ -39,6 +40,7 @@ const S = {
     ddNo: (dd) => `The worst drop was not generally shallower either (on ${dd}% of stocks only).`,
     cash: (t) => `Note that on the middle stock it held shares only ${t}% of the time and sat in cash the rest: the shallower drops come mostly from rarely being invested.`,
     win: (beat) => `The rule beat buying and holding on ${beat}% of stocks. Before concluding anything: this is one market over the last five years, and another period may look different.`,
+    winLess: (r, h) => `Averaged over all the stocks it still made less than holding (${r} against ${h}): where it lost, it lost by more.`,
     lucky: 'It won on the stock you picked and not on most others. A rule that looks good on one stock only has most likely just fitted that chart.',
     never: (k) => (k === 1 ? 'On one stock the buy side never came true in five years.' : `On ${k} stocks the buy side never came true in five years.`),
     mostIdle: (k, n) => `On ${k} of these ${n} stocks the buy side never came true in five years. The rule rarely acts, so the figures above mostly compare holding cash with holding the stock and say little about the rule itself.`,
@@ -98,6 +100,7 @@ export default function RuleEvidence({ rule, symbol, lang }) {
           {s.beat < 50 ? `${L.lose(s.beat.toFixed(0))}${lang === 'zh' ? '' : ' '}${s.dd_shallower >= 50 ? L.ddYes(s.dd_shallower.toFixed(0)) : L.ddNo(s.dd_shallower.toFixed(0))}` : L.win(s.beat.toFixed(0))}
         </p>
       )}
+      {!idle && s.beat >= 50 && s.avg_rule < s.avg_hold && <p className="mg-text">{L.winLess(pct(s.avg_rule), pct(s.avg_hold))}</p>}
       {!idle && s.dd_shallower >= 50 && s.median_time_in_market < 20 && <p className="mg-text">{L.cash(s.median_time_in_market.toFixed(0))}</p>}
       {!idle && mine && mine.rule > mine.hold && s.beat < 50 && <p className="mg-text">{L.lucky}</p>}
       {!idle && s.never_bought > 0 && <p className="mg-text">{L.never(s.never_bought)}</p>}
