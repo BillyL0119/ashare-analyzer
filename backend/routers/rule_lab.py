@@ -182,11 +182,12 @@ def rule_on_many(body: ManyBody):
         out = {"ready": True, "as_of": dates[-1], "from": data["from"], "to": data["to"], "bars": data["bars"],
                "summary": data["summary"], "stock": None,
                "universe": {"today": sum(1 for s in data["stocks"] if s in today),
-                            "past_members": sum(1 for s in data["stocks"] if s not in today)}}
+                            "past_members": sum(1 for s in data["stocks"] if s not in today),
+                            "sample": ev.made_of(data["stocks"], world.get("members"))}}
         mine = data["stocks"].get(sym)
         if mine:
             gaps = [v[0] - v[1] for v in data["stocks"].values()]
-            out["stock"] = {"symbol": sym, "rule": mine[0], "hold": mine[1], "dd_rule": mine[2], "dd_hold": mine[3],
+            out["stock"] = {"symbol": sym, "rule": mine[0], "hold": mine[1], "dd_rule": mine[2], "dd_hold": mine[3], "steady": mine[4],
                             "percentile": round(100 * sum(1 for g in gaps if g < mine[0] - mine[1]) / max(1, len(gaps)))}
         return out
     except HTTPException:

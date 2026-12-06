@@ -103,15 +103,19 @@ def test_what_is_not_a_rule_is_refused_before_anything_is_loaded(feed):
 def test_the_rule_on_every_stock_and_where_one_stock_sits(monkeypatch):
     from routers import factors
     w, _ = world()
-    w = {**w, "prices": w["closes"]}
+    members = {**{sym: [["2015-01-01", None]] for sym in ("A0X", "A0Y", "A1X", "B0", "B1", "C2")}, "C1": [["2015-01-01", "2022-06-30"]]}
+    w = {**w, "prices": w["closes"], "members": members}
     monkeypatch.setattr(factors, "_world", lambda: w)
     monkeypatch.setattr(lab.rates, "daily_returns", lambda dates: [0.0001] * len(dates))
     monkeypatch.setattr(lab, "_kept", type(lab._kept)())
     r = lab.rule_on_many(lab.ManyBody(rule=MINE, symbol="a0x"))
     assert r["ready"] and r["as_of"] == w["dates"][-1] and r["bars"] == 1260 and r["summary"]["n"] == 11
-    assert r["universe"] == {"today": 10, "past_members": 1}                  # C1 left the index; C2 has a hole in its prices
+    # C1 left the index; C2 has a hole in its prices; five of the eleven were never in the index (the list's other large stocks)
+    assert r["universe"] == {"today": 10, "past_members": 1, "sample": {"members": 5, "past": 1, "others": 5}}
     assert r["stock"]["symbol"] == "A0X" and 0 <= r["stock"]["percentile"] <= 100 and "stocks" not in r
     assert set(r["summary"]) >= {"beat", "median_diff", "dd_shallower", "never_bought", "median_buys", "median_time_in_market"}
+    assert set(r["summary"]) >= {"time", "beat_steady", "median_diff_steady", "median_steady", "dd_shallower_steady", "median_dd_steady"}
+    assert isinstance(r["stock"]["steady"], float) and 0 <= r["summary"]["beat_steady"] <= 100
     assert lab.rule_on_many(lab.ManyBody(rule=MINE, symbol="NOPE"))["stock"] is None
     from services import strategy_evidence as ev
     monkeypatch.setattr(ev, "rule_on_stocks", lambda *a, **k: pytest.fail("kept: must not run again"))

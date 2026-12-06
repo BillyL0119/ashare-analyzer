@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { getPairsEvidence } from '../../api/stockApi'
 import { pairPct } from './pairsText'
 
-// Under the pairs lab (US stocks): every S&P 500 stock paired with its closest same-sector peer, the pairs chosen on
-// the first half of the history and traded on the second, a year of learning and half a year of trading at a time
-// (backend/services/strategy_evidence.py, rebuilt weekly). One pair is an anecdote; this is the count.
+// Under the pairs lab (US stocks): every large US-listed stock of the site's list paired with its closest
+// same-sector peer, the pairs chosen on the first half of the history and traded on the second, a year of learning
+// and half a year of trading at a time (backend/services/strategy_evidence.py, rebuilt weekly). One pair is an
+// anecdote; this is the count.
 
 const SECTOR_ZH = { Technology: '科技', 'Information Technology': '信息技术', 'Health Care': '医疗保健', Financials: '金融', 'Consumer Discretionary': '非必需消费', Industrials: '工业',
   'Real Estate': '房地产', Energy: '能源', Utilities: '公用事业', Materials: '原材料', 'Consumer Staples': '必需消费', 'Communication Services': '通信服务' }
@@ -14,7 +15,7 @@ const gap = (v) => Math.abs(v).toFixed(1)
 
 const S = {
   zh: {
-    title: (n) => `不只看这一对：标普 500 里的 ${n} 对同行业股票`,
+    title: (n) => `不只看这一对：美股大公司里的 ${n} 对同行业股票`,
     how: (d) => `做法：${d.stocks} 只股票，每只在自己的行业里找出前半段（${d.from} 起，到 ${d.split} 之前）涨跌最同步的那一只，去掉重复的、去掉同一家公司的两种股份之后，共 ${d.pairs} 对。谁和谁配对只看前半段。之后从 ${d.by_period[0].from} 到 ${d.to} 分成 ${d.periods} 个半年（每年 1 月、7 月初换一次），每个半年都是先学一年、再照规则交易半年。`,
     luck: (d) => `${d.pairs} 对 × ${d.periods} 个半年，一共做了 ${d.tests} 次协整检验，通过 ${d.tests_passed} 次（${d.pass_rate}%）。用 5% 的门槛，就算没有一对真的绑在一起，也会有大约 ${d.expected_by_luck} 次碰巧通过。${d.tests_passed <= d.expected_by_luck * 1.2 ? '通过的次数和纯靠运气差不多：从这份数据里，看不出哪些配对是真的绑在一起。' : `比碰运气多出 ${d.tests_passed - d.expected_by_luck} 次。`}`,
     again: (d) => (d.pass_again?.n ? `通过之后呢？这些通过的检验里，紧接着的下一年还通过的占 ${d.pass_again.share}%（所有检验的平均通过率是 ${d.pass_rate}%）${d.pass_again.share < 50 ? '：这一年绑在一起，下一年多半就不是了。' : '。'}` : ''),
@@ -40,7 +41,7 @@ const S = {
     note: (d) => `规则：超过 ±${d.settings.entry} 个标准差开仓，回到 0 平仓，超过 ±${d.settings.stop} 认错，半年结束一律平仓；次日收盘成交，每次买卖两边各 ${d.settings.cost_bp / 100}% 成本，卖空的一边按年化 ${d.settings.borrow_pct}% 付借券费${d.cash_rate != null ? `，现金按国库券利率计息（平均每年 ${d.cash_rate}%）` : ''}。${d.skipped?.no_partner ? `有 ${d.skipped.no_partner} 只股票在行业里找不到涨跌相近的同行（相关性低于 ${d.settings.min_corr}），没有配对。` : ''}样本是还在上市的公司，数据截至 ${d.as_of}，每周更新。`,
   },
   en: {
-    title: (n) => `Not just this pair: ${n} same-sector pairs from the S&P 500`,
+    title: (n) => `Not just this pair: ${n} same-sector pairs of large US-listed stocks`,
     how: (d) => `How: ${d.stocks} stocks, each matched with the stock of its own sector whose daily moves were closest to its own in the first half (from ${d.from} until ${d.split}); ${d.pairs} pairs after removing repeats and two share classes of one company. Who is paired with whom is decided on the first half alone. After that, ${d.by_period[0].from} to ${d.to} is cut into ${d.periods} half-years (a new one each January and July), each traded after a year of learning.`,
     luck: (d) => `${d.pairs} pairs × ${d.periods} half-years make ${d.tests} cointegration tests, of which ${d.tests_passed} pass (${d.pass_rate}%). At the 5% level about ${d.expected_by_luck} would pass by luck even if no pair were truly tied together. ${d.tests_passed <= d.expected_by_luck * 1.2 ? 'The passes are about as many as luck alone would give: this data does not show which pairs, if any, are truly tied together.' : `That is ${d.tests_passed - d.expected_by_luck} more than luck would give.`}`,
     again: (d) => (d.pass_again?.n ? `And after a pass? Of those passes, ${d.pass_again.share}% passed again the year after (the pass rate over all tests is ${d.pass_rate}%)${d.pass_again.share < 50 ? ': tied together this year, most often not the next.' : '.'}` : ''),

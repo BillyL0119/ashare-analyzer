@@ -83,8 +83,9 @@ export const getBacktest = (symbol, strategy, period, fast, slow, market, short)
 export const getMaGrid = (symbol, period, market) =>
   api.get(`/stock/backtest/${encodeURIComponent(symbol)}/ma-grid`, { params: { period, market } })
 
-export const getMaEvidence = (symbol) =>
-  api.get('/evidence/ma', { params: { symbol } })
+// The report card of classic rules on every S&P 500 stock, with this stock's own lines (backend/routers/evidence.py)
+export const getClassicEvidence = (symbol) =>
+  api.get('/evidence/classic', { params: { symbol } })
 
 // Build-your-own rules (backend/routers/rule_lab.py). A rule is a list of conditions from a fixed list.
 export const postRuleBacktest = (symbol, rule, period, market) =>

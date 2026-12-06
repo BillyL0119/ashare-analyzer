@@ -18,14 +18,47 @@
 .mg-lesson { color: var(--text-primary); }
 .mg-note { margin: 12px 0 0; font-size: 12px; line-height: 1.55; color: var(--text-muted); max-width: 90ch; }
 
-/* the many-stock table (MaEvidence.jsx) */
+/* the one-row table of a built rule on many stocks (RuleEvidence.jsx) */
 .mg-ev { margin-top: 12px; }
-.mg-ev-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.mg-ev-table caption { caption-side: top; text-align: left; padding-bottom: 6px; font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.mg-ev-table { width: 100%; max-width: 1080px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .mg-ev-table th, .mg-ev-table td { padding: 8px 10px; text-align: right; border-top: 1px solid var(--border-primary); white-space: nowrap; }
 .mg-ev-table thead th { border-top: 0; font-size: 12px; font-weight: 500; color: var(--text-muted); white-space: normal; vertical-align: bottom; min-width: 86px; }
-.mg-ev-table th:first-child { text-align: left; font-weight: 500; color: var(--text-secondary); }
 .mg-ev-table td { color: var(--text-primary); }
 .mg-ev-table td.neg { color: var(--red-bright); }
 .mg-ev-table td.pos { color: var(--green-bright); }
-.mg-ev-table tr.is-mine td, .mg-ev-table tr.is-mine th { background: var(--bg-hover); }
+
+/* the report card of classic rules (ClassicReport.jsx): two header rows, rules grouped by family */
+/* separate borders with no spacing: a row's line then belongs to its cells and stays with a name cell that is stuck on a phone */
+.cr-table { width: 100%; max-width: 1080px; border-collapse: separate; border-spacing: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cr-span { margin: 14px 0 8px; font-size: 12px; line-height: 1.55; color: var(--text-secondary); max-width: 90ch; font-variant-numeric: tabular-nums; }
+.cr-table th, .cr-table td { width: 1%; padding: 7px 10px; text-align: right; border-top: 1px solid var(--border-primary); white-space: nowrap; }
+.cr-table thead th { border-top: 0; font-size: 12px; font-weight: 500; color: var(--text-muted); vertical-align: bottom; }
+.cr-table thead th[colspan] { text-align: center; padding-bottom: 2px; color: var(--text-secondary); }
+.cr-table thead tr + tr th { padding-top: 2px; }
+.cr-table thead tr:first-child th:first-child, .cr-table tbody th { text-align: left; }
+.cr-table tbody th { font-weight: 500; color: var(--text-primary); }
+.cr-table td { color: var(--text-primary); }
+.cr-table .cr-says { width: auto; min-width: 150px; text-align: left; white-space: normal; }       /* what the rule does: takes the room left over */
+.cr-table td.cr-says { font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.cr-table .cr-family th { padding: 14px 10px 5px; font-size: 12px; font-weight: 500; color: var(--text-muted); border-top: 0; }
+.cr-table .cr-hold th, .cr-table .cr-hold td { color: var(--text-secondary); font-weight: 400; border-top: 0; }
+.cr-table tr.is-mine th, .cr-table tr.is-mine td { background: var(--bg-hover); }
+.cr-table tr td.is-beat { background: color-mix(in srgb, var(--green-bright) 16%, transparent); }
+.cr-table tr td.is-behind { background: color-mix(in srgb, var(--red-bright) 11%, transparent); }
+.cr-here { font-weight: 400; color: var(--text-muted); }
+.cr-what { display: none; }                      /* the phone's copy of the “what it does” column */
+.cr-years th, .cr-years td { width: auto; }
+.cr-years td, .cr-years thead th + th { min-width: 58px; }
+.cr-read { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.7; color: var(--text-secondary); max-width: 90ch; font-variant-numeric: tabular-nums; }
+.cr-read li + li { margin-top: 4px; }
+@media (max-width: 640px) {
+  /* the rule's name stays in view while the figures scroll sideways; what the rule does moves under its name */
+  .cr-table { width: auto; min-width: 100%; }
+  .cr-table thead tr:first-child th:first-child, .cr-table tbody th { position: sticky; left: 0; min-width: 132px; max-width: 168px; white-space: normal; background: var(--card-bg, var(--bg-secondary)); }
+  .cr-table tr.is-mine th { background: var(--bg-hover); }
+  .cr-table .cr-family th { position: static; max-width: none; }
+  .cr-table .cr-says { display: none; }
+  .cr-name { white-space: nowrap; }
+  .cr-here { display: block; font-size: 11px; line-height: 1.4; }
+  .cr-what { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; line-height: 1.4; color: var(--text-muted); }
+}

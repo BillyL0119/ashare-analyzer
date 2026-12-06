@@ -392,11 +392,14 @@ def signals(closes, rule: dict, start: int = 0) -> list:
     return [int(x) for x in positions(np.asarray(closes, dtype=float), rule, start)[0][:, 0]]
 
 
-def fast_many(closes: np.ndarray, held: np.ndarray, start: int, fee=be.FEES["us"], cash_daily=None) -> dict:
+def fast_many(closes: np.ndarray, held: np.ndarray, start: int, fee=be.FEES["us"], cash_daily=None, paths: bool = False) -> dict:
     """What holding each stock on the days `held` says would have made over closes[start:], as arrays with one figure
     a stock, in percent. No share rounding, the same money rules as backtest_engine.fast_ma: all the cash in on a
     buy, everything out on a sell, a fee on each, idle cash earning `cash_daily`. `closes` is the series the money
-    is counted on (with dividends), which need not be the one the rule was read from."""
+    is counted on (with dividends), which need not be the one the rule was read from.
+
+    `paths` adds the money day by day (one row a day of the window, one column a stock, 1 before the first trade):
+    "equity" for the rule and "hold_equity" for buying on the first day and holding."""
     C = np.asarray(closes, dtype=float)
     if C.ndim == 1:
         C, held = C[:, None], np.asarray(held)[:, None] if np.asarray(held).ndim == 1 else held
@@ -413,6 +416,9 @@ def fast_many(closes: np.ndarray, held: np.ndarray, start: int, fee=be.FEES["us"
     def worst(v):
         return np.max(1 - v / np.maximum.accumulate(v, axis=0), axis=0) * 100
 
-    return {"total_return": (eq[-1] - 1) * 100, "max_drawdown": worst(eq),
-            "hold_return": (hold[-1] - 1) * 100, "hold_max_drawdown": worst(hold),
-            "time_in_market": inp.mean(axis=0) * 100, "buys": (inp & ~was).sum(axis=0)}
+    out = {"total_return": (eq[-1] - 1) * 100, "max_drawdown": worst(eq),
+           "hold_return": (hold[-1] - 1) * 100, "hold_max_drawdown": worst(hold),
+           "time_in_market": inp.mean(axis=0) * 100, "buys": (inp & ~was).sum(axis=0)}
+    if paths:
+        out.update(equity=eq, hold_equity=hold)
+    return out

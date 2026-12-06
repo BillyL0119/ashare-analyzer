@@ -6,7 +6,7 @@ import { THEME } from '../utils/chartHelpers'
 import useThemeStore from '../store/themeStore'
 import useCompareStore from '../store/compareStore'
 import MaGrid from './backtest/MaGrid'
-import MaEvidence from './backtest/MaEvidence'
+import ClassicReport from './backtest/ClassicReport'
 import RuleBuilder from './backtest/RuleBuilder'
 import RuleChecks from './backtest/RuleChecks'
 import RuleEvidence from './backtest/RuleEvidence'
@@ -22,7 +22,7 @@ const STRATEGIES = [
   { key: 'ma',   zh: '均线交叉', en: 'MA Crossover' },
   { key: 'rsi',  zh: 'RSI 超买超卖',       en: 'RSI Overbought/Oversold' },
   { key: 'macd', zh: 'MACD 金叉死叉',      en: 'MACD Golden/Death Cross' },
-  { key: 'boll', zh: '布林带策略',         en: 'Bollinger Band Breakout' },
+  { key: 'boll', zh: '布林带策略',         en: 'Bollinger Bands' },
   { key: 'custom', zh: '自己搭规则',       en: 'Build your own' },
 ]
 
@@ -39,9 +39,9 @@ const PERIODS = [
 
 const STRATEGY_DESC = {
   ma:   { zh: '快线在慢线上方就持有，跌到下方就卖出（上穿买入、下穿卖出）。50/200 日就是常说的“金叉”“死叉”。', en: 'Hold while the fast average is above the slow one, sell when it drops below (buy on the cross up, sell on the cross down). 50/200 days is the well-known “golden cross / death cross”.' },
-  rsi:  { zh: 'RSI<30时买入（超卖反弹），RSI>70时卖出（超买回调）。逆势策略。', en: 'Buy when RSI<30 (oversold), sell when RSI>70 (overbought). Mean-reversion strategy.' },
-  macd: { zh: 'MACD金叉买入，死叉卖出。动量策略，信号滞后但可靠。', en: 'Buy on MACD golden cross, sell on death cross. Momentum strategy with lagging signals.' },
-  boll: { zh: '价格触及布林带下轨买入，触及上轨卖出。震荡行情表现较好。', en: 'Buy at lower Bollinger band, sell at upper. Works well in ranging markets.' },
+  rsi:  { zh: 'RSI 低于 30（超卖）时买入，高于 70（超买）时卖出。逆势规则：跌多了买，涨多了卖。', en: 'Buy when RSI is below 30 (oversold), sell when it is above 70 (overbought). A reversal rule: it buys after a fall and sells after a rise.' },
+  macd: { zh: 'MACD 线上穿信号线（金叉）买入，下穿（死叉）卖出。顺势规则，信号比价格慢一步。', en: 'Buy when MACD crosses above its signal line (golden cross), sell when it crosses below (death cross). A trend rule: its signals come after the move has started.' },
+  boll: { zh: '价格跌到布林带下轨买入，涨到上轨卖出。逆势规则：跌了买，涨了卖。', en: 'Buy at the lower Bollinger band, sell at the upper one. A reversal rule: it buys after a fall and sells after a rise.' },
 }
 
 function MetricCard({ label, value, sub, color }) {
@@ -331,7 +331,7 @@ export default function BacktestPanel({ stocks }) {
               {isCN ? '股票：' : 'Stock:'}
             </span>
             {stocks.map((s) => (
-              <button key={s.code} onClick={() => { setActiveStock(s); setResult(null) }}
+              <button key={s.code} onClick={() => { if (stock?.code !== s.code) { setActiveStock(s); setResult(null) } }}
                 style={btnStyle(stock?.code === s.code)}>
                 {s.name || s.code}
               </button>
@@ -339,13 +339,13 @@ export default function BacktestPanel({ stocks }) {
           </div>
         )}
 
-        {/* Strategy selector */}
+        {/* Strategy selector. Choosing what is already chosen does nothing: the result is cleared only when a new run follows */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>
             {isCN ? '策略：' : 'Strategy:'}
           </span>
           {STRATEGIES.map((s) => (
-            <button key={s.key} onClick={() => { setStrategy(s.key); setResult(null) }}
+            <button key={s.key} onClick={() => { if (strategy !== s.key) { setStrategy(s.key); setResult(null) } }}
               style={btnStyle(strategy === s.key)}>
               {isCN ? s.zh : s.en}
             </button>
@@ -356,7 +356,7 @@ export default function BacktestPanel({ stocks }) {
           <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: 12, color: 'var(--text-muted)', flexShrink: 0 }}>{isCN ? '快线 / 慢线：' : 'Fast / slow:'}</span>
             {MA_PRESETS.map((p) => (
-              <button key={p.join('-')} onClick={() => { setMa(p); setResult(null) }} aria-pressed={ma === p} style={btnStyle(ma === p)}>
+              <button key={p.join('-')} onClick={() => { if (ma !== p) { setMa(p); setResult(null) } }} aria-pressed={ma === p} style={btnStyle(ma === p)}>
                 {isCN ? `${p[0]} 日 / ${p[1]} 日` : `${p[0]} / ${p[1]} days`}
               </button>
             ))}
@@ -386,7 +386,7 @@ export default function BacktestPanel({ stocks }) {
             {isCN ? '时间范围：' : 'Period:'}
           </span>
           {PERIODS.map((p) => (
-            <button key={p.key} onClick={() => { setPeriod(p.key); setResult(null) }}
+            <button key={p.key} onClick={() => { if (period !== p.key) { setPeriod(p.key); setResult(null) } }}
               style={btnStyle(period === p.key)}>
               {isCN ? p.zh : p.en}
             </button>
@@ -510,7 +510,7 @@ export default function BacktestPanel({ stocks }) {
           {result.strategy === 'custom' && <RuleChecks halves={result.halves} tries={(tried[stock.code] || []).length} code={stock.code} lang={lang} />}
           {result.strategy === 'custom' && us && <RuleEvidence rule={result.rule} symbol={stock.code} lang={lang} />}
           {strategy === 'ma' && <MaGrid symbol={stock.code} market={market} period={period === '1y' || period === '2y' ? '5y' : period} lang={lang} active={ma} short={us && short} />}
-          {strategy === 'ma' && us && <MaEvidence symbol={stock.code} lang={lang} active={ma} />}
+          {!custom && us && <ClassicReport symbol={stock.code} lang={lang} strategy={strategy} ma={ma} />}
 
           {result.wiped_out && (
             <div role="alert" style={{ fontSize: 13, color: 'var(--red-bright)' }}>

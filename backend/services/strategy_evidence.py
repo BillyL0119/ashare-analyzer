@@ -1,15 +1,21 @@
 """
 Evidence from hundreds of stocks for the two learning tools, so nobody has to judge a trading rule by one chart.
 
-One stock's back-test is an anecdote. This module runs the same rules on every S&P 500 company the factor lab has
-ten years of prices for (today's members plus past members that are still listed; total-return prices, dividends
-reinvested) and keeps the summary in data/strategy_evidence.json. As on the back-test page, the crossover reads
+One stock's back-test is an anecdote. This module runs the same rules on every company the factor lab has ten
+years of prices for (today's S&P 500 members, past members that are still listed, and the large foreign and other
+US listings of the site's own list: made_of counts the three; total-return prices, dividends reinvested) and keeps
+the summary in data/strategy_evidence.json. As on the back-test page, the crossover reads
 its averages from the quoted closes (what a chart shows) and the money is counted on the total-return prices:
 
   moving-average crossover   each of the four window pairs the page offers, over the last five years and over the
       whole history: how many stocks the rule beat buying and holding on, by how much it trailed or led in the
       middle case, what everyone-doing-it would have averaged, and the one thing trend rules are honestly good at:
       how often the worst drop was shallower.
+  the report card            the classic rules of the textbooks side by side (CLASSIC: the crossovers, the 200-day
+      line, MACD, a 20-day breakout, RSI, Bollinger bands), each with its usual numbers, on the same stocks and
+      windows. Each rule is set against buying and holding and against the same share of the money kept in the
+      stock all along without any timing (_steady), which is what going in and out at random averages to; and,
+      year by year, how far it was ahead of or behind holding.
   pairs trading              every stock is paired with the same-sector stock whose daily returns moved most like its
       own in the FIRST half of the history (the choice never sees the second half; two share classes of one company
       are not a pair, and a stock whose closest peer barely moves with it has none). The second half is then traded
@@ -36,7 +42,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 from services import backtest_engine as be
-from services import pairs, rates
+from services import pairs, rates, rules
 
 log = logging.getLogger("strategy_evidence")
 
@@ -45,8 +51,11 @@ SECTORS = os.path.join(os.path.dirname(__file__), "..", "data", "us_gics_sectors
 MAX_AGE = 7 * 86400
 WARM = max(s for _, s in be.MA_PRESETS) + 5
 MAX_GAPS = 5                       # missing days tolerated in a stock's window (filled with the last price)
-VERSION = 3                        # the file's layout or method; an older file is rebuilt, and hidden until it is
+VERSION = 4                        # the file's layout or method; an older file is rebuilt, and hidden until it is
 #                                    3 (2026-12-05): the crossover reads the quoted closes, not the total-return ones
+#                                    4 (2026-12-07): the report card of classic rules ("classic")
+MIN_YEAR_DAYS = 120                # a calendar year is on the report card when the window holds this many of its days
+FULL_YEAR_DAYS = 245               # with fewer sessions than this the year is marked as not complete
 MAX_DROP = 0.03                    # a build counting over 3% fewer stocks than the last file waits for the prices
 NOT_STOCKS = {"CCZ"}               # in the price cache but not a company's shares (a Comcast exchangeable note)
 # Two share classes of one company move as one: that is an identity, not a pair to trade.
@@ -54,6 +63,19 @@ SAME_COMPANY = [{"GOOG", "GOOGL"}, {"BRK.A", "BRK.B"}, {"NWS", "NWSA"}, {"FOX", 
                 {"LEN", "LEN.B"}, {"BF.A", "BF.B"}, {"HEI", "HEI.A"}, {"Z", "ZG"}, {"LBTYA", "LBTYK"}, {"LBRDA", "LBRDK"}]
 SAME_CORR = 0.96                   # a net for classes the list does not know (real peers reach about 0.94 at most)
 MIN_CORR = 0.30                    # under this the closest same-sector stock is no peer (a foreign listing, an odd security)
+
+# The report card. The rules and their numbers are the ones every textbook gives; the list was fixed on 2026-12-07
+# before any result was looked at, and nothing in it is tuned. The first seven are the back-test page's own
+# strategies. Changing the list or a number changes what the card says: raise VERSION and say so on the methods page.
+CLASSIC = (
+    *((f"ma_{fast}_{slow}", "trend", rules.ma_rule(fast, slow)) for fast, slow in be.MA_PRESETS),
+    ("above_200", "trend", rules.ma_rule(1, 200)),                       # held while the close is above its 200-day average
+    ("macd", "trend", rules.PRESETS["macd"]),
+    ("breakout", "trend", rules.validate({"buy": {"when": [{"k": "breakout", "n": 20, "dir": "high"}]},
+                                          "sell": {"when": [{"k": "breakout", "n": 10, "dir": "low"}]}})),
+    ("rsi", "reversal", rules.PRESETS["rsi"]),
+    ("boll", "reversal", rules.PRESETS["boll"]),
+)
 _mem = {"mtime": 0.0, "data": None}
 _lock = threading.Lock()
 
@@ -74,6 +96,12 @@ def _r(x, d=1):
     return None if x is None or not np.isfinite(x) else round(float(x), d)
 
 
+def _more(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """a is more than b by more than rounding noise. A rule that was invested all along ends where buying and
+    holding does, to the last few bits: that is a tie, not a win for either."""
+    return a - b > 1e-9
+
+
 def _usable(symbols: list, seg: np.ndarray, quoted, skip):
     """(symbol, total-return column, quoted column or None) of each stock with prices all through the window."""
     for j, sym in enumerate(symbols):
@@ -86,6 +114,20 @@ def _usable(symbols: list, seg: np.ndarray, quoted, skip):
         if quoted is not None and seen is None:
             continue
         yield sym, col, seen
+
+
+def made_of(sample, members) -> dict:
+    """What a sample of tickers is made of, by the S&P 500 membership file (routers/factors._membership):
+    {"members": in the index today, "past": left it, "others": never in it}. The others are the large foreign
+    companies listed in the US, and a few US ones, that the site's own list of large stocks adds to the index.
+    None when there is no membership file to tell them apart."""
+    if not members:
+        return None
+    now = {t for t, spans in members.items() if any(end is None for _, end in spans)}
+    sample = list(sample)
+    return {"members": sum(1 for sym in sample if sym in now),
+            "past": sum(1 for sym in sample if sym in members and sym not in now),
+            "others": sum(1 for sym in sample if sym not in members)}
 
 
 def _five_years(n_days: int) -> int:
@@ -137,10 +179,10 @@ def _summary(a: np.ndarray) -> dict:
     """a: one row a stock: the rule's return, buy-and-hold's, the rule's worst drop, buy-and-hold's, the share of
     days invested (all in percent)."""
     diff = a[:, 0] - a[:, 1]
-    return {"n": len(a), "beat": _r((diff > 0).mean() * 100), "median_diff": _r(np.median(diff)),
+    return {"n": len(a), "beat": _r(_more(a[:, 0], a[:, 1]).mean() * 100), "median_diff": _r(np.median(diff)),
             "avg_rule": _r(a[:, 0].mean()), "avg_hold": _r(a[:, 1].mean()),
             "median_rule": _r(np.median(a[:, 0])), "median_hold": _r(np.median(a[:, 1])),
-            "dd_shallower": _r((a[:, 2] < a[:, 3]).mean() * 100),
+            "dd_shallower": _r(_more(a[:, 3], a[:, 2]).mean() * 100),
             "median_dd_rule": _r(np.median(a[:, 2])), "median_dd_hold": _r(np.median(a[:, 3])),
             "median_time_in_market": _r(np.median(a[:, 4]), 0)}
 
@@ -150,10 +192,12 @@ def rule_on_stocks(world: dict, rule: dict, cash_daily: list = None, skip=("SPY"
     last five years: the same stocks, the same window and the same money rules as the crossover above, so the two
     can be read side by side. The rule reads the quoted closes; the money is counted with dividends.
 
-    {"from", "to", "bars", "summary": the figures of _summary plus "never_bought" and "median_buys",
-     "stocks": {ticker: [rule's return, buy-and-hold's, rule's worst drop, buy-and-hold's]}}, or None when the
-    history is too short to test on."""
-    from services import rules
+    {"from", "to", "bars", "summary": the figures of _summary plus "never_bought" and "median_buys", and the rule
+     against the same share of the money held all along without timing (_steady): "time" (that share, the
+     average of the stocks), "beat_steady", "median_diff_steady", "median_steady", "avg_steady",
+     "dd_shallower_steady", "median_dd_steady",
+     "stocks": {ticker: [rule's return, buy-and-hold's, rule's worst drop, buy-and-hold's, the steady share's
+                         return]}}, or None when the history is too short to test on."""
     dates, symbols = world["dates"], world["symbols"]
     start = max(WARM, rules.warm_days(rule))
     rows = min(len(dates), 1260 + start)
@@ -166,12 +210,123 @@ def rule_on_stocks(world: dict, rule: dict, cash_daily: list = None, skip=("SPY"
     C = np.column_stack([c for _, c, _ in cols])
     P = np.column_stack([c if seen is None else seen for _, c, seen in cols])
     _, held = rules.positions(P, rule, start)
-    m = rules.fast_many(C, held, start, be.FEES["us"], cash_daily[-rows:] if cash_daily is not None else None)
+    fee, cash = be.FEES["us"], cash_daily[-rows:] if cash_daily is not None else None
+    m = rules.fast_many(C, held, start, fee, cash)
     a = np.column_stack([m["total_return"], m["hold_return"], m["max_drawdown"], m["hold_max_drawdown"], m["time_in_market"]])
     summary = _summary(a)
     summary.update({"never_bought": int((m["buys"] == 0).sum()), "median_buys": _r(np.median(m["buys"]), 0)})
+    idle = np.asarray(cash[start + 1:], dtype=float) if cash is not None else np.zeros(rows - start - 1)
+    steady = _steady(C[start:], float(m["time_in_market"].mean()) / 100, idle, fee)
+    made, dd_s = (steady[-1] - 1) * 100, _worst(steady)
+    summary.update({"time": _r(m["time_in_market"].mean()),
+                    "beat_steady": _r(_more(a[:, 0], made).mean() * 100), "median_diff_steady": _r(np.median(a[:, 0] - made)),
+                    "median_steady": _r(np.median(made)), "avg_steady": _r(made.mean()),
+                    "dd_shallower_steady": _r(_more(dd_s, a[:, 2]).mean() * 100), "median_dd_steady": _r(np.median(dd_s))})
     return {"from": dates[-rows + start], "to": dates[-1], "bars": rows - start, "summary": summary,
-            "stocks": {sym: [_r(a[j, 0]), _r(a[j, 1]), _r(a[j, 2]), _r(a[j, 3])] for j, (sym, _, _) in enumerate(cols)}}
+            "stocks": {sym: [_r(a[j, 0]), _r(a[j, 1]), _r(a[j, 2]), _r(a[j, 3]), _r(made[j])] for j, (sym, _, _) in enumerate(cols)}}
+
+
+def _worst(v: np.ndarray) -> np.ndarray:
+    """The deepest fall from an earlier high of each column, in percent."""
+    return np.max(1 - v / np.maximum.accumulate(v, axis=0), axis=0) * 100
+
+
+def _steady(w: np.ndarray, share: float, idle: np.ndarray, fee) -> np.ndarray:
+    """The money, day by day, of keeping `share` of it in each stock all along and the rest in cash, with no timing:
+    brought back to that share after every close (a fee on what that trades, and on the first purchase).
+
+    This is the yardstick for a rule's timing. Going in and out on the toss of a coin that comes up "in" on `share`
+    of the days makes, on average and before fees, exactly this: the expected growth of each day is the same mix.
+    A rule that ends behind it gained nothing from when it bought and sold."""
+    r = w[1:] / w[:-1] - 1
+    c = np.asarray(idle, dtype=float)[:, None]
+    traded = share * (1 - share) * np.abs(r - c)                        # sold after the stock did better, bought after worse
+    growth = 1 + share * r + (1 - share) * c - traded * np.where(r > c, fee[1], fee[0])
+    first = np.full((1, w.shape[1]), 1 - share + share / (1 + fee[0]))
+    return np.cumprod(np.concatenate([first, growth]), axis=0)
+
+
+def _year_spans(days: list) -> list:
+    """(year, row of its first session, row of its last) for each calendar year the window holds at least
+    MIN_YEAR_DAYS sessions of."""
+    spans, i = [], 0
+    while i < len(days):
+        j = i
+        while j + 1 < len(days) and days[j + 1][:4] == days[i][:4]:
+            j += 1
+        if j - i + 1 >= MIN_YEAR_DAYS:
+            spans.append((days[i][:4], i, j))
+        i = j + 1
+    return spans
+
+
+def _card(m: dict, steady: np.ndarray) -> dict:
+    """One line of the report card: a rule's figures over the stocks of a window. Lists of three are
+    [the rule, the same share held all along, buying and holding]."""
+    R, H, S = m["total_return"], m["hold_return"], (steady[-1] - 1) * 100
+    dd_r, dd_h, dd_s = m["max_drawdown"], m["hold_max_drawdown"], _worst(steady)
+    return {"n": len(R), "time": _r(m["time_in_market"].mean()),
+            "beat": _r(_more(R, H).mean() * 100), "median_diff": _r(np.median(R - H)),
+            "beat_steady": _r(_more(R, S).mean() * 100), "median_diff_steady": _r(np.median(R - S)),
+            "median": [_r(np.median(R)), _r(np.median(S)), _r(np.median(H))],
+            "avg": [_r(R.mean()), _r(S.mean()), _r(H.mean())],
+            "dd_shallower": _r(_more(dd_h, dd_r).mean() * 100), "dd_shallower_steady": _r(_more(dd_s, dd_r).mean() * 100),
+            "median_dd": [_r(np.median(dd_r)), _r(np.median(dd_s)), _r(np.median(dd_h))],
+            "median_buys": _r(np.median(m["buys"]), 0), "never_bought": int((m["buys"] == 0).sum())}
+
+
+def build_classic(dates: list, symbols: list, closes: np.ndarray, cash_daily: list, skip=("SPY", *NOT_STOCKS),
+                  prices: np.ndarray = None) -> dict:
+    """The report card: every rule of CLASSIC on the stocks and the two windows of build_ma, with the same money
+    rules (signals read from the quoted closes when `prices` has them, money counted with dividends, traded at the
+    next close, idle cash earning interest).
+
+    {"rules": [{"id", "family", "rule"}],
+     "windows": {"5y" | "all": {"from", "to", "bars", "n", "cash": what cash alone made, "rows": {id: _card}}},
+     "years": the whole-history window year by year: [{"year", "from", "to", "days", "partial", "hold": what
+              holding every stock made on average, "gap": {id: the rule's average lead over holding, in points}}],
+     "stocks": {ticker: {window: {"hold": [return, worst drop],
+                                  "rows": [[rule's return, its worst drop, the steady share's return, its worst drop]
+                                           for each rule in order]}}}}"""
+    fee = be.FEES["us"]
+    start = max([WARM] + [rules.warm_days(rule) for _, _, rule in CLASSIC])
+    out = {"rules": [{"id": rid, "family": family, "rule": rule} for rid, family, rule in CLASSIC],
+           "windows": {}, "years": [], "stocks": {}}
+    for name in ("5y", "all"):
+        rows = len(dates) if name == "all" else min(len(dates), 1260 + start)
+        if rows < start + 252:
+            continue
+        cols = list(_usable(symbols, closes[-rows:], prices[-rows:] if prices is not None else None, skip))
+        if not cols:
+            continue
+        C = np.column_stack([c for _, c, _ in cols])
+        P = np.column_stack([c if seen is None else seen for _, c, seen in cols])
+        cash, days = cash_daily[-rows:], dates[-rows + start:]
+        w, idle = C[start:], np.asarray(cash[start + 1:], dtype=float)
+        spans = _year_spans(days) if name == "all" else []
+        years = [{"year": y, "from": days[i], "to": days[j], "days": j - i + 1, "partial": j - i + 1 < FULL_YEAR_DAYS, "gap": {}}
+                 for y, i, j in spans]
+        table, cells, held_all = {}, [[] for _ in cols], None
+        for rid, _, rule in CLASSIC:
+            _, held = rules.positions(P, rule, start)
+            m = rules.fast_many(C, held, start, fee, cash, paths=True)
+            steady = _steady(w, float(m["time_in_market"].mean()) / 100, idle, fee)
+            table[rid] = _card(m, steady)
+            dd_s, eq, hold = _worst(steady), m["equity"], m["hold_equity"]
+            held_all = held_all or (m["hold_return"], m["hold_max_drawdown"])      # the same under every rule
+            for k in range(len(cols)):
+                cells[k].append([_r(m["total_return"][k]), _r(m["max_drawdown"][k]), _r((steady[-1, k] - 1) * 100), _r(dd_s[k])])
+            for year, (_, i, j) in zip(years, spans):
+                a = max(i - 1, 0)                                                   # from the close before the year's first session
+                year["hold"] = _r((hold[j] / hold[a] - 1).mean() * 100)
+                year["gap"][rid] = _r((eq[j] / eq[a] - hold[j] / hold[a]).mean() * 100)
+        for k, (sym, _, _) in enumerate(cols):
+            out["stocks"].setdefault(sym, {})[name] = {"hold": [_r(held_all[0][k]), _r(held_all[1][k])], "rows": cells[k]}
+        out["windows"][name] = {"from": days[0], "to": days[-1], "bars": rows - start, "n": len(cols),
+                                "cash": _r((np.prod(1 + idle) - 1) * 100), "rows": table}
+        if name == "all":
+            out["years"] = years
+    return out
 
 
 def _same_company(a: str, b: str) -> bool:
@@ -299,12 +454,16 @@ def build(world: dict, sectors: dict) -> dict:
     dates, symbols, closes = world["dates"], world["symbols"], world["closes"]
     cash = rates.daily_returns(dates)
     today = world.get("today") or set()
+    ma = build_ma(dates, symbols, closes, cash, prices=world.get("prices"))
+    five = [sym for sym, rows in ma["stocks"].items() if "5y" in rows]          # the stocks of the five-year tables
     return {
         "version": VERSION, "built": datetime.now(timezone.utc).isoformat(timespec="seconds"), "as_of": dates[-1],
         "universe": {"priced": len(symbols) - 1, "today": sum(1 for s in symbols if s in today),
-                     "past_members": sum(1 for s in symbols if s not in today and s != "SPY"), "first_date": dates[0]},
+                     "past_members": sum(1 for s in symbols if s not in today and s != "SPY"), "first_date": dates[0],
+                     "sample": made_of(five, world.get("members"))},
         "cash_rate": rates.average_annual(dates) if any(cash) else None,
-        "ma": build_ma(dates, symbols, closes, cash, prices=world.get("prices")),
+        "ma": ma,
+        "classic": build_classic(dates, symbols, closes, cash, prices=world.get("prices")),
         "signal_prices": "quoted" if world.get("prices") is not None else "same",
         "pairs": build_pairs(dates, symbols, closes, sectors, cash if any(cash) else None),
     }
@@ -391,6 +550,31 @@ def stock_view(symbol: str, data: dict = None) -> dict:
                 cells.append({"rule": rule, "hold": hold, "dd_rule": dd_rule, "dd_hold": dd_hold,
                               "percentile": round(100 * sum(1 for d in diffs if d < rule - hold) / max(1, len(diffs)))})
             view[w] = cells
+        out["stock"] = view
+    return out
+
+
+def classic_view(symbol: str, data: dict = None) -> dict:
+    """The report card plus one stock's own lines: its figures under each rule and, as in stock_view, the share
+    of stocks on which the rule did worse against holding than it did on this one."""
+    data = data or load()
+    card = (data or {}).get("classic")
+    if not card:
+        return {"ready": False}
+    out = {"ready": True, "built": data["built"], "as_of": data["as_of"], "universe": data["universe"], "cash_rate": data.get("cash_rate"),
+           "rules": card["rules"], "windows": card["windows"], "years": card["years"], "stock": None}
+    mine = card["stocks"].get(symbol.upper())
+    if mine:
+        view = {}
+        for w, cell in mine.items():
+            hold, dd_hold = cell["hold"]
+            lines = {}
+            for k, r in enumerate(card["rules"]):
+                rule, dd_rule, steady, dd_steady = cell["rows"][k]
+                diffs = [v[w]["rows"][k][0] - v[w]["hold"][0] for v in card["stocks"].values() if w in v]
+                lines[r["id"]] = {"rule": rule, "dd_rule": dd_rule, "steady": steady, "dd_steady": dd_steady,
+                                  "percentile": round(100 * sum(1 for d in diffs if d < rule - hold) / max(1, len(diffs)))}
+            view[w] = {"hold": hold, "dd_hold": dd_hold, "rows": lines}
         out["stock"] = view
     return out
 
