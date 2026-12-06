@@ -46,6 +46,7 @@ RATE_RULES = [
     ("/api/classes/create",  "POST", 10, 3600),
     ("/api/classes",         "POST", 120, 60),
     ("/api/moves",           "POST", 30, 60),    # AI explanation of a price move
+    ("/api/us/chart-story",  "POST", 30, 60),    # AI telling of a stretch of the K-line chart
     ("/api/comments",        "POST", 60, 3600),
     ("/api/export",          "*",    20, 60),    # PDF/Excel generation is CPU heavy
     ("/api/backtest",        "*",    40, 60),
@@ -70,6 +71,8 @@ GLOBAL_RULES = [
     ("/api/analysis/kline-segment", "POST", 30, 60),
     ("/api/analysis/kline-segment", "POST", 1500, 86400),
     ("/api/moves",                  "POST", 60, 60),
+    ("/api/us/chart-story",         "POST", 60, 60),
+    ("/api/us/chart-story",         "POST", 3000, 86400),
     ("/api/export",                 "*",    40, 60),
 ]
 

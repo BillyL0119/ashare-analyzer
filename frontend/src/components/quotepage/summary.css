@@ -89,6 +89,29 @@
 .qs-k-marks select:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
 .qs-k-tested { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
 .qs-k-tested .qp-link { font-size: 13px; }
+/* The stretch on screen told by AI (ChartStory.jsx): a quiet button under the chart, then the text and the facts
+   it was written from, set off by a hairline and not by a box of its own */
+.qs-k-story { margin: 12px 0 0; }
+.qs-k-story .ask { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.qs-k-story .ask button {
+  padding: 5px 12px; min-height: 0; font: inherit; font-size: 13px; font-weight: 500; color: var(--text-primary);
+  background: transparent; border: 1px solid var(--border-glow); border-radius: 8px; cursor: pointer;
+}
+.qs-k-story .ask button:not(:disabled):hover { background: var(--bg-hover); }
+.qs-k-story .ask button:disabled { color: var(--text-muted); cursor: default; }
+.qs-k-story .ask button:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+.qs-k-story .ask .span { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.qs-k-story .wait { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.qs-k-story .told { margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--border-primary); }
+.qs-k-story .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.qs-k-story h4 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.qs-k-story .text { margin: 8px 0 0; max-width: 76ch; font-size: 14px; line-height: 1.7; color: var(--text-primary); }
+.qs-k-story .text + .qp-note { margin-top: 6px; }
+.qs-k-story h5 { margin: 14px 0 0; font-size: 12.5px; font-weight: 600; color: var(--text-primary); letter-spacing: 0; }
+.qs-k-story ul { margin: 6px 0 0; padding: 0 0 0 18px; max-width: 86ch; font-size: 13px; line-height: 1.6; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.qs-k-story li { margin: 3px 0 0; overflow-wrap: anywhere; }
+.qs-k-story ul + .qp-note { margin-top: 8px; }
+.qs-k-story .nw { white-space: nowrap; }
 .qs-chart.is-k.has-pane { height: 540px; }
 @media (max-width: 520px) { .qs-chart.is-k.has-pane { height: 480px; } }
 

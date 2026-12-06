@@ -45,12 +45,16 @@ export const METHOD = {
       { h: '为什么涨跌', body: [
         '找出一只股票过去一年里涨跌最大的几天，列出那天记录在案的事实：大盘和行业的涨跌、美国证监会（SEC）文件、美联储议息日、新闻标题、A 股的公司公告。只有在你点按钮时，AI 才会只根据这些事实写一段解释，并注明它可能出错。',
       ] },
+      { h: 'AI 讲这一段（K 线图）', body: [
+        '在美股 K 线图下面点"AI 讲这一段"，程序先用图上的每日价格算出这一段的事实：涨跌多少、和标普 500 指数基金相比怎样、最高价和最低价、途中最深的回落、涨跌最大的两天和当天有记录的事（美国证监会文件、美联储议息日、新闻标题）、均线的位置和交叉、分红、业绩发布日。AI 只拿到这些事实，把它们讲成一小段话。',
+        '展示之前程序会检查这段话：里面的每个数字都必须是事实里的数字，百分比必须是事实里的百分比；不能出现支撑位、压力位、预测或买卖建议。第一次不通过会让 AI 重写一次，再不通过就只列出事实。事实清单始终显示在这段话下面，可以逐条对照。"当天有记录"只表示发生在同一天，不表示它就是原因。',
+      ] },
       { h: '今日大事（新闻页）', body: [
         '每天美股收盘后生成一次。我们把当天的指数和行业涨跌、涨跌最大的大公司、美国公布的经济数据和最近 24 小时的新闻标题编号交给 AI（DeepSeek），由它挑出四件最重要的事，并写出标题和说明。',
         '保留之前会检查：每件事必须注明依据的是哪几条资料；文字里的每个数字都必须出现在资料里；不能有投资建议。检查不通过时，改用固定模板根据行情数据生成。配图只用免费授权的照片：讲某家公司时用这家公司在 Wikimedia 上的照片，其他用主题照片，从不用新闻社的照片。',
       ] },
       { h: 'AI 生成的内容', body: [
-        'AI 老师、新闻摘要、涨跌原因、经济学案例和今日大事由 DeepSeek 的模型生成。各功能都尽量只把事实交给 AI，并检查它的回答（例如数字必须一致、不能有承诺收益的说法）。但 AI 仍然可能出错，所有 AI 内容都会标明。',
+        'AI 老师、新闻摘要、涨跌原因、K 线图上的"AI 讲这一段"、经济学案例和今日大事由 DeepSeek 的模型生成。各功能都尽量只把事实交给 AI，并检查它的回答（例如数字必须一致、不能有承诺收益的说法）。但 AI 仍然可能出错，所有 AI 内容都会标明。',
       ] },
       { h: '模拟炒股的规则', body: [
         { list: [
@@ -108,12 +112,16 @@ export const METHOD = {
       { h: 'Why it moved', body: [
         'The biggest daily moves of the past year are listed with the facts on record for each day: the market’s and the sector’s move, SEC filings, Fed decision days, headlines and, for A-shares, company announcements. Only when you press the button does AI write an explanation from those facts alone, marked as possibly wrong.',
       ] },
+      { h: 'Explain this stretch (K-line chart)', body: [
+        'Under the K-line chart of a US stock, "Explain this stretch" first has the program work out the facts of the stretch on screen from the chart’s daily prices: the change and how it compares with the S&P 500 fund, the highest and the lowest price, the deepest fall on the way, the two biggest days and what is on record for them (SEC filings, Fed decision days, headlines), where the averages stand and where they crossed, dividends and earnings days. The AI is given only these facts and tells them as a short paragraph.',
+        'Before the paragraph is shown the program checks it: every number must be one of the facts’ numbers and every percentage one of their percentages, and it may not name support or resistance levels, predict, or advise. A text that fails is written once more; if that fails too, only the facts are shown. The facts are always listed under the paragraph, so each sentence can be checked. "On record for that day" means it happened the same day, not that it was the cause.',
+      ] },
       { h: 'Today’s big events (news page)', body: [
         'Made once a day after the US close. The day’s index and sector moves, the biggest large-company moves, US economic releases and the last 24 hours of headlines are numbered and given to an AI model (DeepSeek), which picks the four most important events and writes a title and explanation for each.',
         'Before anything is kept: each event must name the facts it rests on, every number in the text must appear in those facts, and there must be no investment advice. If the checks fail, a plain version is made from the market data. Pictures are free-licence photos only: the company’s own photo on Wikimedia for a company event, otherwise a topic photo; never news-agency photos.',
       ] },
       { h: 'AI-written content', body: [
-        'The AI teacher, news summaries, "why it moved", the economics case library and today’s big events are written by DeepSeek models. Each feature gives the model facts and checks the answer (for example, numbers must match and promises of returns are refused). AI can still be wrong, and all AI content is labelled.',
+        'The AI teacher, news summaries, "why it moved", "explain this stretch" on the K-line chart, the economics case library and today’s big events are written by DeepSeek models. Each feature gives the model facts and checks the answer (for example, numbers must match and promises of returns are refused). AI can still be wrong, and all AI content is labelled.',
       ] },
       { h: 'Paper trading rules', body: [
         { list: [

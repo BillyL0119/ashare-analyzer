@@ -44,6 +44,31 @@ app.include_router(events_calendar.router, prefix="/api/events")
 app.include_router(factors.router, prefix="/api/us/factors")
 from routers import kline_training  # noqa: E402
 app.include_router(kline_training.router, prefix="/api/kline-training")
+# The chart story. A dev machine has no AI key, so the page would only ever show the facts: without a key a
+# stand-in "AI" retells the first facts, which is enough to look at the panel. DEV_STORY=facts keeps it silent.
+from routers import quote_story  # noqa: E402
+from services import kline_story as _story  # noqa: E402
+app.include_router(quote_story.router, prefix="/api/us/chart-story")
+
+
+def _stand_in(messages):
+    if os.getenv("DEV_STORY") == "facts":
+        return None
+    en, zh = messages[1]["content"].split("\n\nAnswer with")[0].split("\n\nFACTS (Chinese, the same facts)\n")
+
+    def fit(lead, lines, joint, limit):          # as many of the first facts as a real answer is long
+        text = lead
+        for line in lines[1:]:
+            if len(text) + len(line) > limit:
+                break
+            text += joint + line
+        return text
+    return {"zh": fit("（本机没有 AI 密钥，这是占位文字。）", zh.split("\n"), "", 240),
+            "en": fit("(No AI key on this machine: stand-in text.)", en.split("\n")[1:], " ", 700)}
+
+
+if not os.getenv("DEEPSEEK_API_KEY"):
+    _story._ask = _stand_in
 
 # Admin quant desk with the admin check stubbed out: only ever on a dev machine, which is the only place a fake
 # session can reach it (production keeps services.auth.require_admin on every request).

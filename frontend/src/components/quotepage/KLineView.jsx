@@ -10,6 +10,7 @@ import { MA_PERIODS, boll, macd, rsi, sma, visibleWindow, withLiveBar } from './
 import { LINE_WIDTH, priceDigits } from './klineLook'
 import { RULES, parseRule, ruleUrl, tradeMarks } from './marks'
 import useCompareStore from '../../store/compareStore'
+import ChartStory from './ChartStory'
 import summaryStrings, { fill } from './summaryStrings'
 
 // The K-line (candlestick) view of the summary chart: candles, five moving averages, volume underneath.
@@ -286,6 +287,9 @@ export default function KLineView({ code, lang, live, interval }) {
   const shown = (list) => (span && rows[span[0]] && rows[span[1]]
     ? list.filter(([d]) => d >= rows[span[0]][0] && d <= rows[span[1]][0]).length : list.length)
   const marked = trades ? trades.buys.length + trades.sells.length : 0
+  // The stretch on screen, for "explain this stretch": the first session of its first candle to the last of its last
+  const first = ok && span ? rows[span[0]] : null
+  const last = ok && span ? rows[span[1]] : null
   const outcome = !tested ? '' : [
     fill(S.kMarksCount, { from: tested.dates?.[0], to: tested.dates?.[tested.dates.length - 1], n: tested.total_trades }),
     fill(S.kMarksMoney, { rule: fmtSignedPct(tested.total_return, 1), hold: fmtSignedPct(tested.hold_return, 1) }),
@@ -385,6 +389,7 @@ export default function KLineView({ code, lang, live, interval }) {
           {daily && tested && <>{' '}<button type="button" className="qp-link" onClick={() => openView('backtest')}>{S.kMarksMore}</button></>}
         </p>
       )}
+      <ChartStory code={code} lang={lang} from={first ? first[0] : null} to={last ? last[6] || last[0] : null} />
       <p className="qp-note">{S.kNote}{picked && daily ? gap + S.kMarksHow : ''}</p>
       {notes.map(([key, text]) => <p key={key} className="qp-note">{text}</p>)}
     </>

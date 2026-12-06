@@ -537,6 +537,9 @@ app.include_router(quote_kline_router, prefix="/api/us/quote", tags=["quote"])
 app.include_router(quote_holders_router, prefix="/api/us/quote", tags=["quote"])
 app.include_router(events_calendar_router, prefix="/api/events", tags=["events"])
 app.include_router(factors_router, prefix="/api/us/factors", tags=["factors"])
+# The stretch on screen in the K-line view, told from facts the program works out (AI text is checked against them)
+from routers.quote_story import router as quote_story_router
+app.include_router(quote_story_router, prefix="/api/us/chart-story", tags=["quote"])
 # K-line training: a hidden stretch of real history to judge, then the reveal (nothing is stored)
 from routers.kline_training import router as kline_training_router
 app.include_router(kline_training_router, prefix="/api/kline-training", tags=["practice"])
