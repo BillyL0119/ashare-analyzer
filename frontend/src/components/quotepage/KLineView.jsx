@@ -6,9 +6,9 @@ import { chartFont, maLineColors } from '../../utils/chartTheme'
 import useChartChoice from './chartChoice'
 import useQuoteApi from './useQuoteApi'
 import { DASH, fmtCompact, fmtDate, fmtPrice, fmtShortDate, fmtSigned, fmtSignedPct, isNum, changeColor } from './format'
-import { MA_PERIODS, sma, visibleWindow, withLiveBar } from './kline'
+import { MA_PERIODS, boll, macd, rsi, sma, visibleWindow, withLiveBar } from './kline'
 import { LINE_WIDTH, priceDigits } from './klineLook'
-import summaryStrings from './summaryStrings'
+import summaryStrings, { fill } from './summaryStrings'
 
 // The K-line (candlestick) view of the summary chart: candles, five moving averages, volume underneath.
 // The figures of the candle under the pointer are written in a row above the chart instead of a floating box,
@@ -20,23 +20,62 @@ const OPENING_SPAN = { '1d': 120, '1wk': 104, '1mo': 120 }
 const MIN_SPAN = 20
 const openingSpan = (interval, width) => Math.min(OPENING_SPAN[interval] || 120, Math.max(40, Math.floor((width - 60) / 6)))
 // Layout from the bottom up (px), so the same numbers work at every chart height:
-// zoom slider, date labels, volume pane, gap, candle pane.
+// zoom slider, date labels, the indicator pane when one is chosen, volume pane, candle pane.
 const SLIDER = { bottom: 4, height: 18 }
-const VOLUME = { bottom: 48, height: 64 }
-const PRICE_BOTTOM = VOLUME.bottom + VOLUME.height + 14
+const FOOT = 48                  // under the lowest pane: the dates and the slider
+const VOLUME_H = 64
+const PANE_H = 84                // with a pane the chart is PANE_H + GAP taller (summary.css: .has-pane)
+const GAP = 14
 const RIGHT = 56
+const paneLayout = (pane) => {
+  const ind = pane ? { bottom: FOOT, height: PANE_H } : null
+  const volume = { bottom: FOOT + (ind ? PANE_H + GAP : 0), height: VOLUME_H }
+  return { ind, volume, priceBottom: volume.bottom + VOLUME_H + GAP }
+}
+const PANE_TITLE = { macd: 'MACD (12, 26, 9)', rsi: 'RSI (14)' }
 
-function buildOption({ rows, lines, hidden, lang, interval, theme }) {
+// The lines of the pane under the volume. Neither uses the candles' green and red: the MACD bars are neutral and
+// show their sign by standing above or below the zero line.
+function paneSeries(pane, ind, at, colors) {
+  const base = { xAxisIndex: at, yAxisIndex: at, silent: true, emphasis: { disabled: true } }
+  const line = (id, data, color) => ({
+    ...base, id, type: 'line', data, showSymbol: false, symbol: 'none', smooth: false, connectNulls: false,
+    lineStyle: { width: 1.25, color }, itemStyle: { color },
+  })
+  const guide = (values, lineStyle) => ({
+    silent: true, symbol: 'none', animation: false, lineStyle,
+    label: { show: true, position: 'end', distance: 6, color: THEME.text, fontSize: 11, formatter: ({ value }) => String(value) },
+    data: values.map((v) => ({ yAxis: v })),
+  })
+  if (pane === 'macd') {
+    return [
+      { ...base, id: 'hist', type: 'bar', barMaxWidth: 18, data: ind.hist, itemStyle: { color: THEME.text, opacity: 0.5 } },
+      { ...line('dif', ind.dif, colors.ink), markLine: guide([0], { type: 'solid', color: THEME.border, width: 1 }) },
+      line('dea', ind.dea, colors.slow),
+    ]
+  }
+  return [{ ...line('rsi', ind, colors.ink), markLine: guide([70, 30], { type: 'dashed', color: colors.guide, width: 1 }) }]
+}
+
+function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors }) {
   const light = theme === 'light'
   const up = riseColor('us')
   const down = fallColor('us')
   const dates = rows.map((r) => r[0])
   const axisLine = { lineStyle: { color: THEME.border } }
+  const L = paneLayout(pane)
+  const grids = [
+    { left: 4, right: RIGHT, top: 8, bottom: L.priceBottom },
+    { left: 4, right: RIGHT, height: VOLUME_H, bottom: L.volume.bottom },
+    ...(L.ind ? [{ left: 4, right: RIGHT, height: PANE_H, bottom: L.ind.bottom }] : []),
+  ]
+  const lowest = grids.length - 1
+  const hiddenAxis = { axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false }, axisPointer: { show: false } }
   const pointerLabel = {
     backgroundColor: light ? '#0a1f44' : '#dde3ee', color: light ? '#ffffff' : '#0e1625',
     fontSize: 11, padding: [3, 5], borderRadius: 3,
   }
-  const zoomOn = { xAxisIndex: [0, 1], minValueSpan: MIN_SPAN }
+  const zoomOn = { xAxisIndex: grids.map((_, i) => i), minValueSpan: MIN_SPAN }
   return {
     animation: false,
     textStyle: { fontFamily: chartFont() },
@@ -45,22 +84,15 @@ function buildOption({ rows, lines, hidden, lang, interval, theme }) {
       trigger: 'axis', showContent: false,
       axisPointer: { type: 'cross', lineStyle: { color: THEME.text, opacity: 0.55, type: 'dashed' }, crossStyle: { color: THEME.text, opacity: 0.55 } },
     },
-    grid: [
-      { left: 4, right: RIGHT, top: 8, bottom: PRICE_BOTTOM },
-      { left: 4, right: RIGHT, height: VOLUME.height, bottom: VOLUME.bottom },
-    ],
-    xAxis: [
-      {
-        type: 'category', gridIndex: 0, data: dates, boundaryGap: true,
-        axisLine, axisTick: { show: false }, axisLabel: { show: false }, axisPointer: { label: { show: false } },
-      },
-      {
-        type: 'category', gridIndex: 1, data: dates, boundaryGap: true,
-        axisLine, axisTick: { show: false },
+    grid: grids,
+    // One date axis per pane; only the lowest one writes the dates and the date under the pointer
+    xAxis: grids.map((_, i) => ({
+      type: 'category', gridIndex: i, data: dates, boundaryGap: true, axisLine, axisTick: { show: false },
+      ...(i === lowest
         // ISO dates: short, the same in every language, and never ambiguous about the year when the reader scrolls back
-        axisLabel: { color: THEME.text, fontSize: 11, hideOverlap: true, formatter: (v) => (interval === '1mo' ? String(v).slice(0, 7) : v) },
-      },
-    ],
+        ? { axisLabel: { color: THEME.text, fontSize: 11, hideOverlap: true, formatter: (v) => (interval === '1mo' ? String(v).slice(0, 7) : v) } }
+        : { axisLabel: { show: false }, axisPointer: { label: { show: false } } }),
+    })),
     yAxis: [
       {
         type: 'value', gridIndex: 0, position: 'right', scale: true, splitNumber: 5,
@@ -69,11 +101,9 @@ function buildOption({ rows, lines, hidden, lang, interval, theme }) {
         axisLabel: { color: THEME.text, fontSize: 11, formatter: (v) => fmtPrice(v, lang, priceDigits(v)) },
         axisPointer: { label: { formatter: ({ value }) => fmtPrice(value, lang, Math.max(2, priceDigits(value))) } },
       },
-      {
-        type: 'value', gridIndex: 1, position: 'right', min: 0, splitNumber: 1,
-        axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false },
-        axisPointer: { show: false },
-      },
+      { type: 'value', gridIndex: 1, position: 'right', min: 0, splitNumber: 1, ...hiddenAxis },
+      // RSI always runs from 0 to 100; the MACD axis is left to include zero, where its bars stand
+      ...(pane ? [{ type: 'value', gridIndex: 2, position: 'right', ...(pane === 'rsi' ? { min: 0, max: 100 } : {}), ...hiddenAxis }] : []),
     ],
     // No start or end here on purpose: the opening window is set once when the chart is ready, and every later
     // update (a new price, a line switched off, the theme) then keeps the window the reader has chosen.
@@ -104,11 +134,19 @@ function buildOption({ rows, lines, hidden, lang, interval, theme }) {
         showSymbol: false, symbol: 'none', smooth: false, connectNulls: false, silent: true, z: 3,
         lineStyle: { width: LINE_WIDTH[n] || 1.25, color }, itemStyle: { color }, emphasis: { disabled: true },
       })),
+      // Bollinger bands: dashed lines in the colour of MA20, which is their middle. Empty when switched off, so the
+      // series stay in place and the chart keeps the window the reader chose.
+      ...['up', 'lo'].map((side) => ({
+        id: `boll-${side}`, type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: bands ? bands[side] : [],
+        showSymbol: false, symbol: 'none', smooth: false, connectNulls: false, silent: true, z: 2,
+        lineStyle: { width: 1, type: [5, 4], color: colors.band }, itemStyle: { color: colors.band }, emphasis: { disabled: true },
+      })),
       {
         id: 'vol', type: 'bar', xAxisIndex: 1, yAxisIndex: 1, silent: true, barMaxWidth: 18,
         data: rows.map((r) => ({ value: r[5], itemStyle: { color: r[4] >= r[1] ? up : down, opacity: 0.55 } })),
         emphasis: { disabled: true },
       },
+      ...(pane ? paneSeries(pane, ind, 2, colors) : []),
     ],
   }
 }
@@ -130,6 +168,10 @@ export default function KLineView({ code, lang, live, interval }) {
   const hiddenMa = useChartChoice((s) => s.hiddenMa)
   const toggle = useChartChoice((s) => s.toggleMa)
   const hidden = useMemo(() => new Set(hiddenMa), [hiddenMa])
+  const bollOn = useChartChoice((s) => s.boll)
+  const pane = useChartChoice((s) => s.pane)
+  const toggleBoll = useChartChoice((s) => s.toggleBoll)
+  const togglePane = useChartChoice((s) => s.togglePane)
   const chartRef = useRef(null)
   const zoom = useRef(null)            // the window the reader is looking at: { from, to, len }
 
@@ -146,15 +188,20 @@ export default function KLineView({ code, lang, live, interval }) {
   const merged = useMemo(() => withLiveBar(bars, quote, interval), [bars, quote, interval])
   const rows = merged.rows
   const ok = rows.length > 1
-  const lines = useMemo(() => {
+  const closes = useMemo(() => rows.map((r) => r[4]), [rows])
+  const colors = useMemo(() => {
     void theme // colours are re-read when the theme changes
-    const closes = rows.map((r) => r[4])
-    const colors = maLineColors()
-    return MA_PERIODS.map((n) => ({ n, values: sma(closes, n), color: colors[n] }))
-      .filter((m) => m.values.some((v) => v !== null))          // ten years of months cannot hold a 200-month average
-  }, [rows, theme])
-  const option = useMemo(() => (ok ? buildOption({ rows, lines, hidden, lang, interval, theme }) : null),
-    [ok, rows, lines, hidden, lang, interval, theme])
+    const ma = maLineColors()
+    // guide: the axis text colour at 60%, mixed here because a line's opacity would also fade its label
+    return { ma, band: ma[20], ink: THEME.dif, slow: ma[200], guide: theme === 'light' ? 'rgba(58, 79, 118, 0.6)' : 'rgba(174, 187, 209, 0.6)' }
+  }, [theme])
+  const lines = useMemo(() => MA_PERIODS.map((n) => ({ n, values: sma(closes, n), color: colors.ma[n] }))
+    .filter((m) => m.values.some((v) => v !== null)),           // ten years of months cannot hold a 200-month average
+  [closes, colors])
+  const bands = useMemo(() => (bollOn ? boll(closes) : null), [bollOn, closes])
+  const ind = useMemo(() => (pane === 'macd' ? macd(closes) : pane === 'rsi' ? rsi(closes) : null), [pane, closes])
+  const option = useMemo(() => (ok ? buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors }) : null),
+    [ok, rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors])
 
   // When today's candle is added and the reader was at the right edge, move the window on with it
   const len = rows.length
@@ -167,9 +214,10 @@ export default function KLineView({ code, lang, live, interval }) {
     chart.dispatchAction({ type: 'dataZoom', startValue: from, endValue: to })
   }, [len])
 
+  // Also runs when a pane is added or taken away (the chart is drawn anew): the reader's window is kept then
   const onChartReady = (chart) => {
     const n = chart.getOption().xAxis[0].data.length
-    const [from, to] = visibleWindow(n, null, openingSpan(interval, chart.getWidth()))
+    const [from, to] = visibleWindow(n, zoom.current, openingSpan(interval, chart.getWidth()))
     zoom.current = { from, to, len: n }
     chart.dispatchAction({ type: 'dataZoom', startValue: from, endValue: to })
   }
@@ -198,6 +246,29 @@ export default function KLineView({ code, lang, live, interval }) {
   const pct = chg !== null ? (chg / prev) * 100 : null
   const forming = merged.live && at === len - 1 && live?.market_status === 'open'
   const cell = (label, v) => <span className="f"><i>{label}</i>{row ? fmtPrice(v, lang, Math.max(2, priceDigits(v))) : DASH}</span>
+  const money = (v) => (isNum(v) ? fmtPrice(v, lang, Math.max(2, priceDigits(v))) : DASH)
+  const small = (v) => fmtSigned(v, row && Math.abs(row[4]) < 5 ? 3 : 2)
+  const figure = (label, text) => <span className="v">{label ? <i>{label}</i> : null}{text}</span>
+  const L = paneLayout(pane)
+
+  // What each indicator is, and what it says on the candle the row above describes
+  const gap = lang === 'zh' || lang === 'ja' ? '' : ' '
+  const notes = []
+  if (bollOn) {
+    const [hi, lo] = [bands?.up[at], bands?.lo[at]]
+    const where = !row || !isNum(hi) ? '' : row[4] > hi ? S.kBollAbove : row[4] < lo ? S.kBollBelow : S.kBollIn
+    notes.push(['boll', S.kBollNote + (where ? gap + where : '')])
+  }
+  if (pane === 'macd') {
+    const [dif, dea] = [ind?.dif[at], ind?.dea[at]]
+    const where = !isNum(dif) || !isNum(dea) || dif === dea ? '' : dif > dea ? S.kMacdAbove : S.kMacdBelow
+    notes.push(['macd', S.kMacdNote + (where ? gap + where : '')])
+  }
+  if (pane === 'rsi') {
+    const v = ind?.[at]
+    const where = !isNum(v) ? '' : fill(v > 70 ? S.kRsiHigh : v < 30 ? S.kRsiLow : S.kRsiMid, { v: fmtPrice(v, lang, 1) })
+    notes.push(['rsi', S.kRsiNote + (where ? gap + where : '')])
+  }
 
   return (
     <>
@@ -221,20 +292,48 @@ export default function KLineView({ code, lang, live, interval }) {
           )
         })}
       </div>
-      <div className="qs-chart is-k">
+      <div className="qs-k-ma qs-k-ind" role="group" aria-label={S.kIndGroup}>
+        <button type="button" aria-pressed={bollOn} disabled={!ok} onClick={toggleBoll}>
+          <span className="sw dash" style={{ '--c': colors.band }} aria-hidden="true" />
+          <span className="n">{S.kBoll}</span>
+          {bollOn && figure(S.kBollUp, money(bands?.up[at]))}
+          {bollOn && figure(S.kBollLo, money(bands?.lo[at]))}
+        </button>
+        <button type="button" aria-pressed={pane === 'macd'} disabled={!ok} onClick={() => togglePane('macd')}>
+          <span className="sw" style={{ '--c': colors.ink }} aria-hidden="true" />
+          <span className="n">MACD</span>
+          {pane === 'macd' && (
+            <>
+              {figure(S.kMacdDif, small(ind?.dif[at]))}
+              <span className="sw" style={{ '--c': colors.slow }} aria-hidden="true" />
+              {figure(S.kMacdDea, small(ind?.dea[at]))}
+              {figure(S.kMacdHist, small(ind?.hist[at]))}
+            </>
+          )}
+        </button>
+        <button type="button" aria-pressed={pane === 'rsi'} disabled={!ok} onClick={() => togglePane('rsi')}>
+          <span className="sw" style={{ '--c': colors.ink }} aria-hidden="true" />
+          <span className="n">RSI</span>
+          {pane === 'rsi' && figure('', isNum(ind?.[at]) ? fmtPrice(ind[at], lang, 1) : DASH)}
+        </button>
+      </div>
+      <div className={`qs-chart is-k${pane ? ' has-pane' : ''}`}>
         {ok && (
           <>
+            {/* A pane more or less is a different chart: it is drawn anew, on the window the reader had */}
             <ReactECharts
-              ref={chartRef} option={option} style={{ height: '100%', width: '100%' }} opts={{ renderer: 'canvas' }}
+              key={pane || 'plain'} ref={chartRef} option={option} style={{ height: '100%', width: '100%' }} opts={{ renderer: 'canvas' }}
               onChartReady={onChartReady} onEvents={onEvents}
             />
-            <span className="qs-k-pane" style={{ bottom: VOLUME.bottom + VOLUME.height - 12 }} aria-hidden="true">{S.kVol}</span>
+            <span className="qs-k-pane" style={{ bottom: L.volume.bottom + VOLUME_H - 12 }} aria-hidden="true">{S.kVol}</span>
+            {pane && <span className="qs-k-pane" style={{ bottom: L.ind.bottom + PANE_H - 12 }} aria-hidden="true">{PANE_TITLE[pane]}</span>}
           </>
         )}
         {!ok && k.loading && <div className="qp-skel" style={{ position: 'absolute', inset: 0 }} aria-hidden="true" />}
         {!ok && !k.loading && <div className="qs-chart-msg">{k.error ? S.chartLoadError : S.chartEmpty}</div>}
       </div>
       <p className="qp-note">{S.kNote}</p>
+      {notes.map(([key, text]) => <p key={key} className="qp-note">{text}</p>)}
     </>
   )
 }

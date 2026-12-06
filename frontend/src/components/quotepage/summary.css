@@ -74,6 +74,13 @@
 .qs-k-ma button[aria-pressed="false"] .sw { height: 7px; background: transparent; border: 1.5px solid var(--text-muted); }
 .qs-k-ma button[aria-pressed="false"] .n, .qs-k-ma button[aria-pressed="false"] .v { color: var(--text-muted); }
 .qs-k-pane { position: absolute; left: 6px; font-size: 11px; color: var(--text-muted); pointer-events: none; }
+/* Indicators: the same switches as the averages, one row lower. With MACD or RSI chosen the chart grows by the
+   height of that pane (KLineView.jsx: PANE_H + GAP), so the candles keep their room. */
+.qs-k-ma.qs-k-ind { margin-top: -6px; }
+.qs-k-ma .v i { margin-right: 4px; font-style: normal; color: var(--text-muted); }
+.qs-k-ma .sw.dash { height: 0; border-top: 2px dashed var(--c); border-radius: 0; background: none; }
+.qs-chart.is-k.has-pane { height: 538px; }
+@media (max-width: 520px) { .qs-chart.is-k.has-pane { height: 478px; } }
 
 /* Key statistics: two label/value columns that fold to one when the card itself is narrow */
 .qs-stats { container-type: inline-size; }

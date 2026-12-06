@@ -83,3 +83,79 @@ export function visibleWindow(len, zoom, span) {
   }
   return [clamp(from), clamp(Math.max(to, from))]
 }
+
+// ── Indicators ───────────────────────────────────────────────────────────────
+// The textbook definitions, the same ones the back-test trades on (backend/services/backtest_engine.py), so a
+// buy or sell mark on the chart sits where the lines drawn here say it should.
+
+/** Exponential average, started on the first value (the back-test's rule): no nulls. */
+export function ema(values, n) {
+  const k = 2 / (n + 1)
+  const out = new Array(values.length)
+  for (let i = 0; i < values.length; i++) out[i] = i === 0 ? values[0] : values[i] * k + out[i - 1] * (1 - k)
+  return out
+}
+
+/**
+ * MACD (12, 26, 9): `dif` is the 12-bar exponential average of the close minus the 26-bar one, `dea` the 9-bar
+ * exponential average of dif (the signal line), `hist` their difference. (Chinese software draws the bars at
+ * twice that height; the shape is the same.) Values are null until the slow average has its 26 bars, and the
+ * signal line until it has 9 more.
+ */
+export function macd(closes, fast = 12, slow = 26, signal = 9) {
+  const n = closes.length
+  const ef = ema(closes, fast)
+  const es = ema(closes, slow)
+  const raw = closes.map((_, i) => ef[i] - es[i])
+  const sig = ema(raw, signal)
+  const dif = new Array(n).fill(null)
+  const dea = new Array(n).fill(null)
+  const hist = new Array(n).fill(null)
+  for (let i = slow - 1; i < n; i++) {
+    dif[i] = raw[i]
+    if (i >= slow + signal - 2) { dea[i] = sig[i]; hist[i] = raw[i] - sig[i] }
+  }
+  return { dif, dea, hist }
+}
+
+/** RSI as Wilder defined it: average gain against average loss over n bars, each smoothed by (n - 1) / n. 0 to 100. */
+export function rsi(closes, n = 14) {
+  const out = new Array(closes.length).fill(null)
+  if (closes.length <= n) return out
+  let gain = 0
+  let loss = 0
+  for (let i = 1; i <= n; i++) {
+    const d = closes[i] - closes[i - 1]
+    gain += Math.max(d, 0); loss += Math.max(-d, 0)
+  }
+  gain /= n; loss /= n
+  const value = () => (loss === 0 ? (gain === 0 ? 50 : 100) : 100 - 100 / (1 + gain / loss))
+  out[n] = value()
+  for (let i = n + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1]
+    gain = (gain * (n - 1) + Math.max(d, 0)) / n
+    loss = (loss * (n - 1) + Math.max(-d, 0)) / n
+    out[i] = value()
+  }
+  return out
+}
+
+/** Bollinger bands (20, 2): the n-bar average and k standard deviations of those n closes on either side. */
+export function boll(closes, n = 20, k = 2) {
+  const len = closes.length
+  const mid = sma(closes, n)
+  const up = new Array(len).fill(null)
+  const lo = new Array(len).fill(null)
+  let sum = 0
+  let squares = 0
+  for (let i = 0; i < len; i++) {
+    sum += closes[i]; squares += closes[i] * closes[i]
+    if (i >= n) { sum -= closes[i - n]; squares -= closes[i - n] * closes[i - n] }
+    if (i >= n - 1) {
+      const mean = sum / n
+      const sd = Math.sqrt(Math.max(0, squares / n - mean * mean))
+      up[i] = mean + k * sd; lo[i] = mean - k * sd
+    }
+  }
+  return { up, mid, lo }
+}

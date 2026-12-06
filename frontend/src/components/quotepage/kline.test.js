@@ -1,7 +1,7 @@
 // Run with:  node --test frontend/src/components/quotepage/kline.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MA_PERIODS, sma, periodKey, withLiveBar, visibleWindow } from './kline.js'
+import { MA_PERIODS, sma, periodKey, withLiveBar, visibleWindow, ema, macd, rsi, boll } from './kline.js'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`)
 
@@ -96,4 +96,61 @@ test('visibleWindow: opening view, the reader\'s own window, and following a new
   assert.deepEqual(visibleWindow(2517, { from: 100, to: 300, len: 2516 }, 120), [100, 300])       // was looking at the past: stays
   assert.deepEqual(visibleWindow(50, { from: 100, to: 300, len: 2516 }, 120), [49, 49])
   assert.deepEqual(visibleWindow(0, null, 120), [0, 0])
+})
+
+// ── Indicators ──
+
+const WAVE = Array.from({ length: 400 }, (_, i) => 100 + 25 * Math.sin(i / 11) + 9 * Math.cos(i / 3.7) + i * 0.05)
+
+test('ema: starts on the first value and weights the newest by 2 / (n + 1)', () => {
+  const out = ema([10, 11, 12], 3)
+  near(out[0], 10); near(out[1], 10.5); near(out[2], 11.25)
+  assert.deepEqual(ema([], 5), [])
+  assert.ok(ema(new Array(50).fill(7), 12).every((v) => Math.abs(v - 7) < 1e-12))       // a flat price stays flat
+})
+
+test('macd: the difference of two exponential averages, its signal line, and the gap between them', () => {
+  const { dif, dea, hist } = macd(WAVE)
+  const e12 = ema(WAVE, 12); const e26 = ema(WAVE, 26)
+  assert.equal(dif[24], null); assert.notEqual(dif[25], null)                              // 26 bars for the slow average
+  assert.equal(dea[32], null); assert.notEqual(dea[33], null)                              // 9 more for the signal line
+  for (const i of [25, 60, 399]) near(dif[i], e12[i] - e26[i])
+  const sig = ema(WAVE.map((_, i) => e12[i] - e26[i]), 9)
+  for (const i of [33, 200, 399]) { near(dea[i], sig[i]); near(hist[i], dif[i] - dea[i]) }
+  const flat = macd(new Array(60).fill(50))
+  near(flat.dif[59], 0); near(flat.hist[59], 0)
+  assert.deepEqual(macd([1, 2, 3]).dif, [null, null, null])
+})
+
+test('rsi: Wilder smoothing, 100 with no losses, 0 with no gains, 50 on a flat price', () => {
+  // The closes of a worked example many RSI tutorials use; 70.46, 66.25 and 66.48 are what Wilder's smoothing gives for them
+  const closes = [44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.10, 45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28, 46.28, 46.00, 46.03, 46.41, 46.22, 45.64]
+  const out = rsi(closes)
+  assert.equal(out[13], null)
+  assert.ok(Math.abs(out[14] - 70.46) < 0.01, String(out[14]))
+  const d = closes.slice(1, 15).map((c, i) => c - closes[i])                                // the first value, straight from the definition
+  const up = d.filter((x) => x > 0).reduce((a, b) => a + b, 0) / 14
+  const dn = -d.filter((x) => x < 0).reduce((a, b) => a + b, 0) / 14
+  near(out[14], 100 - 100 / (1 + up / dn))
+  assert.ok(Math.abs(out[15] - 66.25) < 0.01, String(out[15]))
+  assert.ok(Math.abs(out[16] - 66.48) < 0.01, String(out[16]))
+  near(rsi(Array.from({ length: 30 }, (_, i) => 10 + i))[29], 100)
+  near(rsi(Array.from({ length: 30 }, (_, i) => 100 - i))[29], 0)
+  near(rsi(new Array(30).fill(5))[29], 50)
+  assert.deepEqual(rsi([1, 2, 3]), [null, null, null])
+  assert.ok(rsi(WAVE).slice(14).every((v) => v >= 0 && v <= 100))
+})
+
+test('boll: the 20-bar average and two standard deviations of those 20 closes each way', () => {
+  const { up, mid, lo } = boll(WAVE)
+  assert.equal(up[18], null); assert.notEqual(up[19], null)
+  for (const i of [19, 123, 399]) {
+    const w = WAVE.slice(i - 19, i + 1)
+    const mean = w.reduce((a, b) => a + b, 0) / 20
+    const sd = Math.sqrt(w.reduce((a, b) => a + (b - mean) ** 2, 0) / 20)
+    assert.ok(Math.abs(mid[i] - mean) < 1e-9)
+    assert.ok(Math.abs(up[i] - (mean + 2 * sd)) < 1e-7); assert.ok(Math.abs(lo[i] - (mean - 2 * sd)) < 1e-7)
+  }
+  const flat = boll(new Array(40).fill(12.5))
+  near(flat.up[39], 12.5); near(flat.lo[39], 12.5)                                         // no movement, no width
 })
