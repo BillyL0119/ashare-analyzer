@@ -35,7 +35,7 @@ FALL_WORTH_TELLING = -3.0       # the deepest fall on the way is told from this 
 BUSY_TIMES = 2.0                # the busiest day is told when it traded this many times the stretch's average
 MAX_CROSSES = 4
 MAX_EARNINGS = 4
-V = "v1"                        # raise when the facts or the prompt change: answers kept under an older one are not used
+V = "v2"                        # raise when the facts or the prompt change: answers kept under an older one are not used
 
 
 class NoHistory(Exception):
@@ -208,28 +208,37 @@ _KINDS = {"filings": ("公司公告", "company filing", "company filings"), "fom
           "news": ("新闻", "headline", "headlines")}
 
 
+def _listed(words: list, zh: bool) -> str:
+    """a, b and c / a、b和c"""
+    if len(words) < 3:
+        return ("和" if zh else " and ").join(words)
+    return ("、" if zh else ", ").join(words[:-1]) + ("和" if zh else " and ") + words[-1]
+
+
 def _nothing(day: dict, f: dict, zh: bool) -> str:
     """What to say of a day with no record. A kind of record can show that nothing happened only when it covers
-    the day: one that begins later is named as such, and so is one that holds nothing at all for this ticker
-    (a fund files other forms; a source that failed looks the same from here, so the words fit both). The Fed's
-    calendar is not about one ticker: when it is missing, nothing is said of it."""
+    the day. One that begins later, or that holds nothing at all for this ticker (a fund files other forms; a
+    source that failed looks the same from here, so the words fit both), is said to be unable to show it: "no
+    record kept" must not be read as "nothing happened". The Fed's calendar is not about one ticker: when it is
+    missing, nothing is said of it. For the fund that stands for the market, company filings and headlines about
+    it are beside the point and are not mentioned."""
     since = f["kept_from"]
     covered = [k for k in _KINDS if since.get(k) and since[k] <= day["date"]]
     later = [k for k in _KINDS if since.get(k) and since[k] > day["date"]]
-    none = [k for k in ("filings", "news") if not since.get(k)]
+    none = [] if f.get("is_market") else [k for k in ("filings", "news") if not since.get(k)]
     if len(covered) == len(_KINDS):
         return ("当天这里没有任何记录：没有公司公告，没有美联储决议，也没有新闻。" if zh else
                 "Nothing is on record here for that day: no company filing, no Federal Reserve decision, no headline.")
     if zh:
         parts = ([f"当天没有{'和'.join(_KINDS[k][0] for k in covered)}的记录"] if covered else []) + \
-                ([f"这里保存的{'和'.join(_KINDS[k][0] for k in later)}没有那么早"] if later else []) + \
-                ([f"这里查不到这个代码的{'和'.join(_KINDS[k][0] for k in none)}"] if none else [])
-        return "；".join(parts) + "。"
+                ([f"这里保存的{_listed([_KINDS[k][0] for k in later], True)}是从那天以后才开始的，看不出当天有没有"] if later else []) + \
+                ([f"这里查不到这个代码的{'和'.join(_KINDS[k][0] for k in none)}，看不出当天有没有"] if none else [])
+        return "；".join(parts) + "。" if parts else ""
     parts = ([f"no {' or '.join(_KINDS[k][1] for k in covered)} is on record for that day"] if covered else []) + \
-            ([f"the {' and '.join(_KINDS[k][2] for k in later)} kept here do not reach back that far"] if later else []) + \
-            ([f"no {' or '.join(_KINDS[k][2] for k in none)} could be found here for this ticker"] if none else [])
-    text = "; ".join(parts) + "."
-    return text[0].upper() + text[1:]
+            ([f"the {_listed([_KINDS[k][2] for k in later], False)} kept here begin after that day, so they cannot show whether there was one"] if later else []) + \
+            ([f"no {' or '.join(_KINDS[k][2] for k in none)} could be found here for this ticker, so whether there were any that day cannot be told"] if none else [])
+    text = "; ".join(parts) + "." if parts else ""
+    return text[:1].upper() + text[1:]
 
 
 def _record(day: dict, f: dict, zh: bool) -> str:
@@ -299,7 +308,8 @@ def sentences(f: dict, lang: str = "en") -> list:
                     "so the stock largely moved with the market." if how == "most" else
                     "which accounts for part of the move, not all of it." if how == "part" else
                     "which does not explain a move of this size.")
-        add(line + ("" if zh else " ") + _record(day, f, zh))
+        record = _record(day, f, zh)
+        add(line + ("" if zh or not record else " ") + record)
     if f["usual"] is not None:
         add(f"这一段里，这只股票平常一天的波动大约是 {f['usual']:.2f}%（每日涨跌幅的标准差）。" if zh else
             f"In this stretch a usual daily move of the stock was about {f['usual']:.2f}% (the standard deviation of its daily changes).")
@@ -459,7 +469,9 @@ SYSTEM = (
     "for the day without retelling them. When the facts say the stock moved with the market, say so; when they "
     "say the market accounts for part of the move, say that; when they say the market does not explain the move, "
     "say the move was the stock's own. When nothing is on record, say the records here show no reason; never "
-    "guess one.\n"
+    "guess one. When the facts say that a kind of record begins after that day or could not be found, that is not "
+    "the same as nothing having happened: never write that there was no headline or no filing that day; say the "
+    "records kept here cannot show it, or leave it out.\n"
     "3. One sentence: a general idea that this stretch illustrates, chosen to fit its biggest feature and stated "
     "as a general idea, not as a forecast for this stock (for example: a single stock can fall much further than "
     "the market; a gain over a stretch can hide a deep fall on the way; one company's news can move its stock on "

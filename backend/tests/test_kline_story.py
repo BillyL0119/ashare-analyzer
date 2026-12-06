@@ -101,17 +101,32 @@ def test_nothing_on_record_says_only_what_the_records_can_show():
     day = {"date": "2024-01-18"}
     all_three = {"kept_from": {"filings": "2023-06-01", "fomc": "2023-01-01", "news": "2023-12-01"}}
     assert ks._nothing(day, all_three, False).startswith("Nothing is on record here for that day")
+    # a record that begins later cannot show that nothing happened
     late_news = {"kept_from": {"filings": "2023-06-01", "fomc": "2023-01-01", "news": "2024-03-01"}}
     assert ks._nothing(day, late_news, False) == ("No company filing or Federal Reserve decision is on record for that day; "
-                                                   "the headlines kept here do not reach back that far.")
-    assert ks._nothing(day, late_news, True) == "当天没有公司公告和美联储决议的记录；这里保存的新闻没有那么早。"
+                                                   "the headlines kept here begin after that day, so they cannot show whether there was one.")
+    assert ks._nothing(day, late_news, True) == "当天没有公司公告和美联储决议的记录；这里保存的新闻是从那天以后才开始的，看不出当天有没有。"
+    nothing_yet = {"kept_from": {"filings": "2024-02-01", "fomc": "2024-02-01", "news": "2024-03-01"}}
+    assert ks._nothing(day, nothing_yet, False) == ("The company filings, Federal Reserve decision days and headlines kept here begin "
+                                                     "after that day, so they cannot show whether there was one.")
+    assert ks._nothing(day, nothing_yet, True) == "这里保存的公司公告、美联储决议和新闻是从那天以后才开始的，看不出当天有没有。"
+    # ... nor can one that holds nothing for the ticker
     fund = {"kept_from": {"filings": None, "fomc": "2023-01-01", "news": None}}
-    assert ks._nothing(day, fund, False) == ("No Federal Reserve decision is on record for that day; "
-                                              "no company filings or headlines could be found here for this ticker.")
-    assert ks._nothing(day, fund, True) == "当天没有美联储决议的记录；这里查不到这个代码的公司公告和新闻。"
+    assert ks._nothing(day, fund, False) == ("No Federal Reserve decision is on record for that day; no company filings or headlines "
+                                              "could be found here for this ticker, so whether there were any that day cannot be told.")
+    assert ks._nothing(day, fund, True) == "当天没有美联储决议的记录；这里查不到这个代码的公司公告和新闻，看不出当天有没有。"
+    # the fund that stands for the market: company filings and headlines are beside the point
+    assert ks._nothing(day, {**fund, "is_market": True}, False) == "No Federal Reserve decision is on record for that day."
+    assert ks._nothing(day, {"kept_from": {"filings": None, "fomc": None, "news": None}, "is_market": True}, False) == ""
     # the Fed's calendar missing: nothing is claimed about it
     no_fed = {"kept_from": {"filings": "2023-06-01", "fomc": None, "news": "2023-12-01"}}
     assert ks._nothing(day, no_fed, False) == "No company filing or headline is on record for that day."
+
+
+def test_a_day_sentence_without_any_record_words_has_no_loose_space():
+    f = ks.build(BARS, A, B, is_market=True)                           # no market series, no records, no Fed calendar
+    line = [x for x in ks.sentences(f, "en") if x.startswith("The biggest one-day rise")][0]
+    assert line == "The biggest one-day rise was +5.77% on 2024-01-18."
 
 
 def test_usual_move_and_busiest_day():
