@@ -35,7 +35,7 @@ FALL_WORTH_TELLING = -3.0       # the deepest fall on the way is told from this 
 BUSY_TIMES = 2.0                # the busiest day is told when it traded this many times the stretch's average
 MAX_CROSSES = 4
 MAX_EARNINGS = 4
-V = "v2"                        # raise when the facts or the prompt change: answers kept under an older one are not used
+V = "v3"                        # raise when the facts or the prompt change: answers kept under an older one are not used
 
 
 class NoHistory(Exception):
@@ -387,6 +387,19 @@ _BANNED = {
 }
 
 
+# Words that name a cause. The facts say what is on record for the same day, never why the price moved.
+_CAUSAL = {
+    "zh": ["导致", "引发", "得益于", "受益于", "拖累", "是因为", "原因是", r"受[^，。；]{1,12}影响", "带动", "推动", "利好", "利空", "刺激"],
+    "en": [r"\bcaused?\b", r"\bbecause of\b", r"\bdue to\b", r"\bdriven by\b", r"\btriggered\b", r"\bsparked\b", r"\bthanks to\b",
+           r"\bin response to\b", r"\breact(?:ed|ing|ion) to\b", r"\bc[ao]mes? from\b", r"\bon (?:its|their|the company's|the) (?:own )?news\b"],
+}
+# The closing idea said of the wrong direction: "a gain over a period can hide ..." of a stretch that ended lower
+_SAYS_GAIN = {"en": r"\bgains? over (?:a|the|this) (?:period|stretch|time)\b",
+              "zh": r"(?:一段时间|这段时间|一段|总体|整体)的?(?:总体|整体|累计)?(?:上涨|涨幅)[^，。；]{0,4}(?:掩盖|藏|盖)"}
+_SAYS_FALL = {"en": r"\b(?:fall|loss|drop|decline)s? over (?:a|the|this) (?:period|stretch|time)\b",
+              "zh": r"(?:一段时间|这段时间|一段|总体|整体)的?(?:总体|整体|累计)?(?:下跌|跌幅)[^，。；]{0,4}(?:掩盖|藏|盖)"}
+
+
 def _norm(tok: str) -> str:
     """One spelling per number: no thousands commas, no leading zeros, no trailing decimal zeros (03 = 3,
     57.0 = 57, 0.80 = 0.8)."""
@@ -404,11 +417,13 @@ def percents(text: str) -> set:
     return {_norm(m.group(2)) for m in _TOKEN.finditer(text) if m.group(3)}
 
 
-def check(text: str, lang: str, allowed: set, allowed_pct: set = None) -> str | None:
+def check(text: str, lang: str, allowed: set, allowed_pct: set = None, change: float = None) -> str | None:
     """Why `text` may not be shown, in words that can be sent back to the AI; None when it may.
     allowed: numbers(the facts); allowed_pct: percents(the facts). A number has to be one of the facts', and a
     percentage one of their percentages (the 12 of a date does not make "12%" a fact). A bare count up to ten
-    (not a percentage, not money) is let through, since "two days later" is often written with a digit."""
+    (not a percentage, not money) is let through, since "two days later" is often written with a digit.
+    change: the change of the stretch, when known: the closing idea may not speak of a gain over a stretch that
+    ended lower, nor of a fall over one that ended higher."""
     if not text:
         return "the text is empty"
     if len(text) > _LIMIT[lang]:
@@ -422,6 +437,15 @@ def check(text: str, lang: str, allowed: set, allowed_pct: set = None) -> str | 
         hit = re.search(word, bare, re.I)
         if hit:
             return f"it uses “{hit.group(0)}”: no forecasts, no advice, no support or resistance levels"
+    for word in _CAUSAL[lang]:
+        hit = re.search(word, bare, re.I)
+        if hit:
+            return f"it uses “{hit.group(0)}”: do not say what caused a move, only what is on record for the same day"
+    if change is not None and round(change, 1) != 0:
+        wrong = re.search((_SAYS_GAIN if change < 0 else _SAYS_FALL)[lang], text, re.I)
+        if wrong:
+            return (f"it says “{wrong.group(0)}”, but this stretch ended {'lower' if change < 0 else 'higher'} than it began: "
+                    "the general idea must be true of this stretch")
     if _WORDED[lang].search(text):
         return "it writes a percentage in words: write every figure in digits, exactly as it is in the facts"
     bad = []
@@ -472,12 +496,13 @@ SYSTEM = (
     "guess one. When the facts say that a kind of record begins after that day or could not be found, that is not "
     "the same as nothing having happened: never write that there was no headline or no filing that day; say the "
     "records kept here cannot show it, or leave it out.\n"
-    "3. One sentence: a general idea that this stretch illustrates, chosen to fit its biggest feature and stated "
-    "as a general idea, not as a forecast for this stock (for example: a single stock can fall much further than "
-    "the market; a gain over a stretch can hide a deep fall on the way; one company's news can move its stock on "
-    "a day when the market is flat; in a market-wide fall most stocks fall together; a moving-average cross comes "
-    "after the move, not before it; a price change that leaves out dividends understates what a holder "
-    "received).\n"
+    "3. One sentence: a general idea that this stretch illustrates, chosen to fit its biggest feature. State it "
+    "as a general idea, not as a forecast for this stock. It must be true of this stretch (never call a fall a "
+    "gain, or a gain a fall), and it must not say or hint at what caused a move. For example: a single stock can "
+    "fall much further than the market; the change from the first day to the last can hide a much deeper fall on "
+    "the way; on a day when the whole market falls, most stocks fall with it; a big move on a day when the market "
+    "hardly moves belongs to the stock itself, whatever the reason; a moving-average cross comes after the move, "
+    "not before it; a price change that leaves out dividends understates what a holder received.\n"
     "Leave every other fact (the usual daily move, the busiest day, the averages, the dividends, further earnings "
     "days) to the list, unless it is the biggest feature of the stretch.\n"
     "Rules. Use ONLY the facts: no events, names, causes, numbers or dates that are not in them. Write each figure "
@@ -534,9 +559,10 @@ def _ask(messages: list) -> dict | None:
         return None
 
 
-def write(lines: dict, ask=None) -> dict | None:
+def write(lines: dict, ask=None, change: float = None) -> dict | None:
     """{"zh", "en"} told from the fact sentences (lines: {"en": [...], "zh": [...]}), or None. A text that fails
-    check() is sent back once with the reason; a second failure means no text (the page shows the facts alone)."""
+    check() is sent back once with the reason; a second failure means no text (the page shows the facts alone).
+    change: the change of the stretch, for check()."""
     ask = ask or _ask
     facts = ("FACTS (English)\n" + "\n".join(lines["en"]) + "\n\nFACTS (Chinese, the same facts)\n" + "\n".join(lines["zh"])).replace("−", "-")
     allowed, allowed_pct = numbers("\n".join(lines["en"])), percents("\n".join(lines["en"]))
@@ -547,7 +573,7 @@ def write(lines: dict, ask=None) -> dict | None:
         if not out:
             return None
         zh, en = str(out.get("zh") or "").strip(), str(out.get("en") or "").strip()
-        why = check(zh, "zh", allowed, allowed_pct) or check(en, "en", allowed, allowed_pct)
+        why = check(zh, "zh", allowed, allowed_pct, change) or check(en, "en", allowed, allowed_pct, change)
         if not why:
             return {"zh": tidy(zh, "zh"), "en": tidy(en)}
         logger.info("story: text refused (attempt %d): %s", attempt, why)
@@ -614,7 +640,7 @@ def story(sym: str, start: str, end: str, lang: str = "en", bars_fn=None, record
         f = build(bars, start, end, rec.get("market"), rec.get("dividends"), rec.get("filings"), rec.get("fomc"), rec.get("news"),
                   is_market=sym == "SPY")
         lines = {"en": sentences(f, "en"), "zh": sentences(f, "zh")}
-        text = write(lines, ask)
+        text = write(lines, ask, f["change"])
         kept = {"days": f["days"], "lines": lines, "text": text}
         with _lock:
             if len(_kept) > 600:

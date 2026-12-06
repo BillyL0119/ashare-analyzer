@@ -266,6 +266,38 @@ def test_check_refuses_forecasts_advice_and_levels():
     assert ks.check("股价涨了 17.7%。以上不构成投资建议。", "zh", ALLOWED) is None
 
 
+def test_check_refuses_words_that_name_a_cause():
+    for text in ("The fall was caused by the filing.", "It rose 17.7% because of the earnings.", "The gain was driven by results.",
+                 "One big gain can come from the company's own news.", "A stock can swing on its own news.", "It fell due to the report."):
+        assert "caused a move" in ks.check(text, "en", ALLOWED), text
+    for text in ("财报导致股价大涨。", "股价上涨是因为业绩。", "受财报影响，股价涨了 17.7%。", "业绩利好推动上涨。"):
+        assert "caused a move" in ks.check(text, "zh", ALLOWED), text
+    # what the facts themselves say stays allowed
+    assert ks.check("The market does not explain a move of this size; the filing came on the same day, and the records here show no reason.", "en", ALLOWED) is None
+    assert ks.check("大盘的变动解释不了这么大的涨幅，文件与上涨同日，这里看不出原因。", "zh", ALLOWED) is None
+
+
+def test_the_closing_idea_must_fit_the_direction_of_the_stretch():
+    gain_en, fall_en = "A gain over a period can hide a deep fall on the way.", "A modest fall over a stretch can hide a deeper one."
+    gain_zh, fall_zh = "一段时间的总体上涨可以掩盖途中很深的回落。", "一段时间的累计跌幅可能掩盖途中更深的回落。"
+    assert ks.check(gain_en, "en", ALLOWED, PCT, 17.7) is None and "ended lower" in ks.check(gain_en, "en", ALLOWED, PCT, -0.8)
+    assert ks.check(fall_en, "en", ALLOWED, PCT, -0.8) is None and "ended higher" in ks.check(fall_en, "en", ALLOWED, PCT, 17.7)
+    assert ks.check(gain_zh, "zh", ALLOWED, PCT, 17.7) is None and "ended lower" in ks.check(gain_zh, "zh", ALLOWED, PCT, -0.8)
+    assert ks.check(fall_zh, "zh", ALLOWED, PCT, -0.8) is None and "ended higher" in ks.check(fall_zh, "zh", ALLOWED, PCT, 17.7)
+    for change in (None, 0.0, 0.04):                                   # unknown or flat: nothing to contradict
+        assert ks.check(gain_en, "en", ALLOWED, PCT, change) is None and ks.check(fall_zh, "zh", ALLOWED, PCT, change) is None
+    neutral = "The change from the first day to the last can hide a much deeper fall on the way."
+    assert ks.check(neutral, "en", ALLOWED, PCT, -0.8) is None and ks.check(neutral, "en", ALLOWED, PCT, 17.7) is None
+
+
+def test_write_passes_the_direction_to_the_guard():
+    said = {"zh": "股价涨了 17.7%。一段时间的上涨可以掩盖途中的回落。", "en": "The price rose 17.7%. A gain over a period can hide a fall on the way."}
+    ask, calls = asker(said)
+    assert ks.write(LINES, ask, 17.7) is not None and len(calls) == 1
+    ask, calls = asker(said, said)
+    assert ks.write(LINES, ask, -17.7) is None and "ended lower" in calls[1][-1]["content"]
+
+
 def test_check_refuses_empty_long_and_wrong_language():
     assert ks.check("", "en", ALLOWED) == "the text is empty"
     assert "too long" in ks.check("a" * 1051, "en", ALLOWED) and "too long" in ks.check("涨" * 401, "zh", ALLOWED)
