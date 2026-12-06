@@ -21,6 +21,10 @@ its averages from the quoted closes (what a chart shows) and the money is counte
 Limits the pages repeat: companies that went bankrupt or were bought out have no free prices, so the set leans
 towards survivors (which flatters buy-and-hold); one market, one decade.
 Built in the main backend copy when the file is missing or a week old (start()), or by tools/strategy_evidence_build.py.
+
+A stock whose prices stop before the last day is left out, so the count depends on the price cache being up to
+date. A build that would count clearly fewer stocks than the file it replaces is therefore not written (refresh):
+the missing ones are mostly companies that left the index, and a result without them looks better than it was.
 """
 import json
 import logging
@@ -43,6 +47,7 @@ WARM = max(s for _, s in be.MA_PRESETS) + 5
 MAX_GAPS = 5                       # missing days tolerated in a stock's window (filled with the last price)
 VERSION = 3                        # the file's layout or method; an older file is rebuilt, and hidden until it is
 #                                    3 (2026-12-05): the crossover reads the quoted closes, not the total-return ones
+MAX_DROP = 0.03                    # a build counting over 3% fewer stocks than the last file waits for the prices
 NOT_STOCKS = {"CCZ"}               # in the price cache but not a company's shares (a Comcast exchangeable note)
 # Two share classes of one company move as one: that is an identity, not a pair to trade.
 SAME_COMPANY = [{"GOOG", "GOOGL"}, {"BRK.A", "BRK.B"}, {"NWS", "NWSA"}, {"FOX", "FOXA"}, {"DISCA", "DISCK"}, {"UA", "UAA"},
@@ -69,27 +74,54 @@ def _r(x, d=1):
     return None if x is None or not np.isfinite(x) else round(float(x), d)
 
 
+def _usable(symbols: list, seg: np.ndarray, quoted, skip):
+    """(symbol, total-return column, quoted column or None) of each stock with prices all through the window."""
+    for j, sym in enumerate(symbols):
+        if sym in skip:
+            continue
+        col = _filled(seg[:, j])
+        if col is None:
+            continue
+        seen = _filled(quoted[:, j]) if quoted is not None else None
+        if quoted is not None and seen is None:
+            continue
+        yield sym, col, seen
+
+
+def _five_years(n_days: int) -> int:
+    return min(n_days, 1260 + WARM)
+
+
+def counted(world: dict, skip=("SPY", *NOT_STOCKS)) -> int:
+    """How many stocks the five-year window of build_ma would count on these prices (cheap: no rule is run)."""
+    rows = _five_years(len(world["dates"]))
+    prices = world.get("prices")
+    return sum(1 for _ in _usable(world["symbols"], world["closes"][-rows:], prices[-rows:] if prices is not None else None, skip))
+
+
+def counted_before() -> int:
+    """The same count in the file on disk, whatever its version (0 when there is none or it cannot be read)."""
+    try:
+        with open(PATH, encoding="utf-8") as f:
+            summary = json.load(f)["ma"]["windows"]["5y"]["summary"]
+        return max(int(v["n"]) for v in summary.values())
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return 0
+
+
 def build_ma(dates: list, symbols: list, closes: np.ndarray, cash_daily: list, skip=("SPY", *NOT_STOCKS),
              prices: np.ndarray = None) -> dict:
     """`prices`: the quoted closes of the same days and stocks (no dividends), which the averages are read from;
     without them the rule reads `closes`."""
     out = {"presets": [f"{f}/{s}" for f, s in be.MA_PRESETS], "windows": {}, "stocks": {}}
-    for name, bars in (("5y", 1260), ("all", None)):
-        rows = len(dates) if bars is None else min(len(dates), bars + WARM)
+    for name in ("5y", "all"):
+        rows = len(dates) if name == "all" else _five_years(len(dates))
         if rows < WARM + 252:
             continue
         seg, cash = closes[-rows:], cash_daily[-rows:]
         quoted = prices[-rows:] if prices is not None else None
         table = {p: [] for p in out["presets"]}
-        for j, sym in enumerate(symbols):
-            if sym in skip:
-                continue
-            col = _filled(seg[:, j])
-            if col is None:
-                continue
-            seen = _filled(quoted[:, j]) if quoted is not None else None
-            if quoted is not None and seen is None:
-                continue
+        for sym, col, seen in _usable(symbols, seg, quoted, skip):
             row = []
             for (fast, slow), p in zip(be.MA_PRESETS, out["presets"]):
                 m = be.fast_ma(col, fast, slow, WARM, be.FEES["us"], cash, signal_closes=seen)
@@ -273,8 +305,21 @@ def load():
         return _mem["data"] if _mem["data"].get("version") == VERSION else None
 
 
-def refresh(force: bool = False) -> bool:
-    """Rebuild when the file is missing or older than a week. False when the factor lab's prices are not warm yet."""
+class FewerStocks(Exception):
+    """The prices at hand would count clearly fewer stocks than the file on disk does."""
+
+    def __init__(self, now: int, before: int, as_of: str):
+        super().__init__(f"{now} stocks have prices up to {as_of}; the file on disk counts {before}")
+        self.now, self.before = now, before
+
+
+def refresh(force: bool = False, fewer_ok: bool = False) -> bool:
+    """Rebuild when the file is missing or older than a week. False when the factor lab's prices are not warm yet.
+
+    Raises FewerStocks, and writes nothing, when the build would count over MAX_DROP fewer stocks than the file on
+    disk: almost always the price cache is behind (a stock whose prices stop early is left out), and the stocks
+    lost that way are mostly past index members, so the file would lean further towards survivors. The file on
+    disk stays until the prices are back. `fewer_ok` writes it anyway, for when the smaller count is the truth."""
     try:
         if not force and time.time() - os.path.getmtime(PATH) < MAX_AGE and load() is not None:
             return True
@@ -284,13 +329,17 @@ def refresh(force: bool = False) -> bool:
     world = _world()
     if not world:
         return False
+    now, before = counted(world), counted_before()
+    if not fewer_ok and now < before * (1 - MAX_DROP):
+        raise FewerStocks(now, before, world["dates"][-1])
     t0 = time.time()
     data = build(world, _sectors())
     os.makedirs(os.path.dirname(PATH), exist_ok=True)
     with open(PATH + ".tmp", "w", encoding="utf-8") as f:
         json.dump(data, f, separators=(",", ":"))
     os.replace(PATH + ".tmp", PATH)
-    print(f"strategy evidence built: {len(data['ma']['stocks'])} stocks, {data['pairs']['pairs']} pairs ({time.time() - t0:.0f}s)", flush=True)
+    print(f"strategy evidence built: {now} stocks in the five-year window (the file before: {before or 'none'}), "
+          f"{data['pairs']['pairs']} pairs ({time.time() - t0:.0f}s)", flush=True)
     return True
 
 
@@ -321,6 +370,9 @@ def _loop():
     while True:
         try:
             ok = refresh()
+        except FewerStocks as exc:                    # the price cache is behind: the warm-up brings it up to date
+            log.warning("strategy evidence not rebuilt: %s", exc)
+            ok = False
         except Exception:
             log.exception("strategy evidence build failed")
             ok = False

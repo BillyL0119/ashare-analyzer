@@ -3,7 +3,8 @@ Who was in the S&P 500, and when: the point-in-time universe of the factor lab (
 
   python -m tools.build_sp500_history            # download the membership list -> data/sp500_membership.json
   python -m tools.build_sp500_history --prices   # (on the server) fetch ten years of Nasdaq prices and dividends
-                                                 # for past members, into the usual quote cache
+                                                 # for past members, into the usual quote cache, and bring
+                                                 # the ones whose cached prices have stopped up to date
 
 Source: github.com/fja05680/sp500 (MIT licence), sp500_ticker_start_end.csv: one row per stay in the index
 (ticker, start date, end date or blank). Tickers that only changed name are joined to today's ticker (RENAMES), so
@@ -64,29 +65,41 @@ def build(text: str) -> dict:
 
 
 def fetch_prices(pause: float = 1.0):
+    """Ten years of prices and dividends into the quote cache: for the members that have none yet, and again for
+    the ones whose cached prices stop before the market's last day (SPY's). The server's warm-up keeps the past
+    members up to date by itself (routers/quote_summary.warmup); this is the same by hand."""
     from services import nasdaq as nq
     with open(OUT, encoding="utf-8") as f:
         members = json.load(f)["members"]
-    have = ok = 0
+    spy = nq.daily_history("SPY")
+    last = spy[-1]["date"] if spy else ""
+    have = new = updated = behind = 0
     for t in members:
-        if nq.cached_history(t):
+        old = nq.cached_history(t)
+        if old and old[-1]["date"] >= last:
             have += 1
             continue
         try:
             bars = nq.daily_history(t)
             if bars:
                 nq.dividends(t)
-                ok += 1
-            print(t, len(bars), flush=True)
+                if not old:
+                    new += 1
+                elif bars[-1]["date"] > old[-1]["date"]:
+                    updated += 1
+                if bars[-1]["date"] < last:
+                    behind += 1
+            print(t, len(bars), bars[-1]["date"] if bars else "-", flush=True)
         except Exception as e:                      # one bad ticker never stops the run
             print(t, "failed:", e, flush=True)
         time.sleep(pause)
-    print(f"{len(members)} past and present members: {have} already cached, {ok} fetched now")
+    print(f"{len(members)} past and present members, market's last day {last}: {have} already up to date, "
+          f"{new} fetched for the first time, {updated} brought up to date, {behind} with prices that still stop earlier")
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--prices", action="store_true", help="fetch prices for the members not cached yet")
+    ap.add_argument("--prices", action="store_true", help="fetch prices for the members not cached yet or behind the market")
     a = ap.parse_args()
     if a.prices:
         fetch_prices()

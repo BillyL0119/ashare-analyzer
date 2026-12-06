@@ -698,15 +698,33 @@ def warm_tickers() -> list:
     return list(dict.fromkeys([*_most_viewed(), "SPY", *MEGA_CAPS, *US_UNIVERSE, *_sp500(), *_largest()]))
 
 
+def past_member_tickers(skip=()) -> list:
+    """Companies that left the S&P 500 and still trade: the ones whose ten years of prices are on disk
+    (tools/build_sp500_history.py --prices put them there) and that `skip` does not already cover.
+
+    Nobody opens their pages, yet the factor lab and the many-stock evidence read their prices from the cache and
+    never fetch. Left alone the cached prices stop on the day they were first fetched, the evidence then leaves
+    the stock out, and a count without the companies that fell out of the index flatters every result."""
+    try:
+        from routers.factors import _membership
+        seen = set(skip)
+        return [t for t in (_membership().get("members") or {}) if t not in seen and nq.cached_history(t)]
+    except Exception as exc:
+        log.debug("past members unavailable: %s", exc)
+        return []
+
+
 def warmup(pause: float = 2.0, cycle_hours: float = 6.0) -> None:
     """Fill the slow shared caches (ten years of prices, splits and dividends, quarterly results) for the most
     viewed tickers, one at a time in the background, so a first visit to their quote page does not wait ~10 s
-    on Nasdaq and Tencent. Runs every `cycle_hours`; the disk copies make a restart instant. Blocks: call it
-    from a worker thread."""
+    on Nasdaq and Tencent. Then bring the prices and dividends of the past S&P 500 members up to date
+    (past_member_tickers). Runs every `cycle_hours`; the disk copies make a restart instant. Blocks: call it from
+    a worker thread."""
     time.sleep(30)                                  # let the server finish starting first
     while True:
         started = time.time()
-        for sym in warm_tickers():
+        main = warm_tickers()
+        for sym in main:
             try:
                 nq.daily_history(sym)
                 nq.quarterly_results(sym)
@@ -714,5 +732,13 @@ def warmup(pause: float = 2.0, cycle_hours: float = 6.0) -> None:
             except Exception as exc:                # one bad ticker must not stop the loop
                 log.debug("warm-up %s failed: %s", sym, exc)
             time.sleep(pause)
-        log.info("quote warm-up: %d tickers in %.0fs", len(warm_tickers()), time.time() - started)
+        past = past_member_tickers(skip=main)
+        for sym in past:
+            try:
+                nq.daily_history(sym)
+                nq.dividends(sym)
+            except Exception as exc:
+                log.debug("warm-up %s failed: %s", sym, exc)
+            time.sleep(pause)
+        log.info("quote warm-up: %d tickers and %d past index members in %.0fs", len(main), len(past), time.time() - started)
         time.sleep(cycle_hours * 3600)

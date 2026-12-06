@@ -136,3 +136,64 @@ def test_file_round_trip_and_one_stocks_view(tmp_path, monkeypatch):
     import os
     os.utime(tmp_path / "evidence.json", (1, 1))
     assert ev.load() is None and ev.stock_view("A0X") == {"ready": False}
+
+
+def _stopped(w: dict, syms: list, days: int = 8) -> dict:
+    """The same market with these stocks' prices ending `days` sessions early: a price cache nobody refreshed."""
+    closes = w["closes"].copy()
+    for sym in syms:
+        closes[-days:, w["symbols"].index(sym)] = np.nan
+    return {**w, "closes": closes}
+
+
+def test_count_of_stocks_matches_the_build_and_reads_older_files(tmp_path, monkeypatch):
+    w, _ = world()
+    ma = ev.build_ma(w["dates"], w["symbols"], w["closes"], [0.0001] * len(w["dates"]))
+    assert ev.counted(w) == ma["windows"]["5y"]["summary"]["50/200"]["n"] == 11
+    assert ev.counted(_stopped(w, ["A0X", "B1"])) == 9                    # prices that stop early: left out
+    assert ev.counted(_stopped(w, ["A0X"], days=ev.MAX_GAPS)) == 11       # a few missing days are filled
+    assert ev.counted({**w, "prices": _stopped(w, ["C0"])["closes"]}) == 10   # the quoted closes must be there too
+    import json
+    monkeypatch.setattr(ev, "PATH", str(tmp_path / "evidence.json"))
+    assert ev.counted_before() == 0                                       # no file yet
+    (tmp_path / "evidence.json").write_text(json.dumps({"version": ev.VERSION - 1, "ma": ma}))
+    assert ev.counted_before() == 11                                      # an older layout still says how many it counted
+    (tmp_path / "evidence.json").write_text("{not json")
+    assert ev.counted_before() == 0
+
+
+def test_a_build_that_would_count_fewer_stocks_is_not_written(tmp_path, monkeypatch):
+    import json
+    import pytest
+    from routers import factors
+    w, sectors = world()
+    path = tmp_path / "evidence.json"
+    monkeypatch.setattr(ev, "PATH", str(path))
+    monkeypatch.setattr(ev, "_mem", {"mtime": 0.0, "data": None})
+    monkeypatch.setattr(ev, "_sectors", lambda: sectors)
+    monkeypatch.setattr(ev.rates, "tbill_by_month", lambda: {"2020-01": 2.0})
+    monkeypatch.setattr(factors, "_world", lambda: w)
+    assert ev.refresh() is True                                           # no file: built
+    first = path.read_text()
+    assert json.loads(first)["ma"]["windows"]["5y"]["summary"]["5/20"]["n"] == 11
+
+    monkeypatch.setattr(factors, "_world", lambda: _stopped(w, ["A0X", "A1Y", "B1"]))
+    with pytest.raises(ev.FewerStocks) as err:                            # 8 of 11: the price cache is behind
+        ev.refresh(force=True)
+    assert (err.value.now, err.value.before) == (8, 11) and "8 stocks" in str(err.value)
+    assert path.read_text() == first                                      # the good file stays
+    assert ev.refresh() is True and path.read_text() == first             # and a young file is not rebuilt at all
+
+    monkeypatch.setattr(ev, "MAX_DROP", 0.10)
+    monkeypatch.setattr(factors, "_world", lambda: _stopped(w, ["B1"]))   # one company gone for good: within the margin
+    assert ev.refresh(force=True) is True
+    assert json.loads(path.read_text())["ma"]["windows"]["5y"]["summary"]["5/20"]["n"] == 10
+
+    monkeypatch.setattr(factors, "_world", lambda: _stopped(w, ["A0X", "A1Y", "B1", "C0"]))
+    with pytest.raises(ev.FewerStocks):
+        ev.refresh(force=True)
+    assert ev.refresh(force=True, fewer_ok=True) is True                  # said to be right: written
+    assert json.loads(path.read_text())["ma"]["windows"]["5y"]["summary"]["5/20"]["n"] == 7
+    monkeypatch.setattr(factors, "_world", lambda: None)
+    assert ev.refresh(force=True) is False                                # prices not warm yet
+

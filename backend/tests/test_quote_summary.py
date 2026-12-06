@@ -316,10 +316,25 @@ def test_warmup_fills_each_tickers_slow_caches_and_survives_failures(monkeypatch
         if sec > 3600:
             raise Stop                                   # end after the first full cycle
     monkeypatch.setattr(qs.time, "sleep", fake_sleep)
+    monkeypatch.setattr(qs, "past_member_tickers", lambda skip=(): [t for t in ("AAPL", "BAD", "OLD") if t not in skip])
     with pytest.raises(Stop):
         qs.warmup(pause=0, cycle_hours=6)
     assert ("d", "AAPL") in calls and ("q", "SPY") in calls and ("q", "BAD") not in calls
+    # a company that left the index: its prices and dividends are kept up to date, nothing else is fetched for it
+    assert ("h", "OLD") in calls and ("d", "OLD") in calls and ("q", "OLD") not in calls
+    assert calls.count(("h", "AAPL")) == 1                    # the main list already covered it
     assert sleeps[0] == 30 and sleeps[-1] == 6 * 3600
+
+
+def test_past_members_to_keep_up_to_date_are_the_ones_with_prices_on_disk(monkeypatch):
+    from routers import factors
+    monkeypatch.setattr(factors, "_membership", lambda: {"members": {
+        "AAPL": [["2015-01-01", None]], "OLD": [["2015-01-01", "2024-03-18"]], "GONE": [["2015-01-01", "2019-06-03"]]}})
+    monkeypatch.setattr(nq, "cached_history", lambda s: [] if s == "GONE" else [{"date": "2026-11-23", "close": 1.0}])
+    assert qs.past_member_tickers(skip=["SPY", "AAPL"]) == ["OLD"]      # GONE has no prices: Nasdaq dropped it
+    assert qs.past_member_tickers() == ["AAPL", "OLD"]
+    monkeypatch.setattr(factors, "_membership", lambda: (_ for _ in ()).throw(OSError("no file")))
+    assert qs.past_member_tickers() == []                                # never stops the warm-up
 
 
 def test_quote_text_serves_one_language(monkeypatch, tmp_path):
