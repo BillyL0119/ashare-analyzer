@@ -102,3 +102,28 @@ def test_bad_requests_get_a_code(chart):
     assert r.status_code == 404 and r.json() == {"detail": {"code": "no_data"}}
     assert c.get("/api/admin/quant/bars", headers=BOSS).status_code == 422
     assert c.get("/api/admin/quant/indicators?inst=crypto:TON", headers=BOSS).status_code == 400
+
+
+def test_levels_are_for_admins_only_and_computed_on_the_same_bars(chart, monkeypatch):
+    from services import level_evidence, level_story
+    monkeypatch.setattr(level_story, "_views", {})
+    monkeypatch.setattr(level_story, "_kept", {})
+    monkeypatch.setattr(level_evidence, "load", lambda: None)
+    c, rows = chart
+    assert c.get("/api/admin/quant/levels?inst=fut:GC").status_code == 401
+    assert c.get("/api/admin/quant/levels?inst=fut:GC", headers={"Authorization": "Bearer someone"}).status_code == 403
+    assert c.post("/api/admin/quant/levels/explain?inst=fut:GC").status_code == 401
+    assert c.post("/api/admin/quant/levels/explain?inst=fut:GC", headers={"Authorization": "Bearer someone"}).status_code == 403
+    r = c.get("/api/admin/quant/levels?inst=fut:GC", headers=BOSS)
+    j = r.json()
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert j["stamp"] == c.get("/api/admin/quant/bars?inst=fut:GC", headers=BOSS).json()["stamp"]
+    assert j["inst"] == "fut:GC" and j["as_of"] == rows[-1]["date"] and j["close"] == rows[-1]["close"] and j["pooled"] is None
+    assert j["levels"] == [] and j["history"] is None                # a straight line up has no swing points; 236 bars are too few to test
+    assert j["method"]["span"] == 5 and j["method"]["horizon"] == 20
+    assert c.get("/api/admin/quant/levels?inst=fut:ZZ", headers=BOSS).json() == {"detail": {"code": "bad_instrument"}}
+    # no AI key in the tests: the route answers, with no text
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    e = c.post("/api/admin/quant/levels/explain?inst=fut:GC&lang=en", headers=BOSS)
+    assert e.status_code == 200 and e.headers["cache-control"] == "no-store"
+    assert e.json() == {"inst": "fut:GC", "interval": "1d", "stamp": j["stamp"], "lang": "en", "text": None}

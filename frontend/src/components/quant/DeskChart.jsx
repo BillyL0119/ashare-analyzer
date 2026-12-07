@@ -12,6 +12,8 @@ import {
 } from './deskPicks'
 import { chartText, paramLabel } from './chartText'
 import IndicatorLibrary from './IndicatorLibrary'
+import LevelsPanel from './LevelsPanel'
+import { levelText } from './levelText'
 
 // The desk's chart view (/admin/quant?view=chart): candles of a US stock, a futures contract or a coin, with
 // indicators from the library computed on the server (/api/admin/quant/bars and /indicators). What is on the
@@ -20,6 +22,7 @@ import IndicatorLibrary from './IndicatorLibrary'
 const INTERVALS = ['1d', '1wk', '1mo']
 const LAST_KEY = 'bfs_desk_chart'
 const PICKS_KEY = 'bfs_desk_picks'
+const LEVELS_KEY = 'bfs_desk_levels'
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null') } catch { return null } }
 const write = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* private mode */ } }
 
@@ -63,6 +66,7 @@ function PickEditor({ T, zh, pick, spec, reason, onApply, onRemove, error }) {
 export default function DeskChart({ lang, token }) {
   const zh = lang === 'zh'
   const T = chartText(zh)
+  const LT = levelText(zh)
   const theme = useThemeStore((s) => s.theme)
   const [params, setParams] = useSearchParams()
   const [last] = useState(() => read(LAST_KEY) || {})
@@ -156,6 +160,48 @@ export default function DeskChart({ lang, token }) {
   }, [api, inst, interval, request, stamp, round])
   const linesOf = (key) => (ind.stamp === stamp && ind.lines[key]) || {}
 
+  // Support and resistance of those bars (services/levels.py), when the reader has them switched on. As with the
+  // indicators, an answer worked out on other bars is not drawn: the bars are read again, twice at most.
+  const [showLevels, setShowLevels] = useState(() => read(LEVELS_KEY) !== false)
+  const flipLevels = () => setShowLevels((was) => { write(LEVELS_KEY, !was); return !was })
+  const [lv, setLv] = useState({ key: null, data: null, failed: false })
+  const [lvTry, setLvTry] = useState(0)
+  const lvRereads = useRef({ key: null, n: 0 })
+  const lvKey = `${barsKey}|${stamp}`
+  useEffect(() => {
+    if (!stamp || !showLevels) return undefined
+    const ctl = new AbortController()
+    const series = `${inst}|${interval}`
+    const key = `${series}|${stamp}`
+    api(`levels?inst=${encodeURIComponent(inst)}&interval=${interval}`, ctl.signal)
+      .then((j) => {
+        if (j.stamp !== stamp) {
+          const r = lvRereads.current.key === series ? lvRereads.current : { key: series, n: 0 }
+          lvRereads.current = { key: series, n: r.n + 1 }
+          if (r.n < 2) setAgain((n) => n + 1)
+          else setLv({ key, data: null, failed: true })
+          return
+        }
+        lvRereads.current = { key: series, n: 0 }
+        setLv({ key, data: j, failed: false })
+      })
+      .catch((e) => { if (e.name !== 'AbortError') setLv({ key, data: null, failed: true }) })
+    return () => ctl.abort()
+  }, [api, inst, interval, stamp, showLevels, lvTry, round])
+  const levelsView = showLevels && lv.key === lvKey ? lv.data : null
+  const levelsStatus = lv.key !== lvKey ? 'loading' : lv.failed ? 'failed' : 'ok'
+  // What the chart draws of them: every listed level, the nearest of each side told apart, and the control line
+  const marks = useMemo(() => {
+    if (!levelsView?.atr) return null
+    const res = levelsView.levels.filter((v) => v.side === 'resistance')
+    const sup = levelsView.levels.filter((v) => v.side === 'support')
+    const near = [res[res.length - 1], sup[0]]
+    return {
+      control: isNum(levelsView.control) ? levelsView.control : null,
+      lines: levelsView.levels.map((v) => ({ price: v.price, lo: v.lo, hi: v.hi, side: v.side, near: near.includes(v) })),
+    }
+  }, [levelsView])
+
   // Which picks this instrument can have (volume indicators need volume, two of them need it in money)
   const can = useMemo(() => ({ volume: Boolean(data?.volume), money: Boolean(data?.money_volume) }), [data])
   const reasonOf = useCallback((spec) => (!data || !spec ? null
@@ -179,8 +225,8 @@ export default function DeskChart({ lang, token }) {
   const chartId = useId()              // names this chart for the date-label rule (quotepage/klineLook.js)
   useEffect(() => () => forgetChart(chartId), [chartId])
   const option = useMemo(() => (ok ? buildOption({
-    rows, interval, lang, theme, hasVolume, overlays: drawn.overlays, panes: drawn.panes, chartId,
-  }) : null), [ok, rows, interval, lang, theme, hasVolume, drawn, chartId])
+    rows, interval, lang, theme, hasVolume, overlays: drawn.overlays, panes: drawn.panes, chartId, levels: marks,
+  }) : null), [ok, rows, interval, lang, theme, hasVolume, drawn, chartId, marks])
   // Runs each time the chart is drawn anew: the window the reader had on this instrument, else the latest bars
   const place = (chart) => {
     rememberChart(chartId, chart)      // before the window is set: that drawing is the first one with dates
@@ -280,6 +326,7 @@ export default function DeskChart({ lang, token }) {
 
   return (
     <div className="dc">
+      <div className="dc-col">
       <section className="qp-card dc-main" aria-label={T.views.chart}>
         <div className="dc-bar">
           <div className="qp-seg" role="group" aria-label={T.marketLabel}>
@@ -328,6 +375,7 @@ export default function DeskChart({ lang, token }) {
         <div className="dc-title">
           <h3>{name}{name !== code && <span>{code}</span>}</h3>
           {data && <p>{T.unit(zh ? data.unit_zh : data.unit_en)}</p>}
+          <label className="dc-check"><input type="checkbox" checked={showLevels} onChange={flipLevels} />{LT.toggle}</label>
         </div>
         {!failed && (
           <div className="dc-read">
@@ -392,11 +440,22 @@ export default function DeskChart({ lang, token }) {
             </div>
           )}
         </div>
+        {marks && ok && (
+          <p className="lv-key">
+            <span><i aria-hidden="true" />{LT.key.level}</span>
+            {marks.control !== null && <span><i className="dot" aria-hidden="true" />{LT.key.control}</span>}
+          </p>
+        )}
         {ind.failed && <p className="dc-bad" role="alert">{T.indFailed}</p>}
         <p className="qp-note">{T.zoomHint}</p>
         {notes.map((t) => <p key={t} className="qp-note">{t}</p>)}
         <p className="qp-note">{T.caution}</p>
       </section>
+      {showLevels && ok && (
+        <LevelsPanel T={LT} lang={lang} token={token} inst={inst} interval={interval} code={code} status={levelsStatus} view={levelsView}
+          onRetry={() => { setLv({ key: null, data: null, failed: false }); setLvTry((n) => n + 1) }} onStale={() => setAgain((n) => n + 1)} />
+      )}
+      </div>
 
       {cat && picks && <IndicatorLibrary T={T} zh={zh} catalogue={cat.indicators} categories={cat.categories} picks={picks} can={data ? can : { volume: true, money: true }} onAdd={add} />}
       {!cat && catError && (

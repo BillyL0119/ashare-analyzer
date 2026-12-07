@@ -6,6 +6,8 @@ Admin research desk: serves the file research/signals.py builds on Billy's Mac a
   /api/admin/quant/markets  GET  what the desk's chart can open (futures, crypto) and its hundred indicators
   /api/admin/quant/bars     GET  ?inst=us:AAPL|fut:GC|crypto:BTC &interval=1d|1wk|1mo: the bars
   /api/admin/quant/indicators GET the same, plus &ind=rsi:14;macd:12,26,9: those indicators on the same bars
+  /api/admin/quant/levels   GET  the same bars' support and resistance, computed (services/levels.py), with the
+                                 record of such levels; POST /levels/explain: an AI puts those figures into words
 
 The chart's data is public market data (Nasdaq, Sina, Binance: services/desk_markets.py), not Sharadar's; it sits
 behind the admin check because Billy asked for these tools on his own desk only.
@@ -153,6 +155,23 @@ def desk_indicators(inst: str = Query(..., max_length=24), interval: str = Query
     done, skipped = desk_markets.indicators_for(s, indicator_lib.parse_request(ind))
     return JSONResponse({"inst": s["inst"], "interval": interval, "stamp": desk_markets.stamp(s),
                          "indicators": done, "skipped": skipped}, headers=NO_STORE)
+
+
+@quant_router.get("/levels")
+def desk_levels(inst: str = Query(..., max_length=24), interval: str = Query("1d", max_length=4),
+                _: dict = Depends(auth.require_admin)):
+    """Support and resistance of the bars /bars serves, worked out by the program (services/levels.py), with the
+    record of such levels on this history and, for US stocks on daily candles, on many stocks."""
+    from services import level_story
+    return JSONResponse(level_story.view(_series(inst, interval)), headers=NO_STORE)
+
+
+@quant_router.post("/levels/explain")
+def desk_levels_explain(inst: str = Query(..., max_length=24), interval: str = Query("1d", max_length=4),
+                        lang: str = Query("zh", max_length=8), _: dict = Depends(auth.require_admin)):
+    """The AI's explanation of those figures (it is given nothing else and its text is checked against them)."""
+    from services import level_story
+    return JSONResponse(level_story.story(_series(inst, interval), "zh" if lang == "zh" else "en"), headers=NO_STORE)
 
 
 @health_router.get("/quant-freshness")

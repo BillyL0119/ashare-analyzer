@@ -3,6 +3,8 @@
    this view does not depend on the stock page's stylesheet being loaded. */
 .dc { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
 @media (max-width: 1080px) { .dc { grid-template-columns: minmax(0, 1fr); } }
+/* the chart with what is said about it underneath; the library stands beside both */
+.dc-col { display: grid; gap: 20px; min-width: 0; }
 
 .dc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .dc-iv { margin-left: auto; }
@@ -33,6 +35,9 @@
 .dc-title h3 { margin: 0; font-size: 18px; font-weight: 600; color: var(--text-primary); letter-spacing: 0; }
 .dc-title h3 span { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
 .dc-title p { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+.dc-check { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
+.dc-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent-fill, var(--accent-blue)); cursor: pointer; }
+.dc-check input:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
 
 .dc-read, .dc-picks { display: flex; flex-wrap: wrap; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .dc-read { align-items: baseline; gap: 2px 14px; color: var(--text-primary); }
@@ -95,3 +100,29 @@
 .dc-lib-list .meta .on { color: var(--text-secondary); }
 .dc-lib-list .desc { margin: 4px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
 .dc-lib-list li.is-off .name, .dc-lib-list li.is-off .desc { color: var(--text-muted); }
+
+/* What the level lines on the chart are, under it */
+.lv-key { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+.lv-key i { display: inline-block; width: 18px; margin-right: 6px; vertical-align: middle; border-top: 1.5px solid var(--text-primary); opacity: 0.7; }
+.lv-key i.dot { border-top-style: dotted; }
+
+/* Support and resistance under the chart (LevelsPanel.jsx). Tables are .fl-table .dk-table (factors.css, quant.css) */
+.lv .qd-sub { max-width: 92ch; line-height: 1.55; }
+.lv-lead { margin: 0 0 4px; max-width: 86ch; font-size: 13px; line-height: 1.65; color: var(--text-secondary); }
+.lv-h { margin: 24px 0 6px; font-size: 14px; font-weight: 600; color: var(--text-primary); letter-spacing: 0; }
+.lv-h5 { margin: 16px 0 0; font-size: 13px; font-weight: 600; color: var(--text-primary); letter-spacing: 0; }
+.lv-table { max-width: 860px; }
+.lv-table td { vertical-align: top; }
+.lv-table tr.lv-now td { background: var(--bg-hover); color: var(--text-primary); }
+.lv-table .lv-none { text-align: left; color: var(--text-muted); white-space: normal; }
+.lv-in { display: block; font-size: 11.5px; color: var(--text-muted); }
+.lv-verdict { margin: 12px 0 0; max-width: 86ch; font-size: 13.5px; line-height: 1.65; color: var(--text-primary); }
+.lv-verdict + .lv-lead { margin-top: 8px; }
+.lv-ai-text { margin: 0; max-width: 80ch; font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+.lv-ask { margin-top: 6px; }
+.lv-method { margin-top: 20px; font-size: 12.5px; line-height: 1.65; color: var(--text-secondary); }
+.lv-method summary { width: fit-content; color: var(--accent-blue); cursor: pointer; border-radius: 4px; }
+.lv-method summary:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+.lv-method ul { max-width: 92ch; margin: 8px 0 0; padding-left: 18px; }
+.lv-method li + li { margin-top: 4px; }
+.lv-method p { max-width: 92ch; margin: 8px 0 0; }

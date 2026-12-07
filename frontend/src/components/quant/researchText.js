@@ -55,7 +55,7 @@ export const RT = {
     runs: (e) => (e.repeats > 0 ? `运行 ${e.runs} 次，其中 ${e.repeats} 次是重复测量` : `运行 ${e.runs} 次`),
     other: '还没有写说明的试验',
     foot: (t) => `日志里一共 ${t.runs} 次运行，是 ${t.candidates} 个不同的方案；另外 ${t.repeats} 次是把同一个方案再量一遍（改了现金利息的记法、原样重跑，或把规则本身当基准再量）。重复的也计进 ${t.runs}，宁可多算。`,
-    outside: '不在这个数里的有三件事。① 2020 年 11 月以后那段数据：四种用法定下来以后检验过一次；之后的重算（现金利息的记法、审计）和描述（评级、证据统计）没有用来挑方案。② 趋势规则改成分五份检查：是看过两段数据按检查日分开的结果以后做的改动，取的是五天的平均，没有调参数，也没有另留数据检验。③ 风险模拟（蒙特卡洛）的校准：那是风险工具，不参与选股。',
+    outside: '不在这个数里的有四件事。① 2020 年 11 月以后那段数据：四种用法定下来以后检验过一次；之后的重算（现金利息的记法、审计）和描述（评级、证据统计）没有用来挑方案。② 趋势规则改成分五份检查：是看过两段数据按检查日分开的结果以后做的改动，取的是五天的平均，没有调参数，也没有另留数据检验。③ 风险模拟（蒙特卡洛）的校准：那是风险工具，不参与选股。④ 图表视图里支撑压力位的检验：方法和数字在看到任何结果之前定下，只跑一次，用的是公开行情；它只用来说明图上的线，不是候选的交易规则。',
     tried: (t) => `到现在，日志里记了 ${t.runs} 次试验运行，是 ${t.candidates} 个不同的方案。留下来的是现在的选股规则和趋势规则；其余的没有通过事先定的标准，或者只作为参考显示。试得越多，碰巧好看的可能越大，所以上面的数字要带着这一点来看。`,
   },
   en: {
@@ -99,7 +99,7 @@ export const RT = {
     runs: (e) => (e.repeats > 0 ? `${e.runs} runs, ${e.repeats} of them ${e.repeats === 1 ? 'a repeat measurement' : 'repeat measurements'}` : `${e.runs} ${e.runs === 1 ? 'run' : 'runs'}`),
     other: 'Trials not yet described',
     foot: (t) => `The log holds ${t.runs} runs of ${t.candidates} different candidates; the other ${t.repeats} measured a candidate again (a change in how cash interest is counted, a plain re-run, or the rule itself as the baseline). Repeats count towards the ${t.runs}: better to count too many.`,
-    outside: 'Three things are not in that number. (1) The data since November 2020: tested once after the four ways were fixed; the later re-measurements (cash interest, the audit) and descriptions (ratings, evidence figures) were not used to pick anything. (2) The trend rule in five parts: a change made after seeing both periods’ results by check day; it takes the average of the five days, no parameter was tuned, and no data was set aside to test it. (3) The calibration of the risk simulation (Monte Carlo): a risk tool that picks no stocks.',
+    outside: 'Four things are not in that number. (1) The data since November 2020: tested once after the four ways were fixed; the later re-measurements (cash interest, the audit) and descriptions (ratings, evidence figures) were not used to pick anything. (2) The trend rule in five parts: a change made after seeing both periods’ results by check day; it takes the average of the five days, no parameter was tuned, and no data was set aside to test it. (3) The calibration of the risk simulation (Monte Carlo): a risk tool that picks no stocks. (4) The test of support and resistance in the chart view: its method and numbers were fixed before any result was seen, it is run once, on public prices; it only describes the lines on the chart and is not a candidate trading rule.',
     tried: (t) => `The log holds ${t.runs} test runs of ${t.candidates} different candidates. What stayed is the stock rule as it is and the trend rule; the rest failed the bar set for them or are shown as information only. The more is tried, the likelier something looks good by chance, so the figures above are read with that in mind.`,
   },
 }

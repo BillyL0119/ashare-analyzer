@@ -1,7 +1,7 @@
 import { THEME, riseColor, fallColor } from '../../utils/chartHelpers'   // also installs the page-scroll wheel guard
 import { chartFont, maLineColors } from '../../utils/chartTheme'
 import { fmtCompact, fmtPrice } from '../quotepage/format'
-import { dateLabelRule, textWidth } from '../quotepage/klineLook'
+import { dateLabelRule, pixelOf, textWidth } from '../quotepage/klineLook'
 import { MIN_SPAN, SIZE, axisDigits, layout, overlayStroke, paneExtent, paneLevels, pointerDigits, shortNumber } from './deskChartLayout'
 
 // The desk's chart as an ECharts option: candles with the picked overlays, volume when the series has it, and
@@ -29,7 +29,78 @@ const lineSeries = (id, at, data, color, stroke, z = 3) => ({
   lineStyle: { color, ...stroke }, itemStyle: { color }, emphasis: { disabled: true },
 })
 
-export function buildOption({ rows, interval, lang, theme, hasVolume, overlays, panes, chartId }) {
+// Support and resistance on the candles (services/levels.py): a line per level with its zone as a faint band, and
+// the control line (dotted) between the two nearest. Neutral ink, never the candles' green and red. Each line's
+// price is written as a tag in the axis column, where no candle is: words inside the plot would sit on the latest
+// candles, which are by definition near the nearest levels. What the lines are is said under the chart.
+const TAG_ROOM = 16         // px between the middles of two tags, or of a tag and an axis label, that do not touch
+function levelMarks(levels, lang, light, chartId) {
+  if (!levels) return { lines: [], bands: [], reach: [null, null], covers: () => false }
+  const ink = light ? '#0a1f44' : '#dde3ee'
+  const y = (v) => pixelOf(chartId, { yAxisIndex: 0 }, v)
+  // The tagged prices, the ones that matter most first: the nearest level of each side, the control line, then
+  // the further levels. Zoomed far out the lines crowd together: a tag that would sit on one written before it
+  // is left out, and so is an axis label under a tag.
+  const far = levels.lines.filter((v) => !v.near).map((v) => v.price)
+  const order = [...levels.lines.filter((v) => v.near).map((v) => v.price), ...(levels.control !== null ? [levels.control] : []), ...far]
+  const written = () => {
+    const at = []
+    for (const price of order) {
+      const px = y(price)
+      if (px !== null && at.every((q) => Math.abs(q - px) >= TAG_ROOM)) at.push(px)
+      else if (px === null) at.push(NaN)      // not placed yet (the first drawing): written, and never in the way
+    }
+    return at
+  }
+  const tagOf = (price) => {
+    const px = y(price)
+    if (px === null) return true
+    const at = []
+    for (const p of order) {
+      const q = y(p)
+      const free = q !== null && at.every((r) => Math.abs(r - q) >= TAG_ROOM)
+      if (p === price) return free
+      if (free) at.push(q)
+    }
+    return true
+  }
+  // The box belongs to the text (a rich-text part), not to the label: a tag that is left out leaves no empty box
+  const tag = (v, near, dotted) => ({
+    show: true, position: 'end', distance: 4, opacity: 1,                 // not the line's opacity
+    formatter: () => (tagOf(v) ? `{t|${fmtPrice(v, lang, pointerDigits(v))}}` : ''),
+    rich: { t: {
+      color: near ? ink : THEME.text, fontSize: 10.5, padding: [2, 4], borderRadius: 3,
+      backgroundColor: light ? '#ffffff' : '#141e31',
+      borderColor: light ? `rgba(10, 31, 68, ${near ? 0.55 : 0.28})` : `rgba(221, 227, 238, ${near ? 0.55 : 0.28})`,
+      borderWidth: 1, borderType: dotted ? [2, 2] : 'solid',
+    } },
+  })
+  const lines = levels.lines.map((v) => ({
+    yAxis: v.price,
+    lineStyle: { type: 'solid', color: ink, width: v.near ? 1.25 : 1, opacity: v.near ? 0.7 : 0.35 },
+    label: tag(v.price, v.near, false),
+  }))
+  if (levels.control !== null) {
+    lines.push({
+      yAxis: levels.control,
+      lineStyle: { type: [2, 4], color: ink, width: 1, opacity: 0.6 },
+      label: tag(levels.control, false, true),
+    })
+  }
+  const bands = levels.lines.filter((v) => v.hi > v.lo).map((v) => [{ yAxis: v.lo }, { yAxis: v.hi }])
+  // How far the price axis has to reach so that the nearest level of each side and its zone are in view while
+  // the last candle is
+  const r = levels.lines.find((v) => v.near && v.side === 'resistance')
+  const sp = levels.lines.find((v) => v.near && v.side === 'support')
+  // an axis label that a tag would sit on
+  const covers = (value) => {
+    const px = y(value)
+    return px !== null && written().some((q) => Math.abs(q - px) < TAG_ROOM)
+  }
+  return { lines, bands, ink, reach: [r ? r.hi : null, sp ? sp.lo : null], covers }
+}
+
+export function buildOption({ rows, interval, lang, theme, hasVolume, overlays, panes, chartId, levels = null }) {
   const light = theme === 'light'
   const up = riseColor('us')
   const down = fallColor('us')
@@ -52,6 +123,13 @@ export function buildOption({ rows, interval, lang, theme, hasVolume, overlays, 
   const inks = paneColors()
   const guideInk = light ? 'rgba(58, 79, 118, 0.6)' : 'rgba(174, 187, 209, 0.6)'
   const compact = (v) => fmtCompact(v, lang)
+  const marks = levelMarks(levels, lang, light, chartId)
+  // Carries one price at the last candle and draws nothing: the price axis then holds that price whenever the
+  // last candle is in view, and takes no notice of it in a window further back.
+  const reach = (id, price) => ({
+    id, type: 'line', xAxisIndex: 0, yAxisIndex: 0, data: price === null ? [] : [[rows.length - 1, price]],
+    symbol: 'none', showSymbol: false, silent: true, z: 0, lineStyle: { width: 0, opacity: 0 }, emphasis: { disabled: true },
+  })
 
   const overlaySeries = overlays.flatMap(({ key, spec, slot, lines }) => spec.lines.map((line, i) => {
     const id = `ov:${key}:${line.key}`
@@ -127,7 +205,7 @@ export function buildOption({ rows, interval, lang, theme, hasVolume, overlays, 
         type: 'value', gridIndex: 0, position: 'right', scale: true, splitNumber: 5,
         axisLine: { show: false }, axisTick: { show: false },
         splitLine: { lineStyle: { color: THEME.border, opacity: 0.6 } },
-        axisLabel: { color: THEME.text, fontSize: 11, formatter: (v) => fmtPrice(v, lang, axisDigits(v)) },
+        axisLabel: { color: THEME.text, fontSize: 11, formatter: (v) => (marks.covers(v) ? '' : fmtPrice(v, lang, axisDigits(v))) },
         axisPointer: { label: { formatter: ({ value }) => fmtPrice(value, lang, pointerDigits(value)) } },
       },
       ...(L.volume ? [{ type: 'value', gridIndex: 1, position: 'right', min: 0, splitNumber: 1, ...hidden }] : []),
@@ -155,7 +233,12 @@ export function buildOption({ rows, interval, lang, theme, hasVolume, overlays, 
         data: rows.map((r) => [r[1], r[4], r[3], r[2]]),              // open, close, low, high
         itemStyle: { color: up, color0: down, borderColor: up, borderColor0: down },
         barMaxWidth: 18, emphasis: { disabled: true },
+        // always here, empty when the levels are off: an update then takes the lines away again
+        markLine: { silent: true, symbol: 'none', animation: false, data: marks.lines },
+        markArea: { silent: true, animation: false, itemStyle: { color: marks.ink || 'transparent', opacity: 0.06 }, data: marks.bands },
       },
+      reach('lv:r', marks.reach[0]),
+      reach('lv:s', marks.reach[1]),
       ...overlaySeries,
       ...(L.volume ? [{
         id: 'vol', type: 'bar', xAxisIndex: 1, yAxisIndex: 1, silent: true, barMaxWidth: 18,

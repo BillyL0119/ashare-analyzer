@@ -1,0 +1,166 @@
+// Words of the desk's support and resistance (LevelsPanel.jsx, the lines DeskChart.jsx draws). Chinese and
+// English; every other site language reads the English, as the rest of the desk does. Every figure in these
+// sentences comes from the server (services/levels.py, level_story.py, level_evidence.py): nothing is worked out
+// here except the difference of two shares that are written side by side.
+
+const num = (x) => String(Number(x))            // 1.0 -> "1", 1.96 -> "1.96"
+
+const ZH = {
+  toggle: '支撑压力位',
+  key: { level: '价位：在收盘价上方的是压力，下方的是支撑，浅色的带是价位带', control: '对照线：不是价位，只用来对比' },
+  title: '支撑压力位',
+  sub: (m) => `价位由程序从最近 ${m.look} 根 K 线的波段高点和低点算出：价格至少回头过 ${m.min_points} 次的地方。AI 不参与定价位。`,
+  loading: '正在计算价位…',
+  failed: '价位没有算出来，请稍后再试。',
+  retry: '重试',
+  asOf: (date, close, atr, m, forming) => `截至 ${date}${forming ? '（最后一根 K 线还在进行中）' : ''}：收盘价 ${close}${atr ? `，ATR（${m.atr}）${atr}。ATR 是一根 K 线通常的波动幅度，下面用它来量距离` : ''}。`,
+  cols: ['', '价位', '价位带', '价格在这里回头的次数', '最近一次', '离收盘价'],
+  side: { resistance: '压力', support: '支撑' },
+  closeRow: '收盘价',
+  turns: (v) => `${v.points} 次：${[v.highs > 0 && `${v.highs} 个波段高点`, v.lows > 0 && `${v.lows} 个波段低点`].filter(Boolean).join('，')}`,
+  dist: (pct, atrs) => `${pct}，${atrs} 个 ATR`,
+  inside: '收盘价就在这个价位带里',
+  none: { resistance: '收盘价上方没有符合条件的价位', support: '收盘价下方没有符合条件的价位' },
+  more: (n, side) => `${side === 'resistance' ? '上方' : '下方'}还有 ${n} 个更远的价位没有列出。`,
+  control: (p) => `对照线 ${p}：最近的支撑和压力的正中间，那里没有波段点聚集。它不是价位，只用来和价位做对比。`,
+  controlNear: (m) => `最近的支撑和压力相距不到 ${num(2 * m.move)} 个 ATR，这时不设对照线。`,
+  noAtr: '这段行情太短，还算不出 ATR，所以没有价位。',
+
+  histTitle: (code) => `这类价位以前管不管用：${code} 自己的历史`,
+  histLead: (h, m) => `${h.from} 到 ${h.to}，共 ${h.bars.toLocaleString('en-US')} 根 K 线，每一根只用它之前已经知道的数据。一根 K 线碰到最近的支撑（最低价到了价位或更低）算一次测试；从这根 K 线的收盘价起往后看 ${m.horizon} 根，收盘先涨 ${num(m.move)} 个 ATR 算“回头”，先跌 ${num(m.move)} 个 ATR 算“继续”。压力位反过来。价位如果没有任何作用，回头和继续应该各占一半左右。`,
+  histCols: ['', '测试次数', '先回头', '先继续', '没分出结果', '回头的比例'],
+  rows: {
+    support: '支撑', control_support: '支撑一侧的对照线', resistance: '压力', control_resistance: '压力一侧的对照线',
+    level: '合计：价位', control: '合计：对照线',
+  },
+  shareNote: '回头的比例只在分出结果的测试里算。对照线的测试方法和价位完全一样。',
+  gap: (gap, z) => `合计相差 ${gap} 个百分点${z === null ? '' : `（z ${z}）`}。`,
+  verdict: {
+    same: '这个差距在运气的范围内：在这段历史上，这些价位和随手画的线分不出差别。',
+    more: '这个差距超出了运气通常能给出的范围。相邻的测试并不独立，所以实际的把握比这个数字显示的要低。',
+    less: '价位让价格回头的次数比对照线还少。',
+    few: (m) => `分出结果的测试太少，没法比较（价位和对照线各需要至少 ${m.min_decided} 次）。`,
+  },
+  zNote: (m) => `z 是这个差距相当于几个标准误差，绝对值超过 ${num(m.z_bar)} 才算超出运气的范围。`,
+  tooShort: (m) => `这段行情太短，没法检验这类价位（需要 ${m.start + m.horizon} 根以上的 K 线）。`,
+
+  poolTitle: (p) => `同样的检验放到 ${p.stocks.toLocaleString('en-US')} 只美股大盘股上`,
+  poolLead: (p) => `${p.from} 到 ${p.as_of} 的日线。`,
+  poolSample: (s) => `其中今天的标普 500 成分股 ${s.members} 只，以前的成分股 ${s.past} 只，网站大盘股名单里的其他股票 ${s.others} 只。`,
+  poolGap: (gap) => `合计相差 ${gap} 个百分点。`,
+  poolQuarters: (q, mean, t, b) => `同一个季度里的测试会一起涨跌（大盘下跌的那天，几百只股票会同时碰到支撑），不能当成互相独立的测试，所以按季度来判断：${q.n} 个季度里差距平均 ${mean} 个百分点，其中 ${q.positive} 个季度是正的，t 值 ${t}（门槛是 ${num(b.t)}）。`,
+  poolVerdict: {
+    same: '结论：价位和对照线分不出差别。',
+    more: '结论：价位让价格回头的次数比对照线多，超出了运气的范围。',
+    less: '结论：价位让价格回头的次数比对照线少，超出了运气的范围。',
+    few: '季度太少，下不了结论。',
+  },
+  poolSize: (mean) => `差距有多大，看上面的数字：平均每 100 次测试里，价位比对照线多回头 ${mean} 次左右。`,
+  poolStocks: (s, median) => `单看每只股票：${s.n} 只测试次数够多的股票里，${s.ahead} 只是价位比对照线回头得多，差距的中位数 ${median} 个百分点。`,
+  yearTitle: '逐年',
+  yearCols: ['年份', '价位回头的比例', '对照线回头的比例', '差距（百分点）'],
+  poolLimits: '这批股票是今天还在上市的大盘股：退市和被收购的公司没有免费的价格数据，所以样本偏向活下来的公司。只有一个市场、十年左右的数据。',
+  notProfit: '回头 1 个 ATR 不等于赚到钱：这个检验没有算交易成本，也没有检验怎么买进卖出。',
+  poolTitleNone: '同样的检验放到很多只美股大盘股上',
+  poolMissing: '这份汇总还没有生成。',
+
+  aiTitle: 'AI 解释',
+  aiBtn: '让 AI 讲一讲这些数字',
+  aiBusy: 'AI 正在写…',
+  aiNone: 'AI 这次没有给出能通过检查的解释。上面的数字不受影响。',
+  aiFail: 'AI 没有回应，请稍后再试。',
+  aiNote: 'AI 只把上面的数字讲成话：它不定价位，也不算数字。回答里只要出现上面没有的数字、预测或买卖建议，整段都不显示。',
+
+  methodTitle: '方法和固定的数字',
+  method: (m) => [
+    `波段点：一根 K 线的最高价高于它之前 ${m.span} 根、并且不低于它之后 ${m.span} 根，就是一个波段高点；波段低点反过来。所以一个波段点要再过 ${m.span} 根 K 线才能确认。`,
+    `价位：最近 ${m.look} 根 K 线里已经确认的波段点，价格相差不超过 ${num(m.width)} 个 ATR（${m.atr}）的归成一组，先取点最多的一组（一样多时取含有最近一个波段点的那组）；一组至少 ${m.min_points} 个点才算价位。价位取这组价格的中位数，价位带从最低到最高。`,
+    `测试：从第 ${m.start} 根 K 线开始，每一根只用前一根为止已经知道的波段点、ATR 和收盘价。同一侧一次只跟踪一个测试，跟踪期间再碰到不重复算；最后 ${m.horizon} 根 K 线不开始新的测试。`,
+    `对照线：最近的支撑和压力的正中间，两者相距至少 ${num(2 * m.move)} 个 ATR 时才设，测试方法和价位完全一样。`,
+    `判断：单个品种用两个比例的 z 检验，价位和对照线各要有至少 ${m.min_decided} 次分出结果的测试。`,
+  ],
+  methodPool: (b) => `多只股票：每个季度算一个差距（价位和对照线各至少 ${b.min_quarter} 次分出结果的测试才算），至少 ${b.min_quarters} 个季度，再看这些差距的 t 值有没有超过 ${num(b.t)}。`,
+  methodFixed: '这些数字在 2026-12-07 看到任何结果之前就定下了，不会为了让结果好看而改动。这项检验只用来说明图上的线，不是一条交易规则，也不计入研究记录里的试验次数。',
+}
+
+const s = (n, one, many) => (n === 1 ? one : many)
+
+const EN = {
+  toggle: 'Support and resistance',
+  key: { level: 'Levels: resistance above the close, support below it; the pale band is the level’s zone', control: 'Control line: not a level, only there to compare with' },
+  title: 'Support and resistance',
+  sub: (m) => `A program works the levels out from the swing highs and lows of the last ${m.look} candles: prices where the market turned at least ${m.min_points} times. No AI sets a level.`,
+  loading: 'Working out the levels…',
+  failed: 'The levels could not be worked out. Try again later.',
+  retry: 'Retry',
+  asOf: (date, close, atr, m, forming) => `As of ${date}${forming ? ' (the last candle is still in progress)' : ''}: close ${close}${atr ? `, ATR (${m.atr}) ${atr}. ATR is the usual size of one candle’s range; distances below are measured in it` : ''}.`,
+  cols: ['', 'Level', 'Zone', 'Times the price turned here', 'Latest', 'From the close'],
+  side: { resistance: 'Resistance', support: 'Support' },
+  closeRow: 'Close',
+  turns: (v) => `${v.points}: ${[v.highs > 0 && `${v.highs} swing ${s(v.highs, 'high', 'highs')}`, v.lows > 0 && `${v.lows} swing ${s(v.lows, 'low', 'lows')}`].filter(Boolean).join(', ')}`,
+  dist: (pct, atrs) => `${pct}, ${atrs} ATRs`,
+  inside: 'The close is inside this zone',
+  none: { resistance: 'No level above the close meets the rule', support: 'No level below the close meets the rule' },
+  more: (n, side) => `${n} more ${s(n, 'level', 'levels')} further ${side === 'resistance' ? 'above' : 'below'} ${s(n, 'is', 'are')} not listed.`,
+  control: (p) => `Control line ${p}: halfway between the nearest support and the nearest resistance, where no swing points gather. It is not a level. It is there to compare the levels with.`,
+  controlNear: (m) => `The nearest support and resistance are less than ${num(2 * m.move)} ATRs apart, so there is no control line.`,
+  noAtr: 'This series is too short for an ATR, so there are no levels.',
+
+  histTitle: (code) => `Have such levels worked before: ${code}’s own history`,
+  histLead: (h, m) => `${h.from} to ${h.to}, ${h.bars.toLocaleString('en-US')} candles, each using only what was known before it. A candle that reaches the nearest support (its low is at the level or under it) is one test. From that candle’s close the next ${m.horizon} are followed: a close ${num(m.move)} ATR higher first counts as “turned”, a close ${num(m.move)} ATR lower first as “went on”. Resistance is tested the same way upside down. If a level meant nothing, the two would each happen about half the time.`,
+  histCols: ['', 'Tests', 'Turned first', 'Went on first', 'Undecided', 'Share that turned'],
+  rows: {
+    support: 'Support', control_support: 'Control line, support side', resistance: 'Resistance', control_resistance: 'Control line, resistance side',
+    level: 'Both sides: levels', control: 'Both sides: control lines',
+  },
+  shareNote: 'The share is taken over the decided tests only. Control lines are tested exactly as the levels are.',
+  gap: (gap, z) => `The two differ by ${gap} percentage points${z === null ? '' : ` (z ${z})`}. `,
+  verdict: {
+    same: 'A gap of this size is within what chance gives: on this history the levels cannot be told from lines drawn anywhere.',
+    more: 'The gap is wider than chance usually gives. Tests that follow each other are not independent, so the evidence is weaker than this figure suggests.',
+    less: 'The levels turned the price less often than the control lines did.',
+    few: (m) => `Too few decided tests to compare the two (at least ${m.min_decided} of each are needed).`,
+  },
+  zNote: (m) => `z is the gap in standard errors. Beyond ${num(m.z_bar)} either way it is outside what chance usually gives.`,
+  tooShort: (m) => `This series is too short to test such levels (it needs more than ${m.start + m.horizon} candles).`,
+
+  poolTitle: (p) => `The same test on ${p.stocks.toLocaleString('en-US')} large US stocks`,
+  poolLead: (p) => `Daily candles, ${p.from} to ${p.as_of}. `,
+  poolSample: (x) => `${x.members} are in the S&P 500 today, ${x.past} were in it before, and ${x.others} ${s(x.others, 'is another stock', 'are other stocks')} on the site’s own list of large companies.`,
+  poolGap: (gap) => `The two differ by ${gap} percentage points. `,
+  poolQuarters: (q, mean, t, b) => `Tests in the same quarter move together (on a day the whole market falls, hundreds of stocks reach a support at once), so they are not independent tests and the gap is judged quarter by quarter: over ${q.n} quarters it averaged ${mean} percentage points and was positive in ${q.positive} of them, t ${t} (the bar is ${num(b.t)}). `,
+  poolVerdict: {
+    same: 'Verdict: the levels cannot be told from the control lines.',
+    more: 'Verdict: the levels turned the price more often than the control lines, beyond chance. ',
+    less: 'Verdict: the levels turned the price less often than the control lines, beyond chance.',
+    few: 'There are too few quarters to judge.',
+  },
+  poolSize: (mean) => `How big the gap is shows in the figures above: out of 100 tests, about ${mean} more turned at a level than at a control line.`,
+  poolStocks: (x, median) => `Stock by stock: of ${x.n} stocks with enough tests, the levels turned the price more often than the control lines in ${x.ahead}; the median gap is ${median} percentage points.`,
+  yearTitle: 'Year by year',
+  yearCols: ['Year', 'Levels: share that turned', 'Control lines: share that turned', 'Gap (points)'],
+  poolLimits: 'These are large stocks that are still listed: companies that went bankrupt or were bought out have no free prices, so the set leans towards survivors. One market, about ten years.',
+  notProfit: 'A turn of one ATR is not a profit: the test counts no trading costs and tests no way of getting in or out.',
+  poolTitleNone: 'The same test on many large US stocks',
+  poolMissing: 'This record has not been built yet.',
+
+  aiTitle: 'AI explanation',
+  aiBtn: 'Ask the AI to explain these figures',
+  aiBusy: 'The AI is writing…',
+  aiNone: 'The AI gave no explanation that passed the checks this time. The figures above are not affected.',
+  aiFail: 'The AI did not answer. Try again later.',
+  aiNote: 'The AI only puts the figures above into words: it sets no level and works out no figure. An answer with a number that is not above, a forecast or advice to buy or sell is not shown at all.',
+
+  methodTitle: 'Method and the fixed numbers',
+  method: (m) => [
+    `Swing points: a candle whose high is above the ${m.span} candles before it and not below the ${m.span} after it is a swing high; a swing low is the same upside down. So a swing point is known ${m.span} candles later.`,
+    `Levels: the confirmed swing points of the last ${m.look} candles whose prices lie within ${num(m.width)} ATR (${m.atr}) of each other form a group, the fullest group first (of two equally full ones, the one with the most recent swing point). A group needs at least ${m.min_points} points to be a level. Its price is the middle one of the group’s prices and its zone runs from the lowest to the highest.`,
+    `Tests: from candle ${m.start} on, each candle uses only the swing points, the ATR and the close known the candle before. One test per side is followed at a time, and further touches meanwhile are not counted again. The last ${m.horizon} candles start no test.`,
+    `Control line: halfway between the nearest support and the nearest resistance, only when they are at least ${num(2 * m.move)} ATRs apart, tested exactly as the levels are.`,
+    `Judging one instrument: a two-proportion z test, with at least ${m.min_decided} decided tests of the levels and of the control lines.`,
+  ],
+  methodPool: (b) => `Many stocks: each quarter gives one gap (it needs at least ${b.min_quarter} decided tests of the levels and of the control lines), at least ${b.min_quarters} quarters, and the t-statistic of those gaps is held against ${num(b.t)}.`,
+  methodFixed: 'These numbers were fixed on 2026-12-07 before any result was seen and are not changed to make a result look better. The test only describes the lines on the chart: it is not a trading rule and is not counted among the trials of the research record.',
+}
+
+export const levelText = (zh) => (zh ? ZH : EN)

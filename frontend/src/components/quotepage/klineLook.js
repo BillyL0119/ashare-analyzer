@@ -47,6 +47,19 @@ export const forgetChart = (id) => { charts.delete(id) }
 // is not known yet (its very first drawing) no dates are written. ECharts asks about the candles in view one
 // after another, first to last, each time it draws; a candle that does not follow the one asked before is the
 // start of a new drawing, and the step is worked out again there (the reader may have zoomed).
+// The pixel at which the chart registered under `id` draws a value of one of its axes (finder: { yAxisIndex: 0 }),
+// or null when there is no such chart yet or the value cannot be placed
+export function pixelOf(id, finder, value) {
+  try {
+    const chart = charts.get(id)
+    if (!chart || (chart.isDisposed && chart.isDisposed())) return null
+    const px = chart.convertToPixel(finder, value)
+    return Number.isFinite(px) ? px : null
+  } catch {
+    return null
+  }
+}
+
 export function dateLabelRule(id, labelWidth) {
   let step = 1
   let last = null
