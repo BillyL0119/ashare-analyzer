@@ -8,8 +8,11 @@ The desk's support and resistance as the routes serve them, and in words.
   check(text)      why an AI text is refused, or None when it may be shown
   story(s, lang)   asks the AI to explain the figures (once more when its first text is refused) and keeps the answer
 
-Every price and every share comes from the program. The AI only explains: its text is dropped when it holds a
-number that is not among the figures, when it forecasts or advises. The page shows the figures either way.
+Every price and every share comes from the program, and so does the verdict. The AI only explains: its text is
+dropped when it holds a number that is not among the figures, a distance measured from the level instead of from
+the close, a forecast or advice, or when it leaves out the verdict the figures give. It is given few figures on
+purpose (the nearest level of each side, the two sides together): the tables beside it show the rest, and every
+figure it does not get is one it cannot put in the wrong place. The page shows the figures either way.
 """
 import json
 import logging
@@ -24,7 +27,7 @@ from services import kline_story as ks
 
 logger = logging.getLogger("level_story")
 
-V = "v1"                    # raise when the sentences or the prompt change: answers kept under an older one are not used
+V = "v2"                    # raise when the sentences or the prompt change: answers kept under an older one are not used
 SHOWN = 3                   # levels listed on each side of the close, nearest first
 _views: dict = {}           # (levels.VERSION, inst, interval, stamp) -> view
 _kept: dict = {}            # (V, inst, interval, stamp) -> (time, {"lines", "text"})
@@ -112,46 +115,13 @@ def _level(v: dict, d: int, zh: bool, look: int) -> str:
     dist = f"{abs(v['dist_pct']):.1f}%"
     atrs = f"{abs(v['dist_atr']):.1f}"
     if zh:
-        return (f"{'上方最近的压力' if above else '下方最近的支撑'}：{_p(v['price'], d)}（价位带 {_p(v['lo'], d)} 到 {_p(v['hi'], d)}），"
-                f"最近 {look} 根 K 线里价格在这里回头过 {v['points']} 次（{v['highs']} 个波段高点、{v['lows']} 个波段低点，"
-                f"最近一次在 {v['last']}）。它在最新收盘价{'上方' if above else '下方'} {dist}，合 {atrs} 个 ATR。"
-                + ("最新收盘价就在这个价位带里。" if v["inside"] else ""))
-    return (f"Nearest {'resistance above' if above else 'support below'} the close: {_p(v['price'], d)} (zone {_p(v['lo'], d)} to "
-            f"{_p(v['hi'], d)}), where the price turned {v['points']} times in the last {look} candles ({v['highs']} swing "
-            f"{'high' if v['highs'] == 1 else 'highs'}, {v['lows']} swing {'low' if v['lows'] == 1 else 'lows'}; the latest on {v['last']}). "
-            f"It is {dist} {'above' if above else 'below'} the last close, {atrs} ATRs."
-            + (" The last close is inside this zone." if v["inside"] else ""))
-
-
-def _side_line(row: dict, control: dict, side: str, zh: bool, horizon: int) -> str:
-    decided, c_decided = row["turned"] + row["went_on"], control["turned"] + control["went_on"]
-    support = side == "support"
-    if zh:
-        if not row["tests"]:
-            head = f"这段历史里价格没有碰到过最近的{'支撑' if support else '压力'}位。"
-        elif not decided:
-            head = f"价格碰到最近的{'支撑' if support else '压力'}位 {row['tests']} 次，都没有在 {horizon} 根 K 线内分出结果。"
-        else:
-            head = (f"价格碰到最近的{'支撑' if support else '压力'}位 {row['tests']} 次，其中 {decided} 次在 {horizon} 根 K 线内分出了结果："
-                    f"{row['turned']} 次先回头（收盘先{'涨' if support else '跌'}了 1 个 ATR），{row['went_on']} 次先继续{'跌' if support else '涨'}了 1 个 ATR，"
-                    f"回头的比例 {row['share']:.1f}%。")
-        tail = (f"对照线（支撑和压力正中间、没有波段点聚集的价位，从{'上' if support else '下'}方碰到）：{c_decided} 次里 {control['share']:.1f}% 回头。"
-                if control["share"] is not None else "对照线在这一侧没有分出结果的测试。")
-        return head + tail
-    if not row["tests"]:
-        head = f"The price did not reach the nearest {side} in this period. "
-    elif not decided:
-        head = (f"The price reached the nearest {side} {row['tests']} {'time' if row['tests'] == 1 else 'times'}; none was decided within "
-                f"{horizon} candles. ")
-    else:
-        head = (f"The price reached the nearest {side} {row['tests']} {'time' if row['tests'] == 1 else 'times'}; {decided} of them "
-                f"{'was' if decided == 1 else 'were'} decided within {horizon} candles: {row['turned']} turned first (a close one ATR "
-                f"{'higher' if support else 'lower'}) and {row['went_on']} went on first (a close one ATR {'lower' if support else 'higher'}), "
-                f"so {row['share']:.1f}% turned. ")
-    tail = (f"Control lines (halfway between support and resistance, where no swing points gather, reached from {'above' if support else 'below'}): "
-            f"{control['share']:.1f}% of {c_decided} turned." if control["share"] is not None
-            else "No control test on this side was decided.")
-    return head + tail
+        return (f"{'上方最近的压力' if above else '下方最近的支撑'}：{_p(v['price'], d)}，最近 {look} 根 K 线里价格在这里回头过 {v['points']} 次。"
+                f"它在最新收盘价{'上方' if above else '下方'} {dist}，合 {atrs} 个 ATR。"
+                + ("最新收盘价就在这个价位的价位带（聚在一起的那几个波段点从最低到最高的范围）里。" if v["inside"] else ""))
+    return (f"Nearest {'resistance above' if above else 'support below'} the close: {_p(v['price'], d)}, where the price turned "
+            f"{v['points']} times in the last {look} candles. It is {dist} {'above' if above else 'below'} the last close, {atrs} ATRs."
+            + (" The last close is inside this level's zone (the range from the lowest to the highest of the swing points grouped there)."
+               if v["inside"] else ""))
 
 
 _VERDICT = {
@@ -195,19 +165,19 @@ def sentences(v: dict, lang: str = "en") -> list:
                         f"turned the market twice in the last {m['look']} candles."))
             continue
         out.append(_level(mine[0], d, zh, m["look"]))
-        if len(mine) > 1:
-            rest = [(f"{_p(x['price'], d)}（{x['points']} 个波段点）" if zh else f"{_p(x['price'], d)} ({x['points']} swing points)") for x in mine[1:]]
-            out.append((f"再远一些的{'压力' if side == 'resistance' else '支撑'}位：" + "、".join(rest) + "。") if zh else
-                       (f"Further {side}: " + ", ".join(rest) + "."))
     h = v["history"]
     if not h:
-        out.append((f"这段行情太短，没法检验这类价位（需要 {m['start'] + m['horizon']} 根以上的 K 线）。") if zh else
-                   (f"This series is too short to test such levels (it needs more than {m['start'] + m['horizon']} candles)."))
+        out.append((f"这段行情太短，没法检验这类价位（需要 {m['start'] + m['horizon']} 根以上的 K 线），所以对这些价位下不了结论。") if zh else
+                   (f"This series is too short to test such levels (it needs more than {m['start'] + m['horizon']} candles), so nothing "
+                    f"can be concluded about them."))
     else:
-        out.append((f"同样方法算出的价位，在 {v['code']} 自己的历史上（{h['from']} 到 {h['to']}，每一根 K 线只用它之前已经知道的数据）表现如下。") if zh else
-                   (f"Levels found this way, on {v['code']}'s own history ({h['from']} to {h['to']}; each candle uses only what was known before it):"))
-        out.append(_side_line(h["support"], h["control_support"], "support", zh, m["horizon"]))
-        out.append(_side_line(h["resistance"], h["control_resistance"], "resistance", zh, m["horizon"]))
+        out.append((f"用同样的方法在 {v['code']} 自己的历史上检验这类价位（{h['from']} 到 {h['to']}，每一根 K 线只用它之前已经知道的数据）。"
+                    f"一根 K 线碰到最近的支撑或压力位算一次测试；之后 {m['horizon']} 根 K 线内，收盘价先往回走 1 个 ATR 算回头，先继续走 1 个 ATR 算没守住。"
+                    f"对照线画在支撑和压力的正中间，那里没有波段点聚集，测试方法完全一样。") if zh else
+                   (f"Levels found this way were tested on {v['code']}'s own history ({h['from']} to {h['to']}; each candle uses only what was "
+                    f"known before it). A test starts when a candle reaches the nearest support or resistance; it turned when a close one ATR "
+                    f"back came first within {m['horizon']} candles, and went on when a close one ATR further came first. Control lines sit "
+                    f"halfway between support and resistance, where no swing points gather, and are tested the same way."))
         b = h["both"]
         lv, ct = b["level"], b["control"]
         n1, n2 = lv["turned"] + lv["went_on"], ct["turned"] + ct["went_on"]
@@ -215,10 +185,10 @@ def sentences(v: dict, lang: str = "en") -> list:
             # no z when every decided test went the same way (a handful of tests on a short series)
             z_zh = f"（z {_signed(b['z'])}）" if b["z"] is not None else ""
             z_en = f" (z {_signed(b['z'])})" if b["z"] is not None else ""
-            out.append((f"两侧合计：价位 {n1} 次里 {lv['share']:.1f}% 回头，对照线 {n2} 次里 {ct['share']:.1f}% 回头，相差 {_signed(b['gap'])} 个百分点"
-                        f"{z_zh}。" + _VERDICT['zh'][b['verdict']]) if zh else
-                       (f"Both sides together: {lv['share']:.1f}% of {n1} level {'test' if n1 == 1 else 'tests'} turned and {ct['share']:.1f}% of {n2} control "
-                        f"{'test' if n2 == 1 else 'tests'}, a gap of "
+            out.append((f"支撑和压力两侧合计，分出结果的测试里：价位 {n1} 次里 {lv['share']:.1f}% 回头，对照线 {n2} 次里 {ct['share']:.1f}% 回头，"
+                        f"相差 {_signed(b['gap'])} 个百分点{z_zh}。" + _VERDICT['zh'][b['verdict']]) if zh else
+                       (f"Support and resistance together, of the tests that were decided: {lv['share']:.1f}% of {n1} level "
+                        f"{'test' if n1 == 1 else 'tests'} turned and {ct['share']:.1f}% of {n2} control {'test' if n2 == 1 else 'tests'}, a gap of "
                         f"{_signed(b['gap'])} percentage points{z_en}. " + _VERDICT['en'][b['verdict']]))
         else:
             out.append(_VERDICT["zh" if zh else "en"]["few"])
@@ -226,28 +196,27 @@ def sentences(v: dict, lang: str = "en") -> list:
     if p and p["both"]["gap"] is not None:
         q, b = p["quarters"], p["both"]
         if zh:
-            out.append(f"同样的检验放到 {p['stocks']} 只美股大盘股上（{p['from']} 到 {p['as_of']}）：支撑 {p['support']['share']:.1f}% 回头"
-                       f"（对照线 {p['control_support']['share']:.1f}%），压力 {p['resistance']['share']:.1f}% 回头（对照线 {p['control_resistance']['share']:.1f}%）；"
-                       f"合计价位 {b['level']['share']:.1f}%，对照线 {b['control']['share']:.1f}%，相差 {_signed(b['gap'])} 个百分点。"
-                       + (f"同一个季度里的测试会一起涨跌，所以按季度来判断：{q['n']} 个季度里差距平均 {_signed(q['mean_gap'])} 个百分点，"
-                          f"其中 {q['positive']} 个季度是正的，t 值 {_signed(q['t'])}（门槛是 2）：{_POOLED['zh'][p['verdict']]}。" if q["t"] is not None else ""))
+            out.append(f"同样的检验放到 {p['stocks']} 只美股大盘股上（{p['from']} 到 {p['as_of']}）：两侧合计价位 {b['level']['share']:.1f}% 回头，"
+                       f"对照线 {b['control']['share']:.1f}% 回头，相差 {_signed(b['gap'])} 个百分点。"
+                       + (f"同一个季度里的测试会一起涨跌，所以按季度来判断：{q['n']} 个季度，t 值 {_signed(q['t'])}（门槛是 2）："
+                          f"{_POOLED['zh'][p['verdict']]}。" if q["t"] is not None else ""))
         else:
-            out.append(f"The same test on {p['stocks']} large US stocks ({p['from']} to {p['as_of']}): {p['support']['share']:.1f}% of support tests turned "
-                       f"({p['control_support']['share']:.1f}% for its control lines) and {p['resistance']['share']:.1f}% of resistance tests "
-                       f"({p['control_resistance']['share']:.1f}% for its control lines); together {b['level']['share']:.1f}% for levels against "
-                       f"{b['control']['share']:.1f}% for control lines, a gap of {_signed(b['gap'])} percentage points."
-                       + (f" Tests in the same quarter move together, so the gap is judged quarter by quarter: over {q['n']} quarters it averaged "
-                          f"{_signed(q['mean_gap'])} percentage points and was positive in {q['positive']} of them, t {_signed(q['t'])} (the bar is 2): "
-                          f"{_POOLED['en'][p['verdict']]}." if q["t"] is not None else ""))
-    out.append("如果价位没有任何作用，大约一半（50%）的测试会回头。回头 1 个 ATR 不等于赚到钱：这个检验没有算交易成本，也没有检验怎么买进卖出。" if zh else
-               "If a level meant nothing, about half (50%) of the tests would turn. A turn of one ATR is not a profit: the test counts no trading "
-               "costs and tests no way of getting in or out.")
+            out.append(f"The same test on {p['stocks']} large US stocks ({p['from']} to {p['as_of']}): both sides together {b['level']['share']:.1f}% "
+                       f"of level tests turned against {b['control']['share']:.1f}% for control lines, a gap of {_signed(b['gap'])} percentage points."
+                       + (f" Tests in the same quarter move together, so the gap is judged quarter by quarter: {q['n']} quarters, "
+                          f"t {_signed(q['t'])} (the bar is 2): {_POOLED['en'][p['verdict']]}." if q["t"] is not None else ""))
+    if not h:                           # nothing was tested: nothing to say about a test
+        out.append("这些价位只说明价格过去在哪里回头过。" if zh else "These levels only show where the price turned before.")
+    else:
+        out.append("如果价位没有任何作用，大约一半（50%）的测试会回头。回头 1 个 ATR 不等于赚到钱：这个检验没有算交易成本，也没有检验怎么买进卖出。" if zh else
+                   "If a level meant nothing, about half (50%) of the tests would turn. A turn of one ATR is not a profit: the test counts no "
+                   "trading costs and tests no way of getting in or out.")
     return out
 
 
 # ── What an AI text must pass ─────────────────────────────────────────────────
 
-_LIMIT = {"zh": 460, "en": 1300}
+_LIMIT = {"zh": 480, "en": 1400}
 _BANNED = {
     "zh": ["目标价", "建议", "应该买", "应该卖", "值得买", "买入机会", "卖出机会", "后市", "将会", "有望", "预计", "看好", "看空", "止损", "止盈",
            "加仓", "减仓", "抄底", "必涨", "必跌", "一定会", "肯定会", "大概率会", "很可能会"],
@@ -258,13 +227,48 @@ _BANNED = {
 }
 
 
-def check(text: str, lang: str, allowed: set, allowed_pct: set) -> str | None:
+# A distance measured from the level ("the close is 4.0% below the resistance"): the facts measure every distance
+# from the last close, and the same gap is a different percentage of the other price.
+_FROM_LEVEL = {
+    "en": re.compile(r"\d\s*%\s+(?:below|above|under|over|beneath|short of)\s+(?:the|its|that|this)\s+(?:nearest\s+|closest\s+)?"
+                     r"(?:resistance|support|level|zone)", re.I),
+    "zh": re.compile(r"(?:压力|支撑|价位)[位带]?\s*[\d,.]*\s*的?(?:下方|上方|之下|之上|以下|以上)\s*[\d.]+\s*[%％]"
+                     r"|比[^，。；、]{0,14}(?:压力|支撑)[^，。；、]{0,14}[低高]\s*[\d.]+\s*[%％]"),
+}
+# The verdict is the program's. The text has to carry it in the facts' own words: (what to look for, how to say it).
+_ANCHOR = {
+    "same": {"en": (r"cannot be told", "the levels cannot be told from lines drawn anywhere (the control lines)"),
+             "zh": (r"分不出差别", "这些价位和随手画的线（对照线）分不出差别")},
+    "more": {"en": (r"not independent", "tests that follow each other are not independent, so the evidence is weaker than the figure suggests"),
+             "zh": (r"不独立", "相邻的测试并不独立，所以实际的把握比这个数字显示的要低")},
+    "less": {"en": (r"less often", "the levels turned the price less often than the control lines did"),
+             "zh": (r"比对照线[还更]?少", "价位让价格回头的次数比对照线还少")},
+    "few": {"en": (r"too few", "there are too few decided tests to compare the two"), "zh": (r"太少", "分出结果的测试太少，没法比较")},
+    "short": {"en": (r"too short", "the series is too short to test such levels"), "zh": (r"太短", "这段行情太短，没法检验这类价位")},
+    "pooled_more": {"en": (r"beyond chance", "on the many stocks the levels turned the price more often than the control lines, beyond chance"),
+                    "zh": (r"超出了运气", "在许多股票上，价位让价格回头的次数比对照线多，超出了运气的范围")},
+    "pooled_few": {"en": (r"too few quarters", "on the many stocks there are too few quarters to judge"), "zh": (r"季度太少", "许多股票的检验季度太少，下不了结论")},
+}
+
+
+def anchors(v: dict) -> dict:
+    """What the AI's text has to say about a view, per language: the verdict on the series' own history and, when
+    there is one, the verdict on the many stocks."""
+    h, p = v.get("history"), v.get("pooled")
+    keys = ["short" if not h else h["both"]["verdict"] if h["both"]["gap"] is not None else "few"]
+    if p and p["both"]["gap"] is not None and p["quarters"]["t"] is not None:
+        keys.append({"more": "pooled_more", "few": "pooled_few"}.get(p["verdict"], p["verdict"]))
+    return {lang: [_ANCHOR[k][lang] for k in dict.fromkeys(keys)] for lang in ("en", "zh")}
+
+
+def check(text: str, lang: str, allowed: set, allowed_pct: set, need: list | tuple = ()) -> str | None:
     """Why `text` may not be shown, in words that can be sent back to the AI; None when it may. A number has to be
-    one of the figures', a percentage one of their percentages; a bare count up to ten is let through."""
+    one of the figures', a percentage one of their percentages; a bare count up to ten is let through. With `need`
+    (anchors) the text has to carry each verdict."""
     if not text:
         return "the text is empty"
     if len(text) > _LIMIT[lang]:
-        return "the text is too long (Chinese: at most 260 characters; English: at most 150 words)"
+        return "the text is too long (Chinese: at most 300 characters; English: at most 170 words): keep to the nearest levels, the two shares, the gap and the verdict"
     if lang == "zh" and not ks._CJK.search(text):
         return "the Chinese text is not in Chinese"
     if lang == "en" and ks._CJK.search(text):
@@ -286,6 +290,13 @@ def check(text: str, lang: str, allowed: set, allowed_pct: set) -> str | None:
             bad.append(m.group(2))
     if bad:
         return "it has numbers that are not in the facts: " + ", ".join(sorted(set(bad)))
+    hit = _FROM_LEVEL[lang].search(text)
+    if hit:
+        return (f"“{hit.group(0)}” measures a distance from the level: the facts give every distance from the last close, "
+                "so say that the level is that far above or below the close")
+    for pattern, words in need:
+        if not re.search(pattern, text, re.I):
+            return f"it leaves out the verdict the facts give. Say, in the facts' own words, that {words}"
     return None
 
 
@@ -297,23 +308,30 @@ SYSTEM = (
     "bars; you are given them as facts, in English and in Chinese. You never work out a level or a figure yourself: "
     "you only put the given ones into plain words. The figures are shown in tables beside your text, so do not list "
     "them all: pick out what matters and say what it means.\n"
-    "Write one paragraph of at most 6 sentences (Chinese: 140 to 260 characters; English: 80 to 150 words), in three parts:\n"
+    "Write one paragraph of at most 6 sentences (Chinese: 120 to 300 characters; English: 70 to 170 words), in three parts:\n"
     "1. Where the price stands: the last close against the nearest support and the nearest resistance (how far away "
     "each is, in percent and in ATRs) and what each is made of (how many times the price turned there). When a side "
     "has no level, say so.\n"
-    "2. How much such levels have been worth: the share of tests that turned on this instrument's own history "
-    "against the share for the control lines, and, when the facts give it, the same on the many stocks. Use the "
-    "verdict the facts give. When the facts say the gap is within chance or that the levels cannot be told from the "
-    "control lines, say that plainly: these levels then describe where the price turned before and are no evidence "
-    "of where it turns next. When the facts say the gap is beyond chance, say how big it is in plain terms (out of "
-    "100 tests, how many more turned) and that it is small or large as the figure shows. When the facts say there "
-    "are too few tests or the series is too short, say that nothing can be concluded.\n"
-    "3. One sentence on what the test does not show: a turn of one ATR is not a profit.\n"
+    "2. How much such levels have been worth: the share of level tests that turned on this instrument's own history "
+    "against the share for the control lines and the gap between them, and, when the facts give it, the same on the "
+    "many stocks. Say in one clause what a control line is; do not repeat how a test is counted. The verdict "
+    "is the program's: give it in the facts' own words (for example “cannot be told from lines drawn anywhere”, "
+    "“这些价位和随手画的线分不出差别”), never a stronger or a weaker one. When the facts say the gap is within chance or "
+    "that the levels cannot be told from the control lines, say that plainly: these levels then describe where the "
+    "price turned before and are no evidence of where it turns next. When the facts say the gap is wider than chance "
+    "gives, say how big it is in plain terms (out of 100 tests, how many more turned) and keep the facts' warning "
+    "that tests which follow each other are not independent. When the facts say there are too few tests or the "
+    "series is too short, say that nothing can be concluded.\n"
+    "3. One sentence on what the test does not show: a turn of one ATR is not a profit. Leave this part out when the "
+    "facts report no test.\n"
     "Rules. Use ONLY the facts: no other prices, levels, events, reasons, numbers or dates. Write each figure you use "
     "exactly as it is in the facts (no rounding, no new figures worked out from them, no percentages in words); a date "
-    "may be written out in words. Do not predict what the price will do, do not say what to buy or sell or where to "
-    "place an order, do not call any other price a level, and do not add a disclaimer. Explain ATR in a few words the "
-    "first time you use it.\n"
+    "may be written out in words. Every distance in the facts is "
+    "measured from the last close: write that a level is so many percent above or below the close, never that the "
+    "close is so many percent below or above a level. Keep each level's figures with that level. Say each thing "
+    "once and never correct yourself inside the text. Do not predict what the price will do, do not say what to buy "
+    "or sell or where to place an order, do not call any other price a level, and do not add a disclaimer. Explain "
+    "ATR in a few words the first time you use it.\n"
     'Return one JSON object only: {"zh": "...", "en": "..."}. "zh" is in Simplified Chinese and follows the wording of '
     'the Chinese facts; "en" is in English and says the same.'
 )
@@ -334,7 +352,7 @@ def _ask(messages: list) -> dict | None:
     try:
         from openai import OpenAI
         client = OpenAI(api_key=api_key, base_url="https://api.deepseek.com", timeout=45, max_retries=0)
-        resp = client.chat.completions.create(model="deepseek-chat", max_tokens=1500, temperature=0.3,
+        resp = client.chat.completions.create(model="deepseek-chat", max_tokens=1500, temperature=0.1,
                                               response_format={"type": "json_object"}, messages=messages)
         return ks.parse(resp.choices[0].message.content or "")
     except Exception as e:
@@ -342,10 +360,11 @@ def _ask(messages: list) -> dict | None:
         return None
 
 
-def write(lines: dict, ask=None) -> dict | None:
+def write(lines: dict, ask=None, need: dict | None = None) -> dict | None:
     """{"zh", "en"} told from the sentences (lines: {"en": [...], "zh": [...]}), or None. A text that fails
-    check() is sent back once with the reason; a second failure means no text."""
+    check() is sent back once with the reason; a second failure means no text. `need` is anchors(view)."""
     ask = ask or _ask
+    need = need or {"en": (), "zh": ()}
     facts = ("FACTS (English)\n" + "\n".join(lines["en"]) + "\n\nFACTS (Chinese, the same facts)\n" + "\n".join(lines["zh"])).replace("−", "-")
     en = "\n".join(lines["en"])
     allowed, allowed_pct = ks.numbers(en), ks.percents(en)
@@ -356,7 +375,7 @@ def write(lines: dict, ask=None) -> dict | None:
         if not out:
             return None
         zh, en_text = str(out.get("zh") or "").strip(), str(out.get("en") or "").strip()
-        why = check(zh, "zh", allowed, allowed_pct) or check(en_text, "en", allowed, allowed_pct)
+        why = check(zh, "zh", allowed, allowed_pct, need["zh"]) or check(en_text, "en", allowed, allowed_pct, need["en"])
         if not why:
             return {"zh": ks.tidy(zh, "zh"), "en": ks.tidy(en_text)}
         logger.info("levels: text refused (attempt %d): %s", attempt, why)
@@ -378,7 +397,7 @@ def story(s: dict, lang: str = "en", ask=None) -> dict:
         kept = hit[1]
     else:
         lines = {"en": sentences(v, "en"), "zh": sentences(v, "zh")}
-        kept = {"lines": lines, "text": write(lines, ask)}
+        kept = {"lines": lines, "text": write(lines, ask, anchors(v))}
         with _lock:
             if len(_kept) > 200:
                 _kept.clear()

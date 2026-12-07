@@ -1,5 +1,6 @@
 """The desk's support and resistance as served and as told (services/level_story.py), and the many-stock record
 (services/level_evidence.py). No network: the AI is a stand-in."""
+import re
 from datetime import date, timedelta
 
 import numpy as np
@@ -70,7 +71,7 @@ def test_the_pooled_record_is_attached_for_us_daily_only(monkeypatch):
 def test_sentences_carry_every_figure_in_both_languages():
     v = S.view(a_series(seed=4))
     en, zh = S.sentences(v, "en"), S.sentences(v, "zh")
-    assert len(en) == len(zh) >= 6
+    assert len(en) == len(zh) == 6
     assert en[0].startswith("TEST, daily candles to ") and zh[0].startswith("TEST，日线，截至 ")
     big = lambda text: {n for n in ks.numbers(text) if not (n.isdigit() and int(n) <= 10)}  # noqa: E731
     assert big("\n".join(zh)) == big("\n".join(en))                # the same figures, whatever the language ("1 个 ATR" is "one ATR")
@@ -109,7 +110,7 @@ FACTS = "Last close 728.08. Nearest support 693.68, 4.7% below, 2.6 ATRs. 57.2% 
 
 def test_check_lets_only_the_given_figures_through():
     allowed, pct = ks.numbers(FACTS), ks.percents(FACTS)
-    ok = "The close of 728.08 sits 4.7% above the support at 693.68. 57.2% of 180 tests turned, against 54.7% for control lines."
+    ok = "The support at 693.68 is 4.7% below the close of 728.08. 57.2% of 180 tests turned, against 54.7% for control lines."
     assert S.check(ok, "en", allowed, pct) is None
     assert "numbers that are not in the facts" in S.check("Support is at 700.00.", "en", allowed, pct)
     assert "numbers that are not in the facts" in S.check("About 60% of tests turned.", "en", allowed, pct)
@@ -122,13 +123,56 @@ def test_check_lets_only_the_given_figures_through():
     assert S.check("支撑位 693.68 离收盘价 4.7%，这类价位有 57.2% 的测试回头。", "zh", allowed, pct) is None   # naming support is allowed here
     assert "not in Chinese" in S.check("Support 693.68.", "zh", allowed, pct)
     assert "Chinese characters" in S.check("Support 693.68 支撑", "en", allowed, pct)
-    assert "too long" in S.check("a" * 1400, "en", allowed, pct) and "empty" in S.check("", "en", allowed, pct)
+    assert "too long" in S.check("a" * 1401, "en", allowed, pct) and S.check("a" * 1400, "en", allowed, pct) is None and "too long" in S.check("字" * 481, "zh", allowed, pct) and "empty" in S.check("", "en", allowed, pct)
     assert "in words" in S.check("百分之五十的测试回头。", "zh", allowed, pct)
+
+
+def test_check_wants_every_distance_measured_from_the_close():
+    """The facts give every distance from the last close; the same gap is another percentage of the other price."""
+    facts = ("Last close 81.30. Nearest support below the close: 79.39. It is 2.3% below the last close, 0.2 ATRs. "
+             "Nearest resistance above the close: 93.50. It is 15.0% above the last close, 1.3 ATRs.")
+    allowed, pct = ks.numbers(facts), ks.percents(facts)
+    assert S.check("The support at 79.39 is 2.3% below the close; the resistance at 93.50 is 15.0% above it.", "en", allowed, pct) is None
+    for text in ("The close of 81.30 sits 15.0% below the nearest resistance at 93.50.", "The close is 2.3% above the support."):
+        assert "measures a distance from the level" in S.check(text, "en", allowed, pct)
+    for text in ("收盘价在压力位 93.50 下方 15.0%。", "收盘价比最近的支撑高 2.3%。", "收盘价 81.30 在支撑位 79.39 上方 2.3%。"):
+        assert "measures a distance from the level" in S.check(text, "zh", allowed, pct)
+    for text in ("下方最近支撑 79.39 在收盘价下方 2.3%、合 0.2 个 ATR。", "上方最近的压力 93.50 比收盘价高 15.0%。"):
+        assert S.check(text, "zh", allowed, pct) is None
+    # a zone the facts do not hold cannot be written at all: its ends are not among the figures
+    assert "numbers that are not in the facts" in S.check("The support at 79.39 (zone 76.25 to 84.52).", "en", allowed, pct)
+
+
+def test_the_verdict_has_to_be_told_in_the_facts_own_words(monkeypatch):
+    for key, by_lang in S._ANCHOR.items():                       # the wording sent back to the AI passes its own test
+        for lang, (pattern, words) in by_lang.items():
+            assert re.search(pattern, words, re.I), (key, lang)
+    v = S.view(a_series(seed=4))
+    need = S.anchors(v)
+    assert len(need["en"]) == len(need["zh"]) == 1 and v["history"]["both"]["verdict"] in {"same", "more", "less", "few"}
+    assert S.anchors({**v, "history": None})["en"][0][0] == "too short"
+    same = {**v, "history": {**v["history"], "both": {**v["history"]["both"], "verdict": "same", "gap": 1.0}}}
+    need = S.anchors(same)
+    allowed, pct = ks.numbers("693.68"), set()
+    soft = "Support at 693.68 has held well on this history."
+    assert S.check(soft, "en", allowed, pct, need["en"]).startswith("it leaves out the verdict the facts give")
+    assert "cannot be told from lines drawn anywhere" in S.check(soft, "en", allowed, pct, need["en"])
+    assert S.check("On this history the levels cannot be told from lines drawn anywhere.", "en", allowed, pct, need["en"]) is None
+    assert "分不出差别" in S.check("支撑位 693.68 在这段历史上守得不错。", "zh", allowed, pct, need["zh"])
+    assert S.check("这些价位和随手画的线分不出差别。", "zh", allowed, pct, need["zh"]) is None
+    # a view with the many-stock record needs both verdicts; the same wording covers two "same" verdicts
+    cell = lambda share: {"tests": 10, "turned": 5, "went_on": 5, "undecided": 0, "share": share}  # noqa: E731
+    pooled = {"both": {"level": cell(50.0), "control": cell(50.0), "gap": 0.0}, "quarters": {"n": 36, "t": 0.3}, "verdict": "same"}
+    assert len(S.anchors({**same, "pooled": pooled})["en"]) == 1
+    more = S.anchors({**same, "pooled": {**pooled, "verdict": "more"}})
+    assert [a[0] for a in more["en"]] == ["cannot be told", "beyond chance"] and [a[0] for a in more["zh"]] == ["分不出差别", "超出了运气"]
+    few = {**same, "history": {**same["history"], "both": {**same["history"]["both"], "gap": None}}}
+    assert S.anchors(few)["en"][0][0] == "too few" and S.anchors(few)["zh"][0][0] == "太少"
 
 
 def test_write_asks_again_once_and_gives_up_after_a_second_refusal():
     lines = {"en": [FACTS], "zh": ["最新收盘价 728.08。下方最近的支撑 693.68，低 4.7%，合 2.6 个 ATR。180 次里 57.2% 回头，对照线 64 次里 54.7%。大约一半（50%）。2026-12-04。"]}
-    good = {"zh": "收盘价 728.08 在支撑位 693.68 上方 4.7%。", "en": "The close of 728.08 is 4.7% above the support at 693.68."}
+    good = {"zh": "支撑位 693.68 在收盘价 728.08 下方 4.7%。", "en": "The support at 693.68 is 4.7% below the close of 728.08."}
     bad = {"zh": "价格将会在 693.68 反弹。", "en": "The price will bounce at 693.68."}
     asked = []
 
@@ -137,25 +181,35 @@ def test_write_asks_again_once_and_gives_up_after_a_second_refusal():
             asked.append(messages)
             return answers.pop(0)
         return ask
-    assert S.write(lines, ask_with([good])) == {"zh": "收盘价 728.08 在支撑位 693.68 上方 4.7%。", "en": good["en"]}
+    assert S.write(lines, ask_with([good])) == {"zh": "支撑位 693.68 在收盘价 728.08 下方 4.7%。", "en": good["en"]}
     assert len(asked) == 1 and asked[0][0]["role"] == "system" and "FACTS (English)" in asked[0][1]["content"]
     asked.clear()
     assert S.write(lines, ask_with([bad, good]))["en"] == good["en"]
     assert len(asked) == 2 and "cannot be shown" in asked[1][-1]["content"]
     assert S.write(lines, ask_with([bad, bad])) is None
     assert S.write(lines, lambda m: None) is None
+    # the verdict the view needs is asked for the same way: once more with the reason, then no text
+    need = {"en": [S._ANCHOR["same"]["en"]], "zh": [S._ANCHOR["same"]["zh"]]}
+    told = {"zh": good["zh"] + "这些价位和随手画的线分不出差别。", "en": good["en"] + " The levels cannot be told from lines drawn anywhere."}
+    asked.clear()
+    assert S.write(lines, ask_with([good, told]), need)["en"] == told["en"]
+    assert len(asked) == 2 and "leaves out the verdict" in asked[1][-1]["content"]
+    assert S.write(lines, ask_with([good, good]), need) is None
 
 
 def test_story_keeps_an_answer_for_the_same_bars_and_serves_the_language_asked_for():
     calls = []
 
+    s = a_series(seed=8)
+    need = S.anchors(S.view(s))                                   # the stand-in says the verdict this series needs
+    said = {"zh": "这些价位只是过去回头的地方：" + need["zh"][0][1] + "。", "en": "These levels are where the price turned before: " + need["en"][0][1] + "."}
+
     def ask(messages):
         calls.append(1)
-        return {"zh": "这些价位只是过去回头的地方。", "en": "These levels are where the price turned before."}
-    s = a_series(seed=8)
+        return said
     zh = S.story(s, "zh", ask)
-    assert zh["text"] == "这些价位只是过去回头的地方。" and zh["lang"] == "zh" and zh["stamp"] == S.view(s)["stamp"]
-    assert S.story(s, "en", ask)["text"] == "These levels are where the price turned before." and len(calls) == 1
+    assert zh["text"] == said["zh"] and zh["lang"] == "zh" and zh["stamp"] == S.view(s)["stamp"]
+    assert S.story(s, "en", ask)["text"] == said["en"] and len(calls) == 1
     assert S.story(a_series(seed=9), "en", lambda m: None)["text"] is None
 
 
@@ -200,11 +254,25 @@ def test_sentences_hold_when_every_test_went_the_same_way():
                     "both": {"level": cell(1, 1), "control": cell(1, 1), "gap": 0.0, "z": None, "verdict": "few"}}
     en, zh = "\n".join(S.sentences(v, "en")), "\n".join(S.sentences(v, "zh"))
     assert "100.0% of 1 level test turned and 100.0% of 1 control test, a gap of 0.0 percentage points. Too few decided tests" in en
-    assert "(z " not in en and "1 of them was decided" in en and "did not reach the nearest resistance" in en
-    assert "相差 0.0 个百分点。分出结果的测试太少" in zh and "（z" not in zh and "没有碰到过最近的压力位" in zh
+    assert "(z " not in en and "相差 0.0 个百分点。分出结果的测试太少" in zh and "（z" not in zh
     big = lambda text: {n for n in ks.numbers(text) if not (n.isdigit() and int(n) <= 10)}  # noqa: E731
     assert big(zh) == big(en) and ks.percents(zh) == ks.percents(en)
-    v["history"]["support"] = {"tests": 3, "turned": 0, "went_on": 0, "undecided": 3, "share": None}
+    # no test was decided at all: no shares, no gap, only the verdict
+    v["history"]["both"] = {"level": cell(0, 0), "control": cell(0, 0), "gap": None, "z": None, "verdict": "few"}
+    en, zh = S.sentences(v, "en"), S.sentences(v, "zh")
+    assert en[-2] == "Too few decided tests to compare the two (at least 30 of each are needed)." and "太少" in zh[-2]
+    assert "A turn of one ATR is not a profit" in en[-1] and "not a profit" not in "\n".join(S.sentences({**v, "history": None}, "en"))
+
+
+def test_the_ai_is_given_the_nearest_levels_and_the_two_sides_together_only():
+    """What the table shows in full the AI does not get: with every swing count, date and per-side share among its
+    facts it once put a date on the wrong level and wrote a share of the decided tests as a share of all of them."""
+    v = S.view(a_series(seed=4))
     en, zh = "\n".join(S.sentences(v, "en")), "\n".join(S.sentences(v, "zh"))
-    assert "reached the nearest support 3 times; none was decided within 20 candles." in en
-    assert "碰到最近的支撑位 3 次，都没有在 20 根 K 线内分出结果。" in zh
+    for x in v["levels"]:
+        assert x["last"] not in en and x["last"] not in zh
+        if x["lo"] != x["price"]:
+            assert f"{x['lo']:,.2f}" not in en and f"{x['lo']:,.2f}" not in zh       # no zone bounds either
+    assert "swing high" not in en and "波段高点" not in zh and "Further" not in en and "再远" not in zh
+    assert en.count("Nearest ") <= 2 and "Support and resistance together, of the tests that were decided" in en
+    assert "支撑和压力两侧合计，分出结果的测试里" in zh and "Control lines sit halfway between support and resistance" in en

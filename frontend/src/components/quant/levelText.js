@@ -69,7 +69,7 @@ const ZH = {
   aiBusy: 'AI 正在写…',
   aiNone: 'AI 这次没有给出能通过检查的解释。上面的数字不受影响。',
   aiFail: 'AI 没有回应，请稍后再试。',
-  aiNote: 'AI 只把上面的数字讲成话：它不定价位，也不算数字。回答里只要出现上面没有的数字、预测或买卖建议，整段都不显示。',
+  aiNote: 'AI 只把上面的数字讲成话：它不定价位，也不算数字，结论只能照程序的原话说。回答里只要出现上面没有的数字、预测或买卖建议，或者漏掉了程序的结论，整段都不显示。',
 
   methodTitle: '方法和固定的数字',
   method: (m) => [
@@ -149,7 +149,7 @@ const EN = {
   aiBusy: 'The AI is writing…',
   aiNone: 'The AI gave no explanation that passed the checks this time. The figures above are not affected.',
   aiFail: 'The AI did not answer. Try again later.',
-  aiNote: 'The AI only puts the figures above into words: it sets no level and works out no figure. An answer with a number that is not above, a forecast or advice to buy or sell is not shown at all.',
+  aiNote: 'The AI only puts the figures above into words: it sets no level, works out no figure and may give no verdict but the program’s. An answer with a number that is not above, a forecast or advice to buy or sell, or one that leaves the verdict out, is not shown at all.',
 
   methodTitle: 'Method and the fixed numbers',
   method: (m) => [
