@@ -1,7 +1,7 @@
 // "计算方法与数据来源" (/methodology): where the numbers come from and how the site's own figures are made.
 // Each section matches the code it describes (backend/routers/score.py, radar.py, market.py sentiment,
 // services/monte_carlo.py, routers/backtest.py, rule_lab.py, similar.py, services/move_reasons.py, services/daily_events.py,
-// services/paper_engine.py). Update the text when the method changes.
+// services/paper_engine.py, services/paper_rules.py). Update the text when the method changes.
 
 export const METHOD = {
   zh: {
@@ -71,6 +71,12 @@ export const METHOD = {
           'A 股实行 T+1，委托价格必须在当天的涨跌停范围内；只有美股可以做空，做空需要冻结 1.5 倍的资金，股价至少 1 美元。',
           '分红和拆股会按真实的公司行动计入账户。价格来自上面的数据源，可能有延迟。',
         ] },
+      ] },
+      { h: '自动规则（模拟盘）', body: [
+        '在回测页搭好一条规则、看过它的回测之后，可以让它在美股模拟账户里自己交易。规则仍然只是从那张固定条件表里选出来的条件，服务器不运行任何人写的代码；它只能动模拟盘里的虚拟资金，随时可以停。',
+        '每个交易日收盘前十分钟检查一次（页面上的“下次检查”按你所在时区的时间显示，北京时间通常是凌晨 4:50，美国夏令时期间是 3:50，提前收盘的日子更早），算法和回测一致：信号读前一个交易日的收盘价（图上的价格），在下一个交易日收盘前成交；买入时用这条规则的全部本金买整数股，卖出时全部卖出。成交价是检查那一刻的价格，和当天的收盘价会差一点。规则该不该持有，是把它从第一天起在已有的收盘价上重新算一遍得出的，所以某一天没有检查到（没拿到价格，或者服务器在维护），下一次会补上，并写进记录。',
+        '每条规则有自己的本金：只花这笔钱，只卖自己买的股票，账户里其余的现金和手动买的股票不受影响。账户现金不够时会少买或者不买，并写进记录；它买的股票如果被手动卖掉一部分，账目对不上，规则就会停下。',
+        '页面把每条规则和“一直拿着”放在一起：同样的本金，在规则第一次检查时买入整数股，之后不动。两边都计入分红，拆股时一起调整；模拟盘的现金没有利息。几个星期的结果说明不了一条规则好不好：检查不满 60 个交易日（大约一个季度）时页面会一直这样提醒；之后只要成交还不到 10 次，页面会说明买卖这么少、结果里运气的成分还很大。最多同时运行 3 条，每只股票一条，目前只支持美股；连续 60 天没有人打开模拟账户，规则会自动停下（它买的股票留在账户里）。',
       ] },
       { h: '历史穿越交易与"当一次美联储主席"', body: [
         '历史穿越交易使用当年真实的每日价格，一天一天往前推进，你只能看到"今天"以前的数据。"当一次美联储主席"使用美联储 FRB/US 数据库的真实历史数据，你改变利率后，模型估算通胀和失业相对历史会怎样变化。两者都是简化的教学模型。',
@@ -145,6 +151,12 @@ export const METHOD = {
           'A-shares follow T+1 and orders must sit inside the day’s price limits. Only US stocks can be sold short; a short sets aside 1.5 times its value in cash, and the stock must trade at $1 or more.',
           'Dividends and splits are applied from the real corporate actions. Prices come from the sources above and can be delayed.',
         ] },
+      ] },
+      { h: 'Automatic rules (paper trading)', body: [
+        'A rule built and back-tested on the back-test page can be left to trade the US paper account by itself. It is still nothing but conditions picked from the fixed list: the server runs nobody’s code. It can move paper money only, and it can be stopped at any time.',
+        'The rule is checked ten minutes before each close (the page gives the next check in your own time zone), with the conventions of the back-test: a signal is read from the previous close (the price a chart shows) and traded just before the next close; a buy puts the rule’s whole budget into whole shares, a sale sells them all. The fill is the price at the moment of the check, a little off the day’s official close. Whether the rule should be holding is found by running it again from its first day over the closes so far, so a day that was not checked (no price, or the server under maintenance) is made up at the next check and written in the rule’s record.',
+        'Every rule has a budget of its own: it spends that money only and sells only the shares it bought, and the rest of the account’s cash and the shares bought by hand are left alone. When the account is short of cash the rule buys fewer shares or none, and the record says so; if some of its shares are sold by hand its books no longer match the account, and the rule stops.',
+        'The page sets every rule beside buying and holding: the same budget put into whole shares at the rule’s first check and left there. Both sides include dividends and are rescaled together on a split; cash in the paper account earns no interest. A few weeks of results say nothing about whether a rule is any good: the page keeps saying so until 60 trading days (about a quarter) have been checked, and after that, while the rule has made fewer than 10 trades, it says that with so few trades much of the result is still luck. Up to 3 rules run at a time, one per stock, US stocks only for now; a rule stops by itself once nobody has opened the paper account for 60 days (its shares stay in the account).',
       ] },
       { h: 'Time machine and "Be the Fed chair"', body: [
         'The time machine replays real daily prices from the period, one day at a time, showing only data up to "today". "Be the Fed chair" uses real history from the Fed’s FRB/US database: when you change the interest rate, a model estimates how inflation and unemployment would differ from history. Both are simplified teaching models.',

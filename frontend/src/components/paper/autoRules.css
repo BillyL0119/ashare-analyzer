@@ -1,0 +1,54 @@
+/* Automatic rules: the list on the paper desk (AutoRules.jsx) and the start block under a built rule's back-test
+   (backtest/RuleToPaper.jsx). Hairlines and the page's text colours; one filled button, the one that starts a rule. */
+.ar { display: grid; gap: 12px; }
+.ar-intro { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--text-muted); max-width: 90ch; }
+.ar-empty p { margin: 0 0 8px; font-size: 13px; line-height: 1.65; color: var(--text-secondary); max-width: 70ch; }
+.ar-link { font-size: 13px; color: var(--accent-blue); text-decoration: none; }
+.ar-link:hover { text-decoration: underline; }
+.ar-list { margin: 0; padding: 0; list-style: none; }
+.ar-rule { padding: 14px 0; border-top: 1px solid var(--border-primary); }
+.ar-rule:first-child { padding-top: 2px; border-top: 0; }
+.ar-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.ar-top h4 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.ar-top h4 span { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text-muted); }
+.ar-state { font-size: 12px; font-weight: 500; color: var(--text-primary); }
+.ar-rule.is-off .ar-state { font-weight: 400; color: var(--text-muted); }
+.ar-acts { margin-left: auto; }
+.ar-btn { padding: 4px 12px; font: inherit; font-size: 12px; color: var(--text-secondary); background: transparent; border: 1px solid var(--border-primary); border-radius: 8px; cursor: pointer; }
+.ar-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-primary); }
+.ar-btn:disabled { color: var(--text-muted); cursor: default; }
+.ar-btn.is-danger { color: var(--red-bright); border-color: color-mix(in srgb, var(--red-bright) 40%, transparent); }
+.ar-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 8px; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
+.ar-says { margin: 8px 0 0; font-size: 12.5px; line-height: 1.65; color: var(--text-secondary); max-width: 90ch; }
+.ar-figs { margin-top: 10px; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ar-figs th, .ar-figs td { padding: 6px 0 6px 28px; text-align: right; white-space: nowrap; border-top: 1px solid var(--border-primary); }
+.ar-figs thead th, .ar-figs thead td { border-top: 0; font-size: 12px; font-weight: 500; color: var(--text-muted); }
+.ar-figs tbody th, .ar-figs thead td { min-width: 132px; padding-left: 0; text-align: left; font-weight: 500; color: var(--text-secondary); }
+.ar-figs thead td { color: var(--text-muted); }
+.ar-figs tbody td { color: var(--text-primary); }
+.ar-figs td.is-up { color: var(--green-bright); }
+.ar-figs td.is-down { color: var(--red-bright); }
+.ar-text { margin: 10px 0 0; font-size: 13px; line-height: 1.65; color: var(--text-secondary); max-width: 90ch; font-variant-numeric: tabular-nums; }
+.ar-note { margin: 6px 0 0; font-size: 12px; line-height: 1.55; color: var(--text-muted); max-width: 90ch; }
+.ar-log { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
+.ar-log summary { width: fit-content; color: var(--accent-blue); cursor: pointer; }
+.ar-log ul { margin: 6px 0 0; padding: 0; list-style: none; line-height: 1.7; max-width: 90ch; font-variant-numeric: tabular-nums; }
+.ar-bad { margin: 8px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--red-bright); }
+
+/* the start block on the back-test page */
+.ar-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.ar-form label { font-size: 13px; color: var(--text-secondary); }
+.ar-money { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 10px; font-family: var(--mono); font-size: 13px; color: var(--text-muted); background: var(--bg-secondary); border: 1px solid var(--border-glow); border-radius: 8px; }
+.ar-money input { width: 96px; padding: 0; font: inherit; font-variant-numeric: tabular-nums; text-align: right; color: var(--text-primary); background: transparent; border: 0; outline: 0; }
+.ar-money:focus-within { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+.ar-go { height: 36px; padding: 0 16px; font: inherit; font-size: 13px; font-weight: 500; color: #fff; background: var(--accent-fill); border: 0; border-radius: 10px; cursor: pointer; }
+.ar-go:disabled { opacity: 0.55; cursor: default; }
+.ar-hint { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.ar-done { margin: 0; font-size: 13px; line-height: 1.65; color: var(--text-primary); max-width: 90ch; }
+.ar-done .ar-link { margin-left: 6px; }
+.ar-notes { margin: 12px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.7; color: var(--text-muted); max-width: 90ch; }
+@media (max-width: 640px) {
+  .ar-money input { font-size: 16px; }          /* under 16px iOS zooms the page when the box takes focus */
+  .ar-figs th, .ar-figs td { padding-left: 16px; }
+  .ar-figs tbody th, .ar-figs thead td { min-width: 0; }
+}

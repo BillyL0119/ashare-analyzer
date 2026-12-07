@@ -476,6 +476,11 @@ def execute(book: Book, side: str, symbol: str, shares: int, price: float, name:
 CORP_TYPES = ("dividend", "split", "bonus")
 
 
+def action_key(a: dict) -> str:
+    """How a book remembers that it has applied a corporate action."""
+    return f"{a['type']}:{a['symbol']}:{a['date']}"
+
+
 def apply_action(book: Book, a: dict, today: str) -> list:
     """Apply one corporate action (see services/corporate_actions) to the book, once.
     Dividends: holders receive cash per share, short sellers pay it. Splits and bonus shares:
@@ -484,7 +489,7 @@ def apply_action(book: Book, a: dict, today: str) -> list:
     `a["price"]` is the last price before the action (needed for cash in lieu).
     Returns the transactions written."""
     applied = book.s.setdefault(book.k("corp_actions"), [])
-    key = f"{a['type']}:{a['symbol']}:{a['date']}"
+    key = action_key(a)
     if key in applied:
         return []
     m, sym = book.market, a["symbol"]

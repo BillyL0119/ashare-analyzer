@@ -139,6 +139,10 @@ def _history_or_production(sym, days=365):
 
 _us._tencent_history = _history_or_production
 app.include_router(me_router, prefix="/api/me")
+# Paper trading on local files (data/paper_trading/*.json: delete them after testing). The order matcher, the
+# corporate-actions pass and the automatic-rules pass run here as on the server, on these local accounts only.
+from routers import paper_trading as _paper  # noqa: E402
+app.include_router(_paper.router, prefix="/api/paper")
 from routers import simulation as _simulation  # noqa: E402      (US, HK and Japan run here; A-shares need akshare)
 app.include_router(_simulation.router, prefix="/api/simulation")
 app.dependency_overrides[_auth.current_identity] = lambda: {"id": "dev-user", "email": "dev-user@localhost", "confirmed": True}

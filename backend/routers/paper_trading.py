@@ -8,6 +8,10 @@ Trading rules, order types and fees live in services/paper_engine.py.
 Compatibility: /buy and /sell keep their original contract (an immediate fill at the last price,
 the shape older app builds decode). New clients place everything through /order, which honours
 trading hours, order types and durations; a background matcher fills open orders.
+
+Automatic rules (/rules/start, /rules/stop, /rules/remove): a rule built on the back-test page trades the US
+account by itself near each close, on a budget of its own (services/paper_rules.py). The rules live in the
+account under "auto_rules"; /account returns them as views.
 """
 from __future__ import annotations
 
@@ -34,6 +38,7 @@ from pydantic import BaseModel
 from security import clean_text
 from services import paper_engine as E
 from services import paper_missions
+from services import paper_rules as PR
 from services.paper_engine import Book, CURRENCY, INITIAL, MARKETS, PREFIX, SHORT_MARKETS
 
 # Accounts of signed-in users are keyed by their Supabase user id (a lowercase UUID v4); anyone could
@@ -520,6 +525,7 @@ def create_or_get_account(body: DeviceBody):
         "markets": views,
         "games": games,
         "missions": paper_missions.missions(account, body.lang),
+        "auto_rules": _rule_views(account),
         # Original fields, for older app builds
         "portfolio": cn["portfolio"], "total_value": cn["total_value"], "return_pct": cn["return_pct"], "rank": cn["rank"],
         "transactions": account.get("transactions", [])[-20:],
@@ -984,7 +990,7 @@ class ClaimBody(BaseModel):
 def _has_activity(acc: Optional[dict]) -> bool:
     if not acc:
         return False
-    if acc.get("games"):
+    if acc.get("games") or acc.get("auto_rules"):
         return True
     return any(acc.get(PREFIX[m] + "transactions") or acc.get(PREFIX[m] + "orders") for m in MARKETS)
 
@@ -1033,6 +1039,216 @@ def claim_device_account(body: ClaimBody):
         _rank_cache.pop(m, None)
     logger.info("paper account moved from a device to a signed-in account")
     return {"success": True}
+
+
+# ── Automatic rules: a built rule trading the US account by itself ───────────
+#
+# services/paper_rules.py has the rules of the game. Here: the three endpoints, and the pass the matcher loop runs
+# near each US close. Refusals carry {"code", ...figures}; the page has a sentence for each code.
+
+class RuleStartBody(BaseModel):
+    device_id: str
+    symbol: str
+    rule: dict
+    budget: float
+    market: Optional[str] = "us"
+
+
+class RuleIdBody(BaseModel):
+    device_id: str
+    rule_id: str
+
+
+def _refuse(code: str, status: int = 400, **kw):
+    raise HTTPException(status, {"code": code, **kw})
+
+
+_site_rules = {"at": 0.0, "n": 0}
+_rules_day = {"warm": None, "done": None}     # the session whose histories were read / whose pass is complete
+
+
+def _rules_on_site() -> int:
+    if time.time() - _site_rules["at"] > 60:
+        _site_rules.update(at=time.time(), n=sum(len(PR.running(a.get("auto_rules"))) for a in _all_accounts()))
+    return _site_rules["n"]
+
+
+def _rule_history(sym: str) -> Optional[dict]:
+    """The stock's daily closes as the back-test reads them (services/price_history.py), or None."""
+    from services import price_history
+    try:
+        return price_history.closes(PR.MARKET, sym, price_history.MAX_BARS)
+    except Exception:
+        return None
+
+
+def _rule_views(account: dict) -> list:
+    """The account's rules for a client: the running ones first, the newest first within each group."""
+    rs = account.get("auto_rules") or []
+    if not rs:
+        return []
+    q = E.quotes(PR.MARKET, sorted({r["symbol"] for r in PR.running(rs)}))
+    rows = [PR.view(r, (q.get(r["symbol"]) or {}).get("price")) for r in reversed(rs)]
+    return [v for v in rows if v["status"] == "on"] + [v for v in rows if v["status"] != "on"]
+
+
+def _find_rule(account: Optional[dict], rule_id: str) -> dict:
+    r = next((x for x in (account or {}).get("auto_rules") or [] if x.get("id") == rule_id), None)
+    if not r:
+        _refuse("not_found", 404)
+    return r
+
+
+@router.post("/rules/start")
+def start_rule(body: RuleStartBody):
+    _owner(body.device_id)
+    if not _rate_ok(body.device_id):
+        _refuse("rate", 429)
+    if _norm_market(body.market, "us") != PR.MARKET:
+        _refuse("us_only")
+    from services import rules as R
+    try:
+        rule = R.validate(body.rule)
+    except R.BadRule as e:
+        _refuse("bad_rule", rule_code=e.code, where=e.where)
+    try:
+        sym = E.norm_symbol(PR.MARKET, body.symbol)
+        q = E.quote_one(PR.MARKET, sym)
+    except HTTPException:
+        _refuse("no_price")
+    hist = _rule_history(sym)
+    now = datetime.now(timezone.utc)
+    bars = len(PR.completed(hist, E._local(PR.MARKET, now).date().isoformat())[0]) if hist else 0
+    with _lock(body.device_id):
+        account = _load_account(body.device_id)
+        account = _new_account(body.device_id) if account is None else _migrate_account(account)
+        book = _market_book(account, PR.MARKET)
+        rs = account.setdefault("auto_rules", [])
+        prices = {s: v["price"] for s, v in E.quotes(PR.MARKET, sorted(book.symbols())).items()}
+        free = book.buying_power(prices) - PR.promised(rs)
+        try:
+            budget = PR.check_new(rs, sym, body.budget, q["price"], free, bars, rule, _rules_on_site())
+        except PR.Refused as e:
+            _refuse(e.code, **e.kw)
+        r = PR.new(sym, q["name"], rule, budget, now)
+        rs.append(r)
+        while len(rs) > PR.MAX_KEPT:          # room for the new one: the oldest stopped rule goes
+            old = next((x for x in rs if x.get("status") != "on"), None)
+            if old is None:
+                break
+            rs.remove(old)
+        _save_account(account)
+    _site_rules["at"] = 0.0
+    logger.info("automatic rule started on %s", sym)
+    return {"success": True, "rule": PR.view(r, q["price"], now)}
+
+
+@router.post("/rules/stop")
+def stop_rule(body: RuleIdBody):
+    """Switch a rule off. The shares it bought stay in the account as an ordinary holding."""
+    _owner(body.device_id)
+    with _lock(body.device_id):
+        account = _load_account(body.device_id)
+        r = _find_rule(account, body.rule_id)
+        if r.get("status") == "on":
+            q = E.quotes(PR.MARKET, [r["symbol"]]).get(r["symbol"]) or {}
+            PR.stop(r, q.get("price"))
+            _save_account(_migrate_account(account))
+    _site_rules["at"] = 0.0
+    return {"success": True, "rule": PR.view(r)}
+
+
+@router.post("/rules/remove")
+def remove_rule(body: RuleIdBody):
+    """Take a stopped rule off the list."""
+    _owner(body.device_id)
+    with _lock(body.device_id):
+        account = _load_account(body.device_id)
+        r = _find_rule(account, body.rule_id)
+        if r.get("status") == "on":
+            _refuse("still_on")
+        account["auto_rules"].remove(r)
+        _save_account(_migrate_account(account))
+    return {"success": True}
+
+
+def _auto_rules_pass(now: Optional[datetime] = None, quotes_override: Optional[dict] = None,
+                     hist_override: Optional[dict] = None) -> int:
+    """Near the US close, the day's step of every running rule: the price histories are read in the twenty minutes
+    before the trading window, the orders are filled inside it. A rule whose prices are missing is tried again at
+    every pass until the window ends; a day missed altogether is made up at the next one. A rule whose account
+    nobody has opened for PR.IDLE_DAYS days is stopped instead. Returns the orders filled."""
+    live = now is None
+    now = now or datetime.now(timezone.utc)
+    ph, day = PR.phase(now)
+    if ph is None or _rules_day["done"] == day or (ph == "warm" and _rules_day["warm"] == day):
+        return 0
+
+    def due(a: dict) -> list:
+        return [r for r in PR.running(a.get("auto_rules")) if r.get("last_day") != day and r.get("first", "") <= day]
+
+    todo, symbols = [], set()
+    for path in glob.glob(os.path.join(_DATA_DIR, "*.json")):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                a = json.load(f)
+            rs = due(a)
+            if rs:
+                todo.append(a["device_id"])
+                symbols |= {r["symbol"] for r in rs}
+        except Exception:
+            continue
+    hist = hist_override if hist_override is not None else {s: _rule_history(s) for s in sorted(symbols)}
+    if ph == "warm":
+        _rules_day["warm"] = day
+        return 0
+
+    filled, again = 0, False
+    for device_id in todo:
+        try:
+            with _lock(device_id):
+                a = _load_account(device_id)
+                if not a:
+                    continue
+                a = _migrate_account(a)
+                book = _market_book(a, PR.MARKET)
+                rs = due(a)
+                if not rs:
+                    continue
+                q = quotes_override if quotes_override is not None else \
+                    E.quotes(PR.MARKET, sorted(book.symbols() | {r["symbol"] for r in rs}))
+                changed, got = False, 0
+                seen = max((h[-1]["date"] for h in (a.get("us_total_value_history"), a.get("total_value_history")) if h),
+                           default=None)                          # the last day somebody opened this account
+                for r in rs:
+                    if live and not E.is_open(PR.MARKET):         # the pass ran past the close: the rest waits a day
+                        break
+                    if PR.idle(r, seen, day):                     # abandoned: the rule stops, its shares stay
+                        PR.stop(r, (q.get(r["symbol"]) or {}).get("price"), now, "idle", day)
+                        changed = True
+                        continue
+                    before = int(r.get("trades") or 0)
+                    out = PR.run_day(r, book, q, hist.get(r["symbol"]), day, now)
+                    if out == "done":
+                        changed = True
+                        got += int(r.get("trades") or 0) - before
+                    elif out == "again":
+                        if PR.stale(r, day):
+                            PR.stop(r, None, now, "no_prices", day)
+                            changed = True
+                        else:
+                            again = True
+                if changed:
+                    _save_account(a)
+                    _rank_cache.pop(PR.MARKET, None)
+                    filled += got
+        except Exception as e:                                    # one account's trouble must not stop the others:
+            logger.warning("automatic rules, one account: %s", e)  # nothing of it was saved, its rules wait a day
+    if not again:
+        _rules_day["done"] = day
+    if filled:
+        logger.info("automatic rules %s: %d orders filled", day, filled)
+    return filled
 
 
 # ── Order matcher ────────────────────────────────────────────────────────────
@@ -1141,6 +1357,8 @@ def _held_books():
         for m in _CA_MARKETS:
             syms = set(a.get(PREFIX[m] + "portfolio") or {}) | set(a.get(PREFIX[m] + "shorts") or {}) | \
                 {o["symbol"] for o in a.get(PREFIX[m] + "orders", []) if o.get("status") == "open"}
+            if m == PR.MARKET:            # a rule that holds nothing today still needs the stock's dividends and splits
+                syms |= {r["symbol"] for r in PR.running(a.get("auto_rules"))}
             if syms:
                 out.append((a["device_id"], "m", m, m))
                 held[m] |= syms
@@ -1192,8 +1410,13 @@ def _corporate_actions_pass(now: Optional[datetime] = None, actions_override: Op
                         if not g or key not in acc.get("games", {}):
                             continue
                         book = _game_book(acc, g)
-                    txs = [t for a in actions for t in E.apply_action(book, a, today)]
-                    if txs:
+                    txs, moved = [], False
+                    for a in actions:
+                        fresh = E.action_key(a) not in book.s.get(book.k("corp_actions"), [])
+                        txs += E.apply_action(book, a, today)
+                        if fresh and kind == "m" and m == PR.MARKET:       # the rules trading this account follow it
+                            moved |= PR.on_action(acc.get("auto_rules"), a)
+                    if txs or moved:
                         _save_account(acc)
                         applied += len(txs)
             logger.info("corporate actions %s %s: %d actions, %d entries", m, day, len(actions), applied)
@@ -1216,6 +1439,10 @@ def _matcher_loop():
             _corporate_actions_pass()
         except Exception as e:
             logger.warning("corporate actions: %s", e)
+        try:
+            _auto_rules_pass()
+        except Exception as e:
+            logger.warning("automatic rules: %s", e)
         time.sleep(20)
 
 

@@ -7,6 +7,7 @@ import GamesModal from './paper/GamesModal'
 import Missions from './paper/Missions'
 import Checkup from './paper/Checkup'
 import StockSearch from './paper/StockSearch'
+import AutoRules from './paper/AutoRules'
 import tmStrings from './timemachine/tmStrings'
 import { useNavigate } from 'react-router-dom'
 import { Positions, Orders, History, Leaderboard } from './paper/DeskTables'
@@ -47,22 +48,26 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
       return /^[A-Z0-9.]{1,10}$/.test(sym) ? { symbol: sym, market: m, side: 'buy' } : null
     } catch { return null }
   })
+  // /paper?rules=1 (the link under a rule just started on the back-test page) opens on the automatic rules
+  const [openRules] = useState(() => { try { return new URLSearchParams(window.location.search).has('rules') } catch { return false } })
   // A reload should not reopen the order
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has('buy')) window.history.replaceState(window.history.state, '', window.location.pathname)
+    const q = new URLSearchParams(window.location.search)
+    if (q.has('buy') || q.has('rules')) window.history.replaceState(window.history.state, '', window.location.pathname)
   }, [])
 
   const [account, setAccount] = useState(null)
   const [gameView, setGameView] = useState(null)
   const [err, setErr] = useState(null)
   const [active, setActive] = useState(prefillUrl?.market || 'us')     // 'us' | 'cn' | 'hk' | 'jp' | 'g:<id>'
-  const [tab, setTab] = useState('positions')
+  const [tab, setTab] = useState(openRules ? 'rules' : 'positions')
   const [prefill, setPrefill] = useState(prefillUrl)
   const [board, setBoard] = useState(null)
   const [toast, setToast] = useState(null)
   // Signed in with an empty account while this browser traded as a guest: offer to move that over
   const [guestTrades, setGuestTrades] = useState(0)
-  const hasActivity = (a) => (a?.games?.length || 0) + MARKETS.reduce((n, mk) => n + (a?.markets?.[mk]?.transactions?.length || 0) + (a?.markets?.[mk]?.orders?.length || 0), 0)
+  const [guestRules, setGuestRules] = useState(0)        // automatic rules saved as a guest move over with the trades
+  const hasActivity = (a) => (a?.games?.length || 0) + (a?.auto_rules?.length || 0) + MARKETS.reduce((n, mk) => n + (a?.markets?.[mk]?.transactions?.length || 0) + (a?.markets?.[mk]?.orders?.length || 0), 0)
   const userEmpty = !!user && !!account && hasActivity(account) === 0
   useEffect(() => {
     let skip = false
@@ -71,17 +76,21 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
     let alive = true
     fetch('/api/paper/account', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ device_id: getDeviceId() }) })
       .then((r) => (r.ok ? r.json() : null))
-      .then((g) => { if (alive && g) setGuestTrades(MARKETS.reduce((n, mk) => n + (g.markets?.[mk]?.transactions?.length || 0), 0) + (g.games?.length || 0)) })
+      .then((g) => {
+        if (!alive || !g) return
+        setGuestTrades(MARKETS.reduce((n, mk) => n + (g.markets?.[mk]?.transactions?.length || 0), 0) + (g.games?.length || 0))
+        setGuestRules(g.auto_rules?.length || 0)
+      })
       .catch(() => {})
     return () => { alive = false }
   }, [userEmpty])
   const claim = async () => {
     try {
       await postJSON('claim', { device_id: user.id, from_device: getDeviceId() })
-      setGuestTrades(0); setToast({ ok: true, text: s.claim.done }); load()
+      setGuestTrades(0); setGuestRules(0); setToast({ ok: true, text: s.claim.done }); load()
     } catch (e) { setToast({ ok: false, text: e.message }) }
   }
-  const skipClaim = () => { setGuestTrades(0); try { localStorage.setItem('bfs_claim_skip', getDeviceId()) } catch { /* storage blocked */ } }
+  const skipClaim = () => { setGuestTrades(0); setGuestRules(0); try { localStorage.setItem('bfs_claim_skip', getDeviceId()) } catch { /* storage blocked */ } }
   const [modal, setModal] = useState(null)         // 'games' | 'reset' | 'nick'
   const [nickDraft, setNickDraft] = useState('')
   const [copied, setCopied] = useState(false)
@@ -91,6 +100,10 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
   const view = gameId ? gameView : account?.markets?.[active]
   const market = gameId ? gameView?.market || gameView?.game?.market : active
   const game = gameId ? (gameView?.game || account?.games?.find((g) => g.id === gameId)) : null
+  // Automatic rules trade the US account only: their tab exists there and nowhere else
+  const rulesHere = !gameId && active === 'us'
+  const rulesOn = (account?.auto_rules || []).filter((r) => r.status === 'on').length
+  const shownTab = tab === 'rules' && !rulesHere ? 'positions' : tab
 
   const load = useCallback(async () => {
     try {
@@ -107,10 +120,10 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
     return () => clearInterval(id)
   }, [load])
   useEffect(() => {
-    if (tab !== 'leaderboard' || gameId) return
+    if (shownTab !== 'leaderboard' || gameId) return
     setBoard(null)
     fetch(`/api/paper/leaderboard?device_id=${encodeURIComponent(accountKey)}&market=${active}`).then((r) => r.json()).then((d) => setBoard(Array.isArray(d) ? d : [])).catch(() => setBoard([]))
-  }, [tab, active, gameId, accountKey, account?.markets?.[active]?.transactions?.length])
+  }, [shownTab, active, gameId, accountKey, account?.markets?.[active]?.transactions?.length])
   useEffect(() => { if (!toast) return undefined; const id = setTimeout(() => setToast(null), 5000); return () => clearTimeout(id) }, [toast])
 
   const cancel = async (o) => {
@@ -140,10 +153,17 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
 
   const an = view?.analytics || {}
   const openOrders = (view?.orders || []).filter((o) => o.status === 'open').length
+  // "委托（2）" / "Orders (2)": a tab with something in it says how many
+  const counted = (label, n) => (!n ? label : lang === 'zh' || lang === 'ja' ? `${label}（${n}）` : `${label} (${n})`)
+  // shares each running rule holds, so the positions table can say which holdings a rule is looking after
+  const ruleShares = rulesHere
+    ? Object.fromEntries((account?.auto_rules || []).filter((r) => r.status === 'on' && r.shares > 0).map((r) => [r.symbol, r.shares]))
+    : null
   const tabs = [
     { value: 'positions', label: s.tabs.positions },
-    { value: 'orders', label: `${s.tabs.orders}${openOrders ? ` · ${openOrders}` : ''}` },
+    { value: 'orders', label: counted(s.tabs.orders, openOrders) },
     { value: 'history', label: s.tabs.history },
+    ...(rulesHere ? [{ value: 'rules', label: counted(s.tabs.rules, rulesOn) }] : []),
     { value: 'checkup', label: s.tabs.checkup },
     { value: 'leaderboard', label: game?.status === 'ended' ? s.finalStandings : s.tabs.leaderboard },
   ]
@@ -237,9 +257,9 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
         )}
       </Card>
 
-      {userEmpty && guestTrades > 0 && (
+      {userEmpty && (guestTrades > 0 || guestRules > 0) && (
         <Card style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', borderColor: '#0ea5e966' }}>
-          <span style={{ flex: '1 1 280px', fontSize: 13.5 }}>{s.claim.text(guestTrades)}</span>
+          <span style={{ flex: '1 1 280px', fontSize: 13.5 }}>{guestTrades > 0 ? s.claim.text(guestTrades) : s.claim.rules(guestRules)}</span>
           <Button onClick={claim}>{s.claim.move}</Button>
           <Button ghost onClick={skipClaim}>{s.claim.skip}</Button>
         </Card>
@@ -254,12 +274,13 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
           {market && <PaperPerformance accountKey={accountKey} market={market} lang={lang} gameId={gameId}
             refreshKey={`${view?.transactions?.length ?? 0}-${view?.cash}`} />}
           <Card style={{ display: 'grid', gap: 12 }}>
-            <Seg value={tab} onChange={setTab} options={tabs} size="sm" />
-            {tab === 'positions' && <Positions s={s} view={view} market={market} onAction={(p) => { setPrefill({ ...p, t: Date.now() }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />}
-            {tab === 'orders' && <Orders s={s} view={view} market={market} lang={lang} onCancel={cancel} />}
-            {tab === 'history' && <History s={s} view={view} market={market} filename={`paper-${gameId ? game?.code : active}-${new Date().toISOString().slice(0, 10)}.csv`} />}
-            {tab === 'checkup' && <Checkup accountKey={accountKey} market={market} gameId={gameId} lang={lang} refreshKey={`${view?.transactions?.length ?? 0}-${view?.cash}`} />}
-            {tab === 'leaderboard' && <Leaderboard s={s} rows={gameId ? gameView?.leaderboard : board} market={market} />}
+            <Seg value={shownTab} onChange={setTab} options={tabs} size="sm" />
+            {shownTab === 'positions' && <Positions s={s} view={view} market={market} ruleShares={ruleShares} onAction={(p) => { setPrefill({ ...p, t: Date.now() }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />}
+            {shownTab === 'orders' && <Orders s={s} view={view} market={market} lang={lang} onCancel={cancel} />}
+            {shownTab === 'rules' && <AutoRules rules={account.auto_rules} lang={lang} onChanged={load} held={Object.keys(view?.portfolio || {})} />}
+            {shownTab === 'history' && <History s={s} view={view} market={market} filename={`paper-${gameId ? game?.code : active}-${new Date().toISOString().slice(0, 10)}.csv`} />}
+            {shownTab === 'checkup' && <Checkup accountKey={accountKey} market={market} gameId={gameId} lang={lang} refreshKey={`${view?.transactions?.length ?? 0}-${view?.cash}`} />}
+            {shownTab === 'leaderboard' && <Leaderboard s={s} rows={gameId ? gameView?.leaderboard : board} market={market} />}
           </Card>
         </div>
       </div>

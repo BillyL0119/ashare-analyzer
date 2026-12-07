@@ -19,9 +19,12 @@ function Table({ head, children, empty, emptyText }) {
   )
 }
 
+// under an order's type, a trade's side or a holding: an automatic rule's doing (paper/AutoRules.jsx)
+const ruleTag = { display: 'block', fontSize: 11, fontWeight: 400, color: 'var(--text-muted)' }
 const small = (color) => ({ border: `1px solid color-mix(in srgb, ${color} 33%, transparent)`, background: `color-mix(in srgb, ${color} 8%, transparent)`, color, borderRadius: 7, padding: '3px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer' })
 
-export function Positions({ s, view, market, onAction }) {
+// ruleShares: { symbol: shares } bought by the account's running automatic rules (US account only)
+export function Positions({ s, view, market, onAction, ruleShares }) {
   const longs = Object.entries(view?.portfolio || {}).sort(([, a], [, b]) => b.market_value - a.market_value)
   const shorts = Object.entries(view?.shorts || {})
   const total = view?.total_value || 1
@@ -34,7 +37,8 @@ export function Positions({ s, view, market, onAction }) {
         {longs.map(([sym, p]) => (
           <tr key={sym}>
             <td style={td}><StockLink market={market} code={sym} name={p.name} title={s.search.viewChart}><b style={{ color: ACCENT }}>{sym}</b> <span style={{ color: MUTED, fontSize: 12 }}>{p.name}</span></StockLink>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmt(p.market_value / total * 100, 1)}%{p.available_shares < p.shares ? ` · ${s.available(p.available_shares)}` : ''}</div></td>
+              <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{fmt(p.market_value / total * 100, 1)}%{p.available_shares < p.shares ? ` · ${s.available(p.available_shares)}` : ''}</div>
+              {ruleShares?.[sym] > 0 && <span style={ruleTag}>{s.ruleHolds(Math.min(ruleShares[sym], p.shares))}</span>}</td>
             <td style={num}>{p.shares}</td><td style={num}>{money(p.avg_cost, market)}</td><td style={num}>{money(p.current_price, market)}</td>
             <td style={num}>{money(p.market_value, market, 0)}</td>
             <td style={{ ...num, color: plColor(p.day_change, market) }}>{signed(p.day_change, market, 0)}</td>
@@ -91,7 +95,8 @@ export function Orders({ s, view, market, lang, onCancel }) {
           <td style={{ ...td, fontWeight: 600 }}>{s.side[o.side]}</td>
           <td style={td}><StockLink market={market} code={o.symbol} title={s.search.viewChart}><b>{o.symbol}</b></StockLink></td>
           <td style={num}>{o.shares}</td>
-          <td style={td}>{s.type[o.type]}{o.type !== 'market' ? ` · ${o.tif === 'gtc' ? 'GTC' : s.tif.day}` : ''}</td>
+          <td style={td}>{s.type[o.type]}{o.type !== 'market' ? ` · ${o.tif === 'gtc' ? 'GTC' : s.tif.day}` : ''}
+            {o.rule_id && <span style={ruleTag}>{s.autoRule}</span>}</td>
           <td style={{ ...td, whiteSpace: 'normal', minWidth: 160, color: MUTED, fontSize: 12 }}>{terms(o, s, market)}</td>
           <td style={{ ...td, color: color[o.status], fontWeight: 600 }}>{s.status[o.status] || o.status}</td>
           <td style={{ ...td, textAlign: 'right' }}>{o.status === 'open' && <button style={small(DOWN)} onClick={() => onCancel(o)}>{s.cancel}</button>}</td>
@@ -146,7 +151,8 @@ export function History({ s, view, market, filename }) {
           return (
             <tr key={i}>
               <td style={td}>{t.date}{t.time ? ` ${t.time}` : ''}</td>
-              <td style={{ ...td, fontWeight: 600, color: t.type === 'buy' || t.type === 'cover' ? UP : DOWN }}>{s.side[t.type] || t.type}</td>
+              <td style={{ ...td, fontWeight: 600, color: t.type === 'buy' || t.type === 'cover' ? UP : DOWN }}>{s.side[t.type] || t.type}
+                {t.rule_id && <span style={ruleTag}>{s.autoRule}</span>}</td>
               <td style={td}><StockLink market={market} code={t.symbol} name={t.name} title={s.search.viewChart}><b>{t.symbol}</b> <span style={{ color: MUTED, fontSize: 12 }}>{t.name}</span></StockLink></td>
               <td style={num}>{t.shares}</td><td style={num}>{money(t.price, market)}</td><td style={num}>{money(t.amount, market, 0)}</td>
               <td style={num}>{money(t.commission, market)}</td>

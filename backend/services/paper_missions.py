@@ -99,7 +99,8 @@ def _books(account: dict):
 
 def progress(account: dict) -> dict:
     books = list(_books(account))
-    txs = [t for _, b in books for t in b["transactions"] if t.get("type") in SIDES]
+    # trades placed by hand: what an automatic rule (services/paper_rules.py) bought or sold teaches no order type
+    txs = [t for _, b in books for t in b["transactions"] if t.get("type") in SIDES and not t.get("rule_id")]
     orders = [o for _, b in books for o in b["orders"]]
     week_ago = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
     return {

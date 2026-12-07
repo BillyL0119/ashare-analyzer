@@ -10,6 +10,8 @@ import ClassicReport from './backtest/ClassicReport'
 import RuleBuilder from './backtest/RuleBuilder'
 import RuleChecks from './backtest/RuleChecks'
 import RuleEvidence from './backtest/RuleEvidence'
+import RuleToPaper from './backtest/RuleToPaper'
+import { backtestOpensWith } from './backtest/openWith'
 import { canonical, defaultRule, errorText, hasPositionExit, ruleKey, ruleProblem } from './backtest/ruleKinds'
 import { CUR } from '../utils/markets'
 import useChartChoice from './quotepage/chartChoice'
@@ -240,7 +242,8 @@ export default function BacktestPanel({ stocks }) {
   // A rule whose trades the reader has marked on the K-line (US quote page) is the one this tab opens on, over the
   // same ten years, so the trade list here is the list of those marks.
   const [marked] = useState(() => (us ? parseRule(useChartChoice.getState().marks) : null))
-  const [strategy, setStrategy] = useState(marked?.strategy || 'ma')
+  // The paper desk's "build a rule" link opens the tab on the rule builder (backtest/openWith.js)
+  const [strategy, setStrategy] = useState(() => marked?.strategy || (backtestOpensWith() === 'custom' ? 'custom' : 'ma'))
   const [period, setPeriod] = useState(marked ? '10y' : '1y')
   const [ma, setMa] = useState((marked?.strategy === 'ma' && MA_PRESETS.find(([f, sl]) => f === marked.fast && sl === marked.slow)) || MA_PRESETS[0])
   const [short, setShort] = useState(false)
@@ -509,6 +512,7 @@ export default function BacktestPanel({ stocks }) {
 
           {result.strategy === 'custom' && <RuleChecks halves={result.halves} tries={(tried[stock.code] || []).length} code={stock.code} lang={lang} />}
           {result.strategy === 'custom' && us && <RuleEvidence rule={result.rule} symbol={stock.code} lang={lang} />}
+          {result.strategy === 'custom' && us && <RuleToPaper rule={result.rule} symbol={stock.code} lang={lang} />}
           {strategy === 'ma' && <MaGrid symbol={stock.code} market={market} period={period === '1y' || period === '2y' ? '5y' : period} lang={lang} active={ma} short={us && short} />}
           {!custom && us && <ClassicReport symbol={stock.code} lang={lang} strategy={strategy} ma={ma} />}
 
