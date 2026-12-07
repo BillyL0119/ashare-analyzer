@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import ReactECharts from '../../lib/echarts'
 import useThemeStore from '../../store/themeStore'
 import { THEME, riseColor, fallColor } from '../../utils/chartHelpers'   // also installs the page-scroll wheel guard
@@ -7,7 +7,7 @@ import useChartChoice from './chartChoice'
 import useQuoteApi from './useQuoteApi'
 import { DASH, fmtCompact, fmtDate, fmtPrice, fmtShortDate, fmtSigned, fmtSignedPct, isNum, changeColor } from './format'
 import { MA_PERIODS, boll, macd, rsi, sma, visibleWindow, withLiveBar } from './kline'
-import { LINE_WIDTH, priceDigits } from './klineLook'
+import { LINE_WIDTH, dateLabelRule, forgetChart, priceDigits, rememberChart, textWidth } from './klineLook'
 import { RULES, parseRule, ruleUrl, tradeMarks } from './marks'
 import useCompareStore from '../../store/compareStore'
 import ChartStory from './ChartStory'
@@ -60,17 +60,20 @@ function paneSeries(pane, ind, at, colors) {
   return [{ ...line('rsi', ind, colors.ink), markLine: guide([70, 30], { type: 'dashed', color: colors.guide, width: 1 }) }]
 }
 
-function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades }) {
+function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId }) {
   const light = theme === 'light'
   const up = riseColor('us')
   const down = fallColor('us')
   const dates = rows.map((r) => r[0])
   const axisLine = { lineStyle: { color: THEME.border } }
   const L = paneLayout(pane)
+  // ECharts 6 narrows a grid by itself when one of its axis labels would leave the canvas. Only the lowest pane
+  // writes dates, so only that one would be narrowed and its bars would no longer sit under the candles: off.
+  const fixed = { left: 4, right: RIGHT, outerBoundsMode: 'none' }
   const grids = [
-    { left: 4, right: RIGHT, top: 8, bottom: L.priceBottom },
-    { left: 4, right: RIGHT, height: VOLUME_H, bottom: L.volume.bottom },
-    ...(L.ind ? [{ left: 4, right: RIGHT, height: PANE_H, bottom: L.ind.bottom }] : []),
+    { ...fixed, top: 8, bottom: L.priceBottom },
+    { ...fixed, height: VOLUME_H, bottom: L.volume.bottom },
+    ...(L.ind ? [{ ...fixed, height: PANE_H, bottom: L.ind.bottom }] : []),
   ]
   const lowest = grids.length - 1
   const hiddenAxis = { axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false }, axisLabel: { show: false }, axisPointer: { show: false } }
@@ -93,7 +96,11 @@ function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, 
       type: 'category', gridIndex: i, data: dates, boundaryGap: true, axisLine, axisTick: { show: false },
       ...(i === lowest
         // ISO dates: short, the same in every language, and never ambiguous about the year when the reader scrolls back
-        ? { axisLabel: { color: THEME.text, fontSize: 11, hideOverlap: true, formatter: (v) => (interval === '1mo' ? String(v).slice(0, 7) : v) } }
+        // (which candles get their date: klineLook.js dateLabelRule; a date that would be cut by the canvas is left out)
+        ? { axisLabel: {
+          color: THEME.text, fontSize: 11, hideOverlap: true, formatter: (v) => (interval === '1mo' ? String(v).slice(0, 7) : v),
+          interval: dateLabelRule(chartId, textWidth(interval === '1mo' ? '2020-00' : '2020-00-00', `11px ${chartFont()}`)),
+        } }
         : { axisLabel: { show: false }, axisPointer: { label: { show: false } } }),
     })),
     yAxis: [
@@ -221,8 +228,10 @@ export default function KLineView({ code, lang, live, interval }) {
   const ind = useMemo(() => (pane === 'macd' ? macd(closes) : pane === 'rsi' ? rsi(closes) : null), [pane, closes])
   const tested = bt.data
   const trades = useMemo(() => (tested ? tradeMarks(tested, rows) : null), [tested, rows])
-  const option = useMemo(() => (ok ? buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades }) : null),
-    [ok, rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades])
+  const chartId = useId()              // names this chart for the date-label rule (klineLook.js)
+  useEffect(() => () => forgetChart(chartId), [chartId])
+  const option = useMemo(() => (ok ? buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId }) : null),
+    [ok, rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId])
 
   // When today's candle is added and the reader was at the right edge, move the window on with it
   const len = rows.length
@@ -237,6 +246,7 @@ export default function KLineView({ code, lang, live, interval }) {
 
   // Also runs when a pane is added or taken away (the chart is drawn anew): the reader's window is kept then
   const onChartReady = (chart) => {
+    rememberChart(chartId, chart)      // before the window is set: that drawing is the first one with dates
     const n = chart.getOption().xAxis[0].data.length
     const [from, to] = visibleWindow(n, zoom.current, openingSpan(interval, chart.getWidth()))
     zoom.current = { from, to, len: n }

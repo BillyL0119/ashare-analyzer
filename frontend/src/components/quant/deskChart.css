@@ -1,0 +1,97 @@
+/* The desk's chart view (DeskChart.jsx, IndicatorLibrary.jsx). Builds on .qp-card, .qp-seg and .qp-note
+   (quotepage.css). The read-out rows are the K-line view's (summary.css .qs-k-read / .qs-k-ma), restated here so
+   this view does not depend on the stock page's stylesheet being loaded. */
+.dc { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+@media (max-width: 1080px) { .dc { grid-template-columns: minmax(0, 1fr); } }
+
+.dc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dc-iv { margin-left: auto; }
+.dc-ticker { display: flex; gap: 6px; }
+.dc-ticker input, .dc-select select, .dc-lib-find input, .dc-lib-find select, .dc-edit input {
+  min-height: 0; padding: 6px 10px; font: inherit; font-size: 13px; color: var(--text-primary);
+  background: var(--bg-primary); border: 1px solid var(--border-primary); border-radius: 8px;
+}
+.dc-ticker input { width: 150px; }
+.dc-select select { max-width: 260px; }
+.dc-ticker input:focus-visible, .dc-select select:focus-visible, .dc-lib-find input:focus-visible,
+.dc-lib-find select:focus-visible, .dc-edit input:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+.dc-go { min-height: 0; padding: 6px 14px; font: inherit; font-size: 13px; color: #fff; background: var(--accent-fill, var(--accent-blue));
+  border: none; border-radius: 8px; cursor: pointer; }
+.dc-go:disabled { opacity: 0.5; cursor: default; }
+.dc-btn { min-height: 0; padding: 5px 14px; font: inherit; font-size: 13px; color: var(--accent-blue); background: transparent;
+  border: 1px solid var(--border-primary); border-radius: 8px; cursor: pointer; }
+.dc-btn:hover { background: var(--bg-hover); }
+.dc-quiet { min-height: 0; padding: 3px 6px; font: inherit; font-size: 12.5px; color: var(--accent-blue); background: none;
+  border: 0; border-radius: 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.dc-quiet:hover { background: var(--bg-hover); }
+.dc-quiet[aria-pressed="true"] { color: var(--text-primary); font-weight: 600; }
+.dc-go:focus-visible, .dc-btn:focus-visible, .dc-quiet:focus-visible, .dc-add:focus-visible, .dc-picks button:focus-visible {
+  outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+.dc-examples { display: flex; flex-wrap: wrap; gap: 2px; margin: 8px 0 0 -6px; }
+
+.dc-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 16px 0 6px; }
+.dc-title h3 { margin: 0; font-size: 18px; font-weight: 600; color: var(--text-primary); letter-spacing: 0; }
+.dc-title h3 span { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.dc-title p { margin: 0; font-size: 12.5px; color: var(--text-muted); }
+
+.dc-read, .dc-picks { display: flex; flex-wrap: wrap; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.dc-read { align-items: baseline; gap: 2px 14px; color: var(--text-primary); }
+.dc-read .d { font-weight: 600; }
+.dc-read .d em { margin-left: 6px; font-style: normal; font-weight: 400; color: var(--text-muted); }
+.dc-read .f { white-space: nowrap; }
+.dc-read i { margin-right: 4px; font-style: normal; color: var(--text-muted); }
+/* centred, not on the baseline: a chip that starts with a colour swatch has no text baseline of its own */
+.dc-picks { align-items: center; gap: 2px 4px; min-height: 25px; margin: 6px 0 8px -6px; }
+.dc-picks button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 3px 6px;
+  border: none; border-radius: 6px; background: transparent; cursor: pointer;
+  font: inherit; font-size: 12.5px; color: var(--text-secondary); white-space: nowrap;
+}
+.dc-picks button:hover, .dc-picks button[aria-expanded="true"] { background: var(--bg-hover); }
+.dc-picks .sw { flex: none; width: 14px; height: 3px; border-radius: 2px; background: var(--c); }
+.dc-picks .v { display: inline-flex; align-items: center; gap: 4px; color: var(--text-primary); }
+.dc-picks .v i { font-style: normal; color: var(--text-muted); }
+.dc-picks .v .sw { width: 10px; }
+.dc-picks .is-off .n, .dc-picks .is-off .v { color: var(--text-muted); }
+
+.dc-edit { margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--border-primary); border-radius: 10px; background: var(--bg-primary); }
+.dc-edit .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.dc-edit h4 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-primary); letter-spacing: 0; }
+.dc-edit .where { font-size: 12px; color: var(--text-muted); }
+.dc-edit .top .dc-quiet { margin-left: auto; }
+.dc-edit .desc { margin: 6px 0 0; max-width: 80ch; font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.dc-edit form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-top: 10px; }
+.dc-edit label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-secondary); }
+.dc-edit label i { font-style: normal; font-size: 11px; line-height: 14px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+/* level with the number boxes, not with the range written under them (14px line + 3px gap) */
+.dc-edit form .dc-btn { margin-bottom: 17px; padding-top: 6px; padding-bottom: 6px; }
+.dc-edit input { width: 96px; font-variant-numeric: tabular-nums; }
+.dc-bad { margin: 8px 0 0; font-size: 13px; line-height: 1.6; color: var(--red-bright); }
+
+.dc-chart { position: relative; }
+.dc-pane { position: absolute; left: 6px; font-size: 11px; line-height: 13px; color: var(--text-muted); pointer-events: none; }
+.dc-msg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px;
+  padding: 0 16px; font-size: 13px; color: var(--text-secondary); text-align: center; }
+.dc-msg.is-inline { position: static; padding: 24px 0; }
+.dc-msg p { margin: 0; }
+
+/* The library beside the chart */
+.dc-lib-find { display: grid; gap: 8px; }
+.dc-lib-find input, .dc-lib-find select { width: 100%; box-sizing: border-box; }
+.dc-lib-limits { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.dc-lib-full { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
+.dc-lib-none { margin: 16px 0 4px; font-size: 13px; color: var(--text-muted); }
+.dc-lib-list { list-style: none; max-height: 720px; margin: 12px -16px -16px; padding: 0; overflow-y: auto;
+  border-top: 1px solid var(--border-primary); }
+.dc-lib-list li { padding: 10px 16px; border-bottom: 1px solid var(--border-primary); }
+.dc-lib-list li:last-child { border-bottom: 0; }
+.dc-lib-list .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.dc-lib-list .name { font-size: 13.5px; font-weight: 600; color: var(--text-primary); }
+.dc-add { flex: none; min-height: 0; padding: 2px 10px; font: inherit; font-size: 12.5px; color: var(--accent-blue); background: transparent;
+  border: 1px solid var(--border-primary); border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.dc-add:hover:not(:disabled) { background: var(--bg-hover); }
+.dc-add:disabled { color: var(--text-muted); cursor: default; }
+.dc-lib-list .meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 2px 0 0; font-size: 11.5px; color: var(--text-muted); }
+.dc-lib-list .meta .on { color: var(--text-secondary); }
+.dc-lib-list .desc { margin: 4px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--text-secondary); }
+.dc-lib-list li.is-off .name, .dc-lib-list li.is-off .desc { color: var(--text-muted); }

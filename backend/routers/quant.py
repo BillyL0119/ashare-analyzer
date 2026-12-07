@@ -3,6 +3,12 @@ Admin research desk: serves the file research/signals.py builds on Billy's Mac a
 
   /api/admin/quant/signals  GET  admin only: trend state, large-cap factor ranking, walk-forward record; the split
                                  trend rule's check-day decisions are read live from SPY's closes
+  /api/admin/quant/markets  GET  what the desk's chart can open (futures, crypto) and its hundred indicators
+  /api/admin/quant/bars     GET  ?inst=us:AAPL|fut:GC|crypto:BTC &interval=1d|1wk|1mo: the bars
+  /api/admin/quant/indicators GET the same, plus &ind=rsi:14;macd:12,26,9: those indicators on the same bars
+
+The chart's data is public market data (Nasdaq, Sina, Binance: services/desk_markets.py), not Sharadar's; it sits
+behind the admin check because Billy asked for these tools on his own desk only.
 
 The numbers derive from Sharadar data under a personal licence, so the route sits behind services.auth.require_admin
 (checked on every request) and the response is never cached by a browser or proxy.
@@ -10,7 +16,7 @@ The numbers derive from Sharadar data under a personal licence, so the route sit
 import json
 import os
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 
 from services import auth
@@ -97,6 +103,56 @@ def explain_make(_: dict = Depends(auth.require_admin)):
             json.dump(store, fh, ensure_ascii=False)
         os.replace(tmp, EXPLAIN)
     return JSONResponse(res, headers={"Cache-Control": "no-store"})
+
+
+# ── 图表 (the desk's chart: US stocks, futures, crypto and the indicator library) ─────────────────────────────
+NO_STORE = {"Cache-Control": "no-store"}
+
+
+def _series(inst: str, interval: str):
+    from services import desk_markets
+    if interval not in desk_markets.INTERVALS:
+        raise HTTPException(400, {"code": "bad_interval"})
+    if not desk_markets.parse(inst):
+        raise HTTPException(400, {"code": "bad_instrument"})
+    s = desk_markets.series(inst, interval)
+    if not s:
+        raise HTTPException(404, {"code": "no_data"})
+    return s
+
+
+@quant_router.get("/markets")
+def markets(_: dict = Depends(auth.require_admin)):
+    from services import desk_markets, indicator_lib
+    return JSONResponse({**desk_markets.catalogue(),
+                         "categories": [{"id": c, "zh": zh, "en": en} for c, zh, en in indicator_lib.CATEGORIES],
+                         "indicators": indicator_lib.catalogue(), "max_indicators": indicator_lib.MAX_PER_CALL},
+                        headers=NO_STORE)
+
+
+@quant_router.get("/bars")
+def desk_bars(inst: str = Query(..., max_length=24), interval: str = Query("1d", max_length=4),
+              _: dict = Depends(auth.require_admin)):
+    from services import desk_markets
+    s = _series(inst, interval)
+    rows = desk_markets.page_rows(s)
+    out = {k: v for k, v in s.items() if k != "bars"}
+    out.update({"columns": ["date", "open", "high", "low", "close", "volume"] + ([] if interval == "1d" else ["end"]),
+                "bars": rows, "from": rows[0][0], "to": rows[-1][-1] if interval != "1d" else rows[-1][0],
+                "stamp": desk_markets.stamp(s)})
+    return JSONResponse(out, headers=NO_STORE)
+
+
+@quant_router.get("/indicators")
+def desk_indicators(inst: str = Query(..., max_length=24), interval: str = Query("1d", max_length=4),
+                    ind: str = Query("", max_length=800), _: dict = Depends(auth.require_admin)):
+    """The indicators asked for, computed on the bars /bars serves. `stamp` is the same in both answers while the
+    bars are the same, so the page can tell when it has to read the bars again."""
+    from services import desk_markets, indicator_lib
+    s = _series(inst, interval)
+    done, skipped = desk_markets.indicators_for(s, indicator_lib.parse_request(ind))
+    return JSONResponse({"inst": s["inst"], "interval": interval, "stamp": desk_markets.stamp(s),
+                         "indicators": done, "skipped": skipped}, headers=NO_STORE)
 
 
 @health_router.get("/quant-freshness")

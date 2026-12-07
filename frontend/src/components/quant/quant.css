@@ -58,6 +58,8 @@
   font-size: 10px; line-height: 15px; vertical-align: 1px; }
 /* simple mode */
 .qd-mode { align-self: flex-start; }
+/* the view switch and, in the model view, the simple / full detail switch beside it */
+.qd-switches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .qd-points { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; max-width: 80ch; }
 .qd-points li { display: flex; gap: 10px; font-size: 15px; line-height: 1.65; color: var(--text-primary); }
 .qd-points .qd-dot { margin-top: 9px; }

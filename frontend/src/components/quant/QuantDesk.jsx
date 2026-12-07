@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import ReactECharts from '../../lib/echarts'
 import useAuthStore from '../../store/authStore'
 import useThemeStore from '../../store/themeStore'
@@ -16,6 +16,8 @@ import PortfolioRisk from './PortfolioRisk'
 import Exposure from './Exposure'
 import Evidence from './Evidence'
 import ResearchLog from './ResearchLog'
+import DeskChart from './DeskChart'
+import { chartText } from './chartText'
 import { DT } from './deskText'
 import { STALE, staleDays } from './simpleText'
 
@@ -25,6 +27,8 @@ const readMode = () => { try { return localStorage.getItem(MODE_KEY) || 'simple'
 // Admin-only research desk. The file behind it is built on Billy's Mac from Sharadar data (personal licence) by
 // backend/research/signals.py and uploaded by tools/quant_publish.py; /api/admin/quant/signals checks the admin
 // role on every request.
+// Two views, one switch (?view=chart in the address): the stock model below, and the chart of DeskChart.jsx, which
+// reads public market data and so works whether or not a research file has been uploaded.
 
 const S = {
   zh: {
@@ -514,6 +518,15 @@ export default function QuantDesk({ lang, onOpenAuth }) {
   const [d, setD] = useState(null)
   const [mode, setModeState] = useState(readMode)
   const setMode = (m) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m) } catch { /* private mode */ } }
+  const [search, setSearch] = useSearchParams()
+  const view = search.get('view') === 'chart' ? 'chart' : 'model'
+  const setView = (v) => setSearch((prev) => {
+    const p = new URLSearchParams(prev)
+    if (v === 'chart') p.set('view', 'chart')
+    else ['view', 'inst', 'iv'].forEach((k) => p.delete(k))
+    return p
+  }, { replace: true })
+  const CT = chartText(lang === 'zh')
 
   const load = useCallback(async () => {
     if (authLoading) return
@@ -531,10 +544,33 @@ export default function QuantDesk({ lang, onOpenAuth }) {
   }, [authLoading, token])
   useEffect(() => { load() }, [load])
 
+  const views = (
+    <div className="qp-seg qd-mode" role="group" aria-label={CT.viewsLabel}>
+      <button type="button" aria-pressed={view === 'model'} onClick={() => setView('model')}>{CT.views.model}</button>
+      <button type="button" aria-pressed={view === 'chart'} onClick={() => setView('chart')}>{CT.views.chart}</button>
+    </div>
+  )
+  // The chart needs only an admin's session, not the research file
+  const admitted = Boolean(token) && state !== 'signin' && state !== 'denied'
+  if (view === 'chart' && admitted) {
+    return (
+      <div className="qd">
+        <header className="qd-header">
+          <div>
+            <h2 className="fl-title">{L.title} <span className="qd-badge">{L.onlyAdmin}</span></h2>
+            <p className="qd-meta">{CT.chartSub}</p>
+          </div>
+        </header>
+        {views}
+        <DeskChart lang={lang} token={token} />
+      </div>
+    )
+  }
   if (state !== 'ok') {
     return (
       <div className="qd">
         <h2 className="fl-title">{L.title}</h2>
+        {admitted && state !== 'loading' && views}
         {state === 'loading' && <div className="qp-skel" style={{ height: 240 }} aria-busy="true" />}
         {state === 'signin' && <div className="qd-msg"><p>{L.signIn}</p><button type="button" className="qd-btn" onClick={onOpenAuth}>{L.signInBtn}</button></div>}
         {state === 'denied' && <div className="qd-msg"><p>{L.denied}</p></div>}
@@ -559,9 +595,12 @@ export default function QuantDesk({ lang, onOpenAuth }) {
         <p className="qd-disclaimer">{L.disclaimer}</p>
       </header>
       {staleDays(d) && <p className="qd-stale" role="alert">{STALE[lang === 'zh' ? 'zh' : 'en'](staleDays(d))}</p>}
-      <div className="qp-seg qd-mode" role="group" aria-label={L.title}>
-        <button type="button" aria-pressed={mode === 'simple'} onClick={() => setMode('simple')}>{L.modeSimple}</button>
-        <button type="button" aria-pressed={mode === 'pro'} onClick={() => setMode('pro')}>{L.modePro}</button>
+      <div className="qd-switches">
+        {views}
+        <div className="qp-seg qd-mode" role="group" aria-label={L.title}>
+          <button type="button" aria-pressed={mode === 'simple'} onClick={() => setMode('simple')}>{L.modeSimple}</button>
+          <button type="button" aria-pressed={mode === 'pro'} onClick={() => setMode('pro')}>{L.modePro}</button>
+        </div>
       </div>
 
       <StockRating d={d} lang={lang} />
