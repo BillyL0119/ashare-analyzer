@@ -201,6 +201,7 @@ struct MarketSegmentControl: View {
                     // The selected market is a raised segment with a hairline, like the website's period control
                     Text(m.label)
                         .font(.caption.weight(.medium))
+                        .lineLimit(1).minimumScaleFactor(0.85)      // never a second line: it shrinks a little instead
                         .padding(.horizontal, order.count > 2 ? 10 : 14)
                         .padding(.vertical, 6)
                         .foregroundStyle(selection == m ? Color.primary : Color.secondary)

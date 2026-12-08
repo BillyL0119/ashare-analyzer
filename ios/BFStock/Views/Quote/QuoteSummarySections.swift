@@ -456,6 +456,8 @@ private struct SummaryChartCard: View {
                     .foregroundStyle(QuoteFormat.changeColor(v))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                    .padding(.horizontal, 3)        // keeps a gap between neighbours on a 375-point screen,
+                                                    // where eight figures ran into each other
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)

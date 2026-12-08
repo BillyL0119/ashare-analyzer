@@ -40,10 +40,8 @@ struct MarketTabView: View {
             ScrollView {
                 LazyVStack(spacing: 26) {
                     if let err = pageError {
-                        HStack {
-                            MarketSegmentControl(selection: mode, order: [.us, .cn, .hk, .jp])
-                            Spacer()
-                        }
+                        MarketSegmentControl(selection: mode, order: [.us, .cn, .hk, .jp])
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         ErrorRetryView(message: err) { Task { await reload() } }
                             .padding(.top, 96)
                     } else {
@@ -131,10 +129,10 @@ struct MarketTabView: View {
     @ViewBuilder
     private var sections: some View {
         QuoteOfDayCard()
-        HStack {
-            MarketSegmentControl(selection: mode, order: [.us, .cn, .hk, .jp])
-            Spacer()
-        }
+        // Full row width (an HStack with a Spacer kept 8 points back, and "Japan Stocks" broke into two lines
+        // on a 375-point screen)
+        MarketSegmentControl(selection: mode, order: [.us, .cn, .hk, .jp])
+            .frame(maxWidth: .infinity, alignment: .leading)
         HomeLessonCard(store: lessons, market: mode.wrappedValue)
         if mode.wrappedValue == .hk || mode.wrappedValue == .jp {
             IntlHotSection(store: lessons, market: mode.wrappedValue)

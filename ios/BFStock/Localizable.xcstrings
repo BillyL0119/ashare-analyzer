@@ -14907,7 +14907,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apprentissage"
+            "value": "Apprendre"
           }
         },
         "ja": {
@@ -14983,7 +14983,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ペーパートレード"
+            "value": "模擬取引"
           }
         },
         "ko": {
@@ -20261,7 +20261,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apprentissage"
+            "value": "Apprendre"
           }
         },
         "ja": {
@@ -25371,7 +25371,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ペーパートレード"
+            "value": "模擬取引"
           }
         },
         "ko": {
@@ -25400,7 +25400,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ペーパートレードのデータとAIとの会話は、端末の匿名IDに紐づけてサーバーに保存され、個人を特定する情報とは結びつきません。口座をリセットすると関連データは完全に削除されます。"
+            "value": "模擬取引のデータとAIとの会話は、端末の匿名IDに紐づけてサーバーに保存され、個人を特定する情報とは結びつきません。口座をリセットすると関連データは完全に削除されます。"
           }
         },
         "ko": {

@@ -18,9 +18,9 @@ T = {
     "语言": ("Language", "言語", "언어", "Langue"),
     # --- tabs (also existing dotted keys are kept in the catalog separately)
     "行情": ("Market", "マーケット", "시장", "Marché"),
-    "学习中心": ("Learning", "学習", "학습", "Apprentissage"),
+    "学习中心": ("Learning", "学習", "학습", "Apprendre"),
     "AI老师": ("AI Teacher", "AI先生", "AI 선생님", "Prof IA"),
-    "模拟盘": ("Paper Trade", "ペーパートレード", "모의투자", "Simulation"),
+    "模拟盘": ("Paper Trade", "模擬取引", "모의투자", "Simulation"),
     # --- errors / generic
     "服务器错误": ("Server error", "サーバーエラー", "서버 오류", "Erreur du serveur"),
     "出错了：%@": ("Something went wrong: %@", "エラーが発生しました：%@", "오류가 발생했습니다: %@", "Une erreur est survenue : %@"),
@@ -177,7 +177,7 @@ T = {
     "本应用仅供学习和教育目的，不构成任何投资建议。股市有风险，投资需谨慎。行情数据可能存在延迟。AI 老师内容由 AI 生成，仅供参考。": ("This app is for learning and education only and does not constitute investment advice. Investing involves risk. Market data may be delayed. AI Teacher content is AI-generated and for reference only.", "本アプリは学習・教育目的のみで、投資助言ではありません。投資にはリスクが伴います。相場データは遅延する場合があります。AI先生の内容はAIが生成したもので、参考情報です。", "이 앱은 학습 및 교육 목적이며 투자 조언이 아닙니다. 투자에는 위험이 따르며 시세 데이터는 지연될 수 있습니다. AI 선생님의 내용은 AI가 생성한 참고용 정보입니다.", "Cette application est à but éducatif et ne constitue pas un conseil en investissement. Investir comporte des risques. Les données peuvent être différées. Le contenu du Prof IA est généré par IA, à titre indicatif."),
     "数据": ("Data", "データ", "데이터", "Données"),
     "数据说明": ("About your data", "データについて", "데이터 안내", "À propos de vos données"),
-    "模拟盘数据和 AI 对话记录存储在服务器上，通过设备匿名 ID 关联，不绑定任何个人身份。重置账户将永久删除所有相关数据。": ("Paper-trading data and AI chats are stored on our server and linked to an anonymous device ID, not to any personal identity. Resetting the account permanently deletes the related data.", "ペーパートレードのデータとAIとの会話は、端末の匿名IDに紐づけてサーバーに保存され、個人を特定する情報とは結びつきません。口座をリセットすると関連データは完全に削除されます。", "모의투자 데이터와 AI 대화 기록은 기기 익명 ID로 서버에 저장되며 개인 신원과 연결되지 않습니다. 계좌를 초기화하면 관련 데이터가 영구 삭제됩니다.", "Les données de simulation et les conversations IA sont stockées sur le serveur, liées à un identifiant d'appareil anonyme, sans identité personnelle. Réinitialiser le compte supprime définitivement ces données."),
+    "模拟盘数据和 AI 对话记录存储在服务器上，通过设备匿名 ID 关联，不绑定任何个人身份。重置账户将永久删除所有相关数据。": ("Paper-trading data and AI chats are stored on our server and linked to an anonymous device ID, not to any personal identity. Resetting the account permanently deletes the related data.", "模擬取引のデータとAIとの会話は、端末の匿名IDに紐づけてサーバーに保存され、個人を特定する情報とは結びつきません。口座をリセットすると関連データは完全に削除されます。", "모의투자 데이터와 AI 대화 기록은 기기 익명 ID로 서버에 저장되며 개인 신원과 연결되지 않습니다. 계좌를 초기화하면 관련 데이터가 영구 삭제됩니다.", "Les données de simulation et les conversations IA sont stockées sur le serveur, liées à un identifiant d'appareil anonyme, sans identité personnelle. Réinitialiser le compte supprime définitivement ces données."),
     "联系 / 删除数据请求": ("Contact / data deletion request", "お問い合わせ / データ削除の依頼", "문의 / 데이터 삭제 요청", "Contact / demande de suppression"),
     "Best Friend Stock · 版本 1.0": ("Best Friend Stock · Version 1.0", "Best Friend Stock · バージョン 1.0", "Best Friend Stock · 버전 1.0", "Best Friend Stock · Version 1.0"),
     # --- global market
@@ -682,9 +682,9 @@ T = {
 # existing dotted keys used by the app already carry zh-Hans + en; add ja/ko/fr here
 EXISTING = {
     "tab.market": ("Market", "マーケット", "시장", "Marché", "行情"),
-    "tab.learning": ("Learning", "学習", "학습", "Apprentissage", "学习中心"),
+    "tab.learning": ("Learning", "学習", "학습", "Apprendre", "学习中心"),      # "Apprentissage" ran into its neighbour on a 375-point tab bar
     "tab.ai_teacher": ("AI Teacher", "AI先生", "AI 선생님", "Prof IA", "AI老师"),
-    "tab.paper_trading": ("Paper Trade", "ペーパートレード", "모의투자", "Simulation", "模拟盘"),
+    "tab.paper_trading": ("Paper Trade", "模擬取引", "모의투자", "Simulation", "模拟盘"),   # eight katakana did not fit a tab
     "loading": ("Loading...", "読み込み中...", "불러오는 중...", "Chargement...", "加载中..."),
     "button.retry": ("Retry", "再試行", "다시 시도", "Réessayer", "重试"),
     "disclaimer": ("For learning only. Not investment advice.", "学習目的のみ。投資助言ではありません。", "학습용입니다. 투자 조언이 아닙니다.", "À but éducatif. Pas un conseil en investissement.", "仅供学习，不构成投资建议"),

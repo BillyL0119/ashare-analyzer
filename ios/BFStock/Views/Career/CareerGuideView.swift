@@ -80,6 +80,7 @@ struct CareerGuideView: View {
                     Text(L("每周工时")).frame(width: 64, alignment: .trailing)
                 }
                 .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.7)       // "每周工时" broke into two lines at large text sizes
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 RowDivider()
                 ForEach(Array(vm.roles.enumerated()), id: \.element.id) { idx, role in
