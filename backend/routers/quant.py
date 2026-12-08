@@ -8,6 +8,9 @@ Admin research desk: serves the file research/signals.py builds on Billy's Mac a
   /api/admin/quant/indicators GET the same, plus &ind=rsi:14;macd:12,26,9: those indicators on the same bars
   /api/admin/quant/levels   GET  the same bars' support and resistance, computed (services/levels.py), with the
                                  record of such levels; POST /levels/explain: an AI puts those figures into words
+  /api/admin/quant/board    GET  ?market=us|crypto &sort=cagr|lead|timing &rule= &q= &offset= &limit=: one page of the
+                                 strategy board (services/strategy_board.py): textbook rules on every large US stock
+                                 or coin, ranked, each beside what luck would have made
 
 The chart's data is public market data (Nasdaq, Sina, Binance: services/desk_markets.py), not Sharadar's; it sits
 behind the admin check because Billy asked for these tools on his own desk only.
@@ -172,6 +175,20 @@ def desk_levels_explain(inst: str = Query(..., max_length=24), interval: str = Q
     """The AI's explanation of those figures (it is given nothing else and its text is checked against them)."""
     from services import level_story
     return JSONResponse(level_story.story(_series(inst, interval), "zh" if lang == "zh" else "en"), headers=NO_STORE)
+
+
+# ── 策略广场 (the strategy board: textbook rules ranked by return, each figure set against luck) ────────────────
+
+@quant_router.get("/board")
+def desk_board(market: str = Query("us", max_length=8), sort: str = Query("cagr", max_length=8), rule: str = Query("all", max_length=16),
+               q: str = Query("", max_length=12), offset: int = Query(0, ge=0, le=100000), limit: int = Query(50, ge=1, le=200),
+               _: dict = Depends(auth.require_admin)):
+    """One page of the board of a market, with the market's summary. {"ready": false} until the file has been built
+    (tools/strategy_board_build.py)."""
+    from services import strategy_board
+    if market not in ("us", "crypto"):
+        raise HTTPException(400, {"code": "bad_market"})
+    return JSONResponse(strategy_board.view(market, sort, rule, q, offset, limit), headers=NO_STORE)
 
 
 @health_router.get("/quant-freshness")

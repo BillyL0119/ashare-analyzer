@@ -17,18 +17,22 @@ import Exposure from './Exposure'
 import Evidence from './Evidence'
 import ResearchLog from './ResearchLog'
 import DeskChart from './DeskChart'
+import StrategyBoard from './StrategyBoard'
 import { chartText } from './chartText'
+import { boardText } from './boardText'
 import { DT } from './deskText'
 import { STALE, staleDays } from './simpleText'
 
 const MODE_KEY = 'bfs_quant_mode'
+const VIEWS = ['chart', 'board']
 const readMode = () => { try { return localStorage.getItem(MODE_KEY) || 'simple' } catch { return 'simple' } }
 
 // Admin-only research desk. The file behind it is built on Billy's Mac from Sharadar data (personal licence) by
 // backend/research/signals.py and uploaded by tools/quant_publish.py; /api/admin/quant/signals checks the admin
 // role on every request.
-// Two views, one switch (?view=chart in the address): the stock model below, and the chart of DeskChart.jsx, which
-// reads public market data and so works whether or not a research file has been uploaded.
+// Three views, one switch (?view= in the address): the stock model below, the chart of DeskChart.jsx and the
+// strategy board of StrategyBoard.jsx. The last two read public market data and so work whether or not a research
+// file has been uploaded.
 
 const S = {
   zh: {
@@ -519,14 +523,16 @@ export default function QuantDesk({ lang, onOpenAuth }) {
   const [mode, setModeState] = useState(readMode)
   const setMode = (m) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m) } catch { /* private mode */ } }
   const [search, setSearch] = useSearchParams()
-  const view = search.get('view') === 'chart' ? 'chart' : 'model'
+  const view = VIEWS.includes(search.get('view')) ? search.get('view') : 'model'
+  // each view keeps its own entries of the address; leaving a view takes them along
   const setView = (v) => setSearch((prev) => {
     const p = new URLSearchParams(prev)
-    if (v === 'chart') p.set('view', 'chart')
-    else ['view', 'inst', 'iv'].forEach((k) => p.delete(k))
+    ;['view', 'inst', 'iv', 'market'].forEach((k) => p.delete(k))
+    if (v !== 'model') p.set('view', v)
     return p
   }, { replace: true })
   const CT = chartText(lang === 'zh')
+  const BT = boardText(lang === 'zh')
 
   const load = useCallback(async () => {
     if (authLoading) return
@@ -548,21 +554,22 @@ export default function QuantDesk({ lang, onOpenAuth }) {
     <div className="qp-seg qd-mode" role="group" aria-label={CT.viewsLabel}>
       <button type="button" aria-pressed={view === 'model'} onClick={() => setView('model')}>{CT.views.model}</button>
       <button type="button" aria-pressed={view === 'chart'} onClick={() => setView('chart')}>{CT.views.chart}</button>
+      <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>{BT.view}</button>
     </div>
   )
-  // The chart needs only an admin's session, not the research file
+  // The chart and the board need only an admin's session, not the research file
   const admitted = Boolean(token) && state !== 'signin' && state !== 'denied'
-  if (view === 'chart' && admitted) {
+  if (view !== 'model' && admitted) {
     return (
       <div className="qd">
         <header className="qd-header">
           <div>
             <h2 className="fl-title">{L.title} <span className="qd-badge">{L.onlyAdmin}</span></h2>
-            <p className="qd-meta">{CT.chartSub}</p>
+            <p className="qd-meta">{view === 'board' ? BT.sub : CT.chartSub}</p>
           </div>
         </header>
         {views}
-        <DeskChart lang={lang} token={token} />
+        {view === 'board' ? <StrategyBoard lang={lang} token={token} /> : <DeskChart lang={lang} token={token} />}
       </div>
     )
   }

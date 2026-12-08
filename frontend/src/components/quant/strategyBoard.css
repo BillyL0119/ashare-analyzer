@@ -1,0 +1,76 @@
+/* The desk's strategy board (StrategyBoard.jsx). Builds on .qp-card, .qp-seg and .qp-note (quotepage.css),
+   .fl-table (factors.css), .dk-table (quant.css) and the chart view's controls and method list (deskChart.css).
+   Where a shared rule is overridden the selector names both classes, so the result does not depend on the order
+   the stylesheets are loaded in. */
+.sb { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.sb .qd-sub { max-width: 92ch; line-height: 1.55; }
+.sb-head-text { flex: 1 1 420px; min-width: 0; }
+.sb-p { margin: 8px 0 0; max-width: 88ch; font-size: 13px; line-height: 1.65; color: var(--text-secondary); }
+.sb-p.sb-first { margin-top: 0; }
+.sb-say { margin: 8px 0 0; max-width: 88ch; font-size: 13.5px; line-height: 1.65; color: var(--text-primary); }
+.sb-h { margin: 24px 0 0; font-size: 14px; font-weight: 600; color: var(--text-primary); letter-spacing: 0; }
+.sb-h + .fl-table-wrap { margin-top: 6px; }
+/* the first card: what is on the board and what luck means on the left, what the two say together on the right */
+.sb-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0 40px; align-items: start; }
+.sb-cols > div > .sb-h:first-child { margin-top: 4px; }
+@media (max-width: 900px) {
+  .sb-cols { grid-template-columns: minmax(0, 1fr); }
+  .sb-cols > div + div { margin-top: 20px; }
+}
+
+.sb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sb-bar .dc-ticker input { width: 210px; }
+.sb-count { font-size: 12.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* The board: rank, rule and instrument on the left, then three groups of figures side by side */
+.fl-table.sb-table th:nth-child(2), .fl-table.sb-table td:nth-child(2),
+.fl-table.sb-table th:nth-child(3), .fl-table.sb-table td:nth-child(3) { text-align: left; }
+.fl-table.sb-table td:first-child { width: 44px; color: var(--text-muted); }
+.fl-table.sb-table td:nth-child(2) { color: var(--text-secondary); }
+.fl-table.sb-table tr.sb-groups td { padding: 0; border: 0; }
+.fl-table.sb-table tr.sb-groups th { padding-bottom: 0; text-align: center; font-size: 11.5px; color: var(--text-secondary); }
+.fl-table.sb-table tr.sb-groups + tr th { border-top: 0; padding-top: 2px; }
+.fl-table.sb-table .sb-sep { border-left: 1px solid var(--border-primary); }
+.fl-table.sb-table td.up { color: var(--green-bright); }
+.fl-table.sb-table td.down { color: var(--red-bright); }
+.fl-table.sb-table[aria-busy="true"] tbody { opacity: 0.5; }
+.fl-table.sb-table td.sb-none { padding: 24px 10px; text-align: left; color: var(--text-muted); }
+.sb-code { min-height: 0; margin: -2px 0 -2px -4px; padding: 2px 4px; font: inherit; font-weight: 600; color: var(--text-primary);
+  background: none; border: 0; border-radius: 4px; cursor: pointer; }
+.sb-code:hover { color: var(--accent-blue); background: var(--bg-hover); }
+.sb-code:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
+.sb-coin { margin-left: 2px; font-size: 12px; color: var(--text-muted); }
+.sb-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.sb-more .dc-btn:disabled { opacity: 0.5; cursor: default; }
+.sb-more .dc-bad { margin: 0; }
+
+/* Each rule's timing beside the range luck gives it */
+.dk-table.sb-rules { max-width: 1040px; }
+.dk-table.sb-rules td { vertical-align: top; }
+.dk-table.sb-rules td:first-child { min-width: 190px; }
+.sb-name { color: var(--text-primary); }
+.dk-table.sb-rules .dk-why { margin-top: 0; line-height: 1.45; }
+.sb-band-cell { width: 176px; padding-left: 12px; }
+.sb-band { position: relative; display: block; width: 160px; height: 12px; margin-top: 4px; }
+.sb-band i { position: absolute; }
+.sb-band .lane { left: 0; right: 0; top: 5px; height: 2px; border-radius: 1px; background: var(--border-primary); }
+.sb-band .luck { top: 2px; bottom: 2px; border-radius: 3px; background: var(--text-muted); opacity: 0.4; }
+.sb-band .mid { left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text-muted); }
+.sb-band .real { top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--accent-blue);
+  box-shadow: 0 0 0 2px var(--bg-secondary); }
+.sb-key { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+.sb-key i { display: inline-block; margin-right: 6px; vertical-align: middle; }
+.sb-key .k-band { width: 18px; height: 8px; border-radius: 3px; background: var(--text-muted); opacity: 0.4; }
+.sb-key .k-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-blue); }
+.sb-key .k-mid { width: 1px; height: 12px; background: var(--text-muted); }
+
+/* The two halves */
+.dk-table.sb-mem { max-width: 900px; }
+.dk-table.sb-mem td:first-child { min-width: 220px; max-width: 360px; }
+.dk-table.sb-dec { max-width: 620px; }
+.dk-table.sb-dec td:first-child { white-space: nowrap; }
+
+.sb-limits { max-width: 92ch; }
+@media (max-width: 640px) {
+  .sb-band-cell, .sb-key { display: none; }
+}

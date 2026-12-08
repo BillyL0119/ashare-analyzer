@@ -127,3 +127,26 @@ def test_levels_are_for_admins_only_and_computed_on_the_same_bars(chart, monkeyp
     e = c.post("/api/admin/quant/levels/explain?inst=fut:GC&lang=en", headers=BOSS)
     assert e.status_code == 200 and e.headers["cache-control"] == "no-store"
     assert e.json() == {"inst": "fut:GC", "interval": "1d", "stamp": j["stamp"], "lang": "en", "text": None}
+
+
+def test_the_strategy_board_is_for_admins_only(client, monkeypatch, tmp_path):
+    from services import strategy_board as B
+    monkeypatch.setattr(B, "PATH", str(tmp_path / "board.json"))
+    monkeypatch.setattr(B, "_mem", {"mtime": 0.0, "data": None})
+    c, _ = client
+    assert c.get("/api/admin/quant/board").status_code == 401
+    assert c.get("/api/admin/quant/board", headers={"Authorization": "Bearer someone"}).status_code == 403
+    r = c.get("/api/admin/quant/board?market=crypto", headers=BOSS)
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert r.json() == {"ready": False, "market": "crypto", "markets": []}          # nothing built yet
+    assert c.get("/api/admin/quant/board?market=fut", headers=BOSS).json() == {"detail": {"code": "bad_market"}}   # no futures board
+    assert c.get("/api/admin/quant/board?limit=500", headers=BOSS).status_code == 422
+    block = {"rules": [{"id": "macd", "family": "trend"}], "names": {},
+             "columns": ["rank", "rule", "code", "cagr", "ret", "dd", "time", "buys", "closed", "won", "hold_cagr", "hold_dd", "luck_cagr", "pct"],
+             "rows": [[1, 0, "AAA", 12.0, 80.0, 30.0, 55.0, 9, 8, 4, 15.0, 40.0, 9.5, 71.0], [2, 0, "BBB", 3.0, 20.0, 25.0, 50.0, 7, 7, 3, 1.0, 35.0, 2.0, None]]}
+    (tmp_path / "board.json").write_text(json.dumps({"version": B.VERSION, "built": "2026-12-07T00:00:00+00:00", "method": B.method(), "markets": {"us": block}}))
+    j = c.get("/api/admin/quant/board?sort=lead", headers=BOSS).json()
+    assert j["ready"] and j["total"] == 2 and [r["code"] for r in j["rows"]] == ["BBB", "AAA"] and j["rows"][0]["pct"] is None
+    assert j["rows"][1] == {"rank": 1, "rule": "macd", "code": "AAA", "cagr": 12.0, "ret": 80.0, "dd": 30.0, "time": 55.0, "buys": 9, "closed": 8,
+                            "won": 4, "hold_cagr": 15.0, "hold_dd": 40.0, "luck_cagr": 9.5, "pct": 71.0}
+    assert c.get("/api/admin/quant/board?q=aa", headers=BOSS).json()["total"] == 1

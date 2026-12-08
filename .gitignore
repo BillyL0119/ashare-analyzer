@@ -57,6 +57,7 @@ backend/data/client_errors/
 backend/data/rates/
 backend/data/strategy_evidence.json
 backend/data/level_evidence.json
+backend/data/strategy_board.json
 backend/data/push/
 backend/data/market_long/
 
