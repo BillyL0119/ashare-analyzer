@@ -274,12 +274,14 @@ def _build_overview() -> dict:
     indices = []
     for code, name, name_zh in INDEX_CODES:
         q = raw.get(code)
-        if q:
-            indices.append({"symbol": q["symbol"], "name": name, "name_zh": name_zh, "price": q["price"], "change": q["change"], "pct": q["pct"]})
+        if q:           # "time": the quote's own stamp in New York time (an index has no pre-market trades)
+            indices.append({"symbol": q["symbol"], "name": name, "name_zh": name_zh, "price": q["price"], "change": q["change"],
+                            "pct": q["pct"], "time": q.get("time")})
     for sym, name, name_zh in INDEX_ETFS:
         q = raw.get("us" + sym)
         if q:
-            indices.append({"symbol": sym, "name": name, "name_zh": name_zh, "price": q["price"], "change": q["change"], "pct": q["pct"]})
+            indices.append({"symbol": sym, "name": name, "name_zh": name_zh, "price": q["price"], "change": q["change"],
+                            "pct": q["pct"], "time": q.get("time")})
 
     stocks = [raw["us" + s] for s in US_UNIVERSE if "us" + s in raw and raw["us" + s]["pct"] is not None]
     liquid = [q for q in stocks if (q["price"] or 0) >= 5]

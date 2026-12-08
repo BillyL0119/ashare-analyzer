@@ -17,6 +17,7 @@ Sources: A-share overview and hot list (routers.market / routers.stocks), HK/JP 
 index history from Tencent (上证指数 sh000001, 恒生指数 hkHSI) and FT (Nikkei 225). Cached 5 minutes per market.
 """
 import logging
+import re
 import threading
 import time
 
@@ -117,6 +118,12 @@ def _intl(market: str):
             "movers": pick_movers(hot_rows), "hot": hot_rows}
 
 
+def quote_day(stamp) -> str | None:
+    """'2026-12-08 11:36:20' (the US overview's quote stamp, New York time) -> '2026-12-08'; None for anything else."""
+    m = re.match(r"(\d{4}-\d{2}-\d{2})\b", stamp) if isinstance(stamp, str) else None
+    return m.group(1) if m else None
+
+
 def _us():
     from routers.us_market import overview
     from services import nasdaq
@@ -131,9 +138,33 @@ def _us():
     sector = sorted(sectors, key=lambda x: -x["change_pct"] if up >= 0 else x["change_pct"])[0] if sectors else None
     b = ov.get("breadth") or {}
     history = [{"date": r["date"], "close": r["close"]} for r in (nasdaq.daily_history("SPY") or [])[-64:]]
-    return {"main": main, "indices": indices, "history": history, "movers": pick_movers(pool), "sector": sector,
+    stamp = next((i.get("time") for i in ov.get("indices") or [] if i["symbol"] == (main or {}).get("symbol")), None)
+    return {"as_of": quote_day(stamp) or quote_day(ov.get("as_of")),       # the index's own stamp first
+            "main": main, "indices": indices, "history": history, "movers": pick_movers(pool), "sector": sector,
             "breadth": {"advancing": b.get("advancing"), "declining": b.get("declining"), "flat": None, "sample": b.get("sample")}
             if b.get("sample") else None, "session": ov.get("session"), "hot": pool}
+
+
+def lesson_day(data: dict) -> str | None:
+    """The day the headline price belongs to: the quote's own day when the source says it (US), otherwise the
+    last day of the index history, which for A-shares, Hong Kong and Japan includes the session in progress.
+
+    The US history holds completed sessions only, so through the session, and after the close until the day's
+    bar arrives, the answer was dated the day before: the app printed yesterday's date beside a live price and
+    the phone page said "Monday" over Tuesday's close."""
+    return data.get("as_of") or (data.get("history") or [{}])[-1].get("date")
+
+
+def lesson_ttl(market: str, data: dict) -> float:
+    """Seconds an answer is served again without rebuilding it.
+
+    US: none. Both of its sources keep their own cache (the overview under a minute while the market trades),
+    so the headline index here is the quote the US market card under it shows; a five-minute copy stood a few
+    points away from it. An A-share answer without the rising / falling counts is kept briefly, so the full one
+    replaces it soon."""
+    if market == "us":
+        return 0
+    return 60 if market == "cn" and not data.get("breadth") else _TTL
 
 
 @router.get("/lesson")
@@ -154,9 +185,8 @@ def lesson(market: str = Query(..., pattern="^(us|cn|hk|jp)$")):
         if hit:
             return hit[1]
         raise HTTPException(503, "market data is not available right now")
-    data = {"market": market, "as_of": (data["history"] or [{}])[-1].get("date"), **data}
-    # an A-share answer without the rising/falling counts is kept briefly, so the full one replaces it soon
-    ttl = 60 if market == "cn" and not data.get("breadth") else _TTL
+    data = {**data, "market": market, "as_of": lesson_day(data)}
+    ttl = lesson_ttl(market, data)
     with _lock:
         _cache[market] = (now, data, ttl)
     return data

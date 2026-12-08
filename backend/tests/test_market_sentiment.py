@@ -42,7 +42,7 @@ class Tasks:
 @pytest.fixture
 def world(monkeypatch):
     """Every source answers; tests then break the ones they care about. Returns the knobs."""
-    w = types.SimpleNamespace(us_ok=True, vix_ok=True, cn_ok=True, release=threading.Event(), stuck=False)
+    w = types.SimpleNamespace(us_ok=True, vix_ok=True, cn_ok=True, release=threading.Event(), stuck=False, live=[])
 
     def us_index(sym, days=252):
         if not w.us_ok:
@@ -76,6 +76,7 @@ def world(monkeypatch):
         stock_zh_index_daily=sh_daily,
         stock_zh_index_spot_sina=lambda: (_ for _ in ()).throw(RuntimeError("sina down"))))
     monkeypatch.setattr(market, "_SOURCES_WAIT", 0.4)
+    monkeypatch.setattr(market, "_us_overview_indices", lambda: w.live)  # the US overview's live index quotes
     monkeypatch.setattr(market, "_sentiment_data", None)
     monkeypatch.setattr(market, "_sentiment_ts", 0)
     monkeypatch.setattr(market, "_sentiment_fetching", False)
@@ -200,3 +201,28 @@ def test_a_report_without_sentiment_is_not_saved_for_the_day(world, monkeypatch,
         "date": today, "cn_indices": {"sh": {}}, "us_indices": {"sp500": {}}})
     market._build_report("2026-11-16")
     assert not (tmp_path / "r.json").exists() and market._partial_report is not None
+
+
+def test_us_rows_carry_the_live_quotes_of_the_us_overview(world):
+    """Through the US session the build's US rows are the previous day's close (daily bars): the app's home
+    screen showed the S&P 500 at 7,212 in the US card and at 7,222 in the world list under it."""
+    assert market._do_fetch_sentiment() is not None
+    res, _ = endpoint()
+    by = {i["symbol"]: i for i in res["indices"]}
+    assert (by["^GSPC"]["close"], by["^GSPC"]["change_pct"]) == (5000.0, 0.4)       # no live quote: as built
+    world.live = [{"symbol": ".INX", "price": 7212.584, "change": -10.2, "pct": -0.141},
+                  {"symbol": ".DJI", "price": 48010.0, "change": 12.0, "pct": 0.03},
+                  {"symbol": ".IXIC", "price": None, "pct": 0.5},                    # a quote without a price
+                  {"symbol": "SPY", "price": 721.0, "pct": -0.1}]
+    res, _ = endpoint()
+    by = {i["symbol"]: i for i in res["indices"]}
+    assert (by["^GSPC"]["close"], by["^GSPC"]["change_pct"]) == (7212.58, -0.14)
+    assert (by["^DJI"]["close"], by["^DJI"]["change_pct"]) == (48010.0, 0.03)
+    assert (by["^IXIC"]["close"], by["^IXIC"]["change_pct"]) == (5000.0, 0.4)       # left as built
+    assert by["^HSI"]["close"] == 20000.0 and by["^FTSE"]["close"] == 100.0         # other regions untouched
+    assert by["^GSPC"]["name"] and by["^GSPC"]["region"] == "us"                    # the row keeps its other fields
+    # the published copy itself is not changed: other readers (global_stocks) keep the built rows
+    assert {i["symbol"]: i for i in market._sentiment_data["indices"]}["^GSPC"]["close"] == 5000.0
+    assert market.live_us_rows(None, None) == [] and market.live_us_rows([{"symbol": "^GSPC"}], ["junk"]) == [{"symbol": "^GSPC"}]
+    nan = [{"symbol": ".INX", "price": float("nan"), "pct": 0.1}]
+    assert market.live_us_rows([{"symbol": "^GSPC", "close": 1.0}], nan) == [{"symbol": "^GSPC", "close": 1.0}]

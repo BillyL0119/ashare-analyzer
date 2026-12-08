@@ -8,6 +8,7 @@ northbound flow, and sector performance. Data cached 5 minutes.
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 import akshare as ak
 import pandas as pd
+import asyncio
 import json
 import os
 import time
@@ -882,6 +883,36 @@ def _sentiment_loop():
         time.sleep(max(1.0, gap - (time.time() - t0)))
 
 
+_US_LIVE_ROWS = {"^GSPC": ".INX", "^IXIC": ".IXIC", "^DJI": ".DJI"}      # index row here -> the US overview's index
+
+
+def _us_overview_indices() -> list:
+    """The index quotes of the US market overview (the "indices" of /api/us/market/overview, cached there for
+    under a minute while the market trades); [] when that feed does not answer."""
+    try:
+        from routers import us_market
+        return us_market._cached("overview", us_market._ttl(), us_market._build_overview).get("indices") or []
+    except Exception as e:
+        logger.warning("sentiment: live US index quotes unavailable: %s", e)
+        return []
+
+
+def live_us_rows(indices: list, live: list) -> list:
+    """`indices` with the three US rows carrying the quotes of the US overview (`live`).
+
+    The build above reads Sina's daily bars, so through the US session its US rows were still the previous
+    day's close and change: the home screens showed the S&P 500 at one level in the US card and at another in
+    the world list beside it. Both now read the same cached quote. A row without a live quote stays as built."""
+    by = {q.get("symbol"): q for q in live or [] if isinstance(q, dict)}
+    out = []
+    for row in indices or []:
+        q = by.get(_US_LIVE_ROWS.get(row.get("symbol")))
+        if q and all(isinstance(q.get(k), (int, float)) and math.isfinite(q[k]) for k in ("price", "pct")):
+            row = {**row, "close": round(q["price"], 2), "change_pct": round(q["pct"], 2)}
+        out.append(row)
+    return out
+
+
 @router.get("/sentiment")
 async def market_sentiment(background_tasks: BackgroundTasks):
     data = _sentiment_data
@@ -891,7 +922,8 @@ async def market_sentiment(background_tasks: BackgroundTasks):
     if data is None:
         # the iOS app keeps its last good copy on an error; placeholder numbers would replace it
         raise HTTPException(status_code=503, detail="warming up")
-    return {**data, "age_seconds": int(now - _sentiment_ts)}
+    live = await asyncio.to_thread(_us_overview_indices)     # a network call when its cache has run out
+    return {**data, "indices": live_us_rows(data.get("indices"), live), "age_seconds": int(now - _sentiment_ts)}
 
 
 # ── Daily Market Report ───────────────────────────────────────────────────────
