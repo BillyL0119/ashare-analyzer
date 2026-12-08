@@ -50,7 +50,7 @@ struct MockInterviewView: View {
             }
             .padding(.horizontal, 24)
             Spacer()
-            Text("仅供学习，不构成投资建议").font(.caption2).foregroundStyle(.tertiary).padding(.bottom, 8)
+            Text("仅供学习，不构成投资建议").font(.caption2).foregroundStyle(.secondary).padding(.bottom, 8)
         }
     }
 

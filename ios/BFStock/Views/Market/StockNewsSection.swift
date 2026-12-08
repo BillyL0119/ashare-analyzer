@@ -102,7 +102,7 @@ struct NewsRow: View {
                             .foregroundStyle(.secondary)
                         Text(displayTime)
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                         Spacer()
                         Text(sentLabel)
                             .font(.caption2.weight(.medium))

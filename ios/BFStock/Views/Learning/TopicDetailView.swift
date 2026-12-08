@@ -38,7 +38,7 @@ struct TopicDetailView: View {
 
                         Text("disclaimer")
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
                     }
@@ -97,7 +97,7 @@ struct TopicDetailView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(DS.accent)
                 .frame(width: 34, height: 34)
-                .background(DS.accent.opacity(0.14), in: Circle())
+                .background(DS.surfaceHi, in: Circle())
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

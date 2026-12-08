@@ -134,7 +134,7 @@ struct AITeacherTabView: View {
 
             Text("仅供学习，不构成投资建议")
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)

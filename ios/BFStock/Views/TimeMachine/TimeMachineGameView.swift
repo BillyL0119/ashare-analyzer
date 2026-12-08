@@ -66,7 +66,7 @@ private struct TMGame: View {
                     newsCard
                     Text(L("价格为当时真实的每日收盘价（美股：新浪财经；A股：腾讯财经），A股分红送转按除权日发放；美股未计入现金分红。新闻为有据可查的公开事件。仅供学习。"))
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
                 }

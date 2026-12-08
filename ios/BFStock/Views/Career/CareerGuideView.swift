@@ -433,7 +433,7 @@ private struct FirmRow: View {
         } else if let other = firm.otherListing {
             Text(other).font(.caption.monospaced()).foregroundStyle(.secondary)
         } else {
-            Text(L("未上市")).font(.caption).foregroundStyle(.tertiary)
+            Text(L("未上市")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

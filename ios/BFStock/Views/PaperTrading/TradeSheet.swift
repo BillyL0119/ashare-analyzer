@@ -178,7 +178,7 @@ struct TradeSheet: View {
                     estimateCard
                     Text("仅供学习，不构成投资建议。实际成交价以服务器返回为准。")
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 8)
                 }

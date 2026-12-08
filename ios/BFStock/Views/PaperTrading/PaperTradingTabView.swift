@@ -443,10 +443,10 @@ struct PaperTradingTabView: View {
                 if positions.isEmpty {
                     VStack(spacing: 12) {
                         Image(systemName: "chart.line.uptrend.xyaxis")
-                            .font(.system(size: 26, weight: .semibold))
+                            .font(.system(size: 26, weight: .regular))
                             .foregroundStyle(DS.accent)
                             .frame(width: 56, height: 56)
-                            .background(DS.accent.opacity(0.12), in: Circle())
+                            .background(DS.surfaceHi, in: Circle())
                         Text("暂无持仓")
                             .font(.headline)
                         Text("用虚拟资金练习买卖，不承担真实风险")
@@ -1112,7 +1112,7 @@ private struct TransactionRow: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.changeColor(tx.amount, market: Market(rawValue: tx.market) ?? .us))
                 }
-                Text(tx.date).font(.caption2).foregroundStyle(.tertiary)
+                Text(tx.date).font(.caption2).foregroundStyle(.secondary)
             }
         }
     }
@@ -1144,7 +1144,7 @@ private struct TransactionRow: View {
                 } else {
                     Text(tx.date)
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                 }
             }
         }

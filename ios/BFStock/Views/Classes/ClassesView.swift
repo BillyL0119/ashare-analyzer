@@ -178,7 +178,7 @@ private struct ClassCard: View {
                     // Runs belong to the device id that played them, like the class membership
                     Text(L("“当美联储主席”的作业要在 App 里玩才算数。网页上玩的成绩只算进在网页上加入班级的账户。"))
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -372,7 +372,7 @@ private struct JoinClassCard: View {
 
                 Text(L("App 和网页版的模拟账户是分开的。如果你在网页上加入过这个班级，请在 App 里再加入一次，App 里的进度才会算进去。"))
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .card()

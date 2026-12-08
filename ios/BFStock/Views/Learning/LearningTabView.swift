@@ -142,7 +142,9 @@ struct LearningTabView: View {
                 examPicker
                     .padding(.vertical, 8)
                     .padding(.horizontal, -16)          // the chips scroll edge to edge, past the list's side margin
-                    .background(DS.bg)
+                    // Opaque out to both screen edges and up behind the bar: the rows scrolling away showed
+                    // through above the chips (the bar is glass) and their shadows in the side margins
+                    .background { DS.bg.padding(.horizontal, -16).padding(.top, -200) }
               }
             }
             .padding(.horizontal, 16)

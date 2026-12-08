@@ -86,7 +86,7 @@ struct GovernorView: View {
 
                 Text(GV("source"))
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
             }
             .padding(.horizontal, 16)

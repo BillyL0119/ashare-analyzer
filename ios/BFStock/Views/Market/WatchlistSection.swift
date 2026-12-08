@@ -11,10 +11,10 @@ struct WatchlistSection: View {
                 SectionHeader(L("自选股"))
                 HStack(spacing: 14) {
                     Image(systemName: "star")
-                        .font(.title3.weight(.semibold))
+                        .font(.title3)
                         .foregroundStyle(DS.accent)
                         .frame(width: 44, height: 44)
-                        .background(DS.accent.opacity(0.14), in: Circle())
+                        .background(DS.surfaceHi, in: Circle())
                     VStack(alignment: .leading, spacing: 3) {
                         Text("还没有自选股")
                             .font(.subheadline.weight(.semibold))

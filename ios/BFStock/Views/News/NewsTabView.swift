@@ -53,7 +53,7 @@ struct NewsTabView: View {
                 .card(padding: 0)
                 .padding(.horizontal, 16)
                 Text(L("AI 速读由 AI 根据标题和导语生成，可能有误，请以原文为准。"))
-                    .font(.caption2).foregroundStyle(.tertiary).multilineTextAlignment(.center)
+                    .font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 24)
             }
         }

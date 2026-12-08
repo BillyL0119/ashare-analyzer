@@ -147,7 +147,7 @@ struct UniversitiesView: View {
                 .card(padding: 0)
                 .padding(.horizontal, 16)
                 Text(L("来源：QS 商科排名 2026 · QS 综合排名 2027"))
-                    .font(.caption2).foregroundStyle(.tertiary)
+                    .font(.caption2).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24)
             }
@@ -289,21 +289,49 @@ struct UniversityDetailView: View {
         }
     }
 
+    /// Teaching language in the reader's language ("english" / "bilingual" / "chinese" in the data)
+    private var teachingLanguage: String {
+        switch (uni.language ?? "").lowercased() {
+        case "english": return L("英语")
+        case "bilingual": return L("双语")
+        case "chinese": return L("中文")
+        case "": return "–"
+        default: return (uni.language ?? "–").capitalized
+        }
+    }
+
     private var facts: some View {
-        let items: [(String, String)] = [
-            (L("创办"), uni.established.map(String.init) ?? "–"),
-            (L("学费"), uni.tuitionUsd ?? L("详见官网")),
-            (L("授课语言"), (uni.language ?? "–").capitalized),
-        ]
-        return HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                VStack(spacing: 3) {
-                    Text(item.0).font(.caption2).foregroundStyle(.secondary)
-                    Text(item.1).font(.system(.footnote).weight(.semibold))
-                        .multilineTextAlignment(.center).minimumScaleFactor(0.7)
+        // Tuition is a sentence for nearly every school ("BSc Economics … £44,800/year (overseas, 2027 entry) ·
+        // Full-time MBA ~£78,000"). As the middle one of three columns it wrapped into eight centred lines, so it
+        // gets the full width below the short facts, one programme per line.
+        let tuition = uni.tuitionUsd ?? L("详见官网")
+        let short = tuition.count <= 14
+        var items: [(String, String)] = [(L("创办"), uni.established.map(String.init) ?? "–")]
+        if short { items.append((L("学费"), tuition)) }
+        items.append((L("授课语言"), teachingLanguage))
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                    VStack(spacing: 3) {
+                        Text(item.0).font(.caption2).foregroundStyle(.secondary)
+                        Text(item.1).font(.system(.footnote).weight(.semibold))
+                            .multilineTextAlignment(.center).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity)
+                    if i < items.count - 1 { Rectangle().fill(DS.stroke).frame(width: 1, height: 30) }
                 }
-                .frame(maxWidth: .infinity)
-                if i < items.count - 1 { Rectangle().fill(DS.stroke).frame(width: 1, height: 30) }
+            }
+            if !short {
+                Rectangle().fill(DS.stroke).frame(height: 1).padding(.vertical, 12)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L("学费")).font(.caption2).foregroundStyle(.secondary)
+                    ForEach(tuition.components(separatedBy: " · "), id: \.self) { line in
+                        Text(line).font(.system(.footnote).weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14)
             }
         }
         .padding(.vertical, 12)
@@ -410,7 +438,7 @@ struct UniversityDetailView: View {
             if !ug.isGraduateOnly {
                 HStack(alignment: .top, spacing: 6) {
                     Text(L("以上信息于 %@ 对照学校官网核对；没有公布或无法确认的项目留空，申请前请再次确认。", ug.checked ?? "2026-10"))
-                        .font(.caption2).foregroundStyle(.tertiary).fixedSize(horizontal: false, vertical: true)
+                        .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let s = ug.source, SafeURL.web(s) != nil {
                         Button(L("查看来源")) { SafeURL.open(s) }.font(.caption2.weight(.semibold))
                     }

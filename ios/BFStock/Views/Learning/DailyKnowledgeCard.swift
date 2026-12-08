@@ -16,7 +16,7 @@ struct DailyKnowledgeCard: View {
                         Image(systemName: "lightbulb").foregroundStyle(.secondary).font(.caption)
                         Text("今日知识").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         Spacer()
-                        if let c = e.category, zh { Text(c).font(.caption2).foregroundStyle(.tertiary) }
+                        if let c = e.category, zh { Text(c).font(.caption2).foregroundStyle(.secondary) }
                     }
                     Text(zh ? e.topicZh : e.topicEn).font(.headline)
                     Text(zh ? e.contentZh : e.contentEn)
