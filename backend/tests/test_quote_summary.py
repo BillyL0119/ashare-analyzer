@@ -2,6 +2,7 @@
 
 import json
 import pathlib
+from datetime import datetime
 
 import pytest
 from fastapi import HTTPException
@@ -21,8 +22,35 @@ def test_stamp_and_status():
     assert qs._stamp("Nov 17, 2026 4:00 PM ET")[2] == 16 * 60
     assert qs._stamp("Nov 17, 2026") == ("2026-11-17", None, None)
     assert qs._stamp(None) == (None, None, None)
-    assert [qs._status(x) for x in ("Open", "Market Closed", "Pre-Market", "After-Hours", None)] == \
+    noon = datetime(2026, 11, 18, 12, 0, tzinfo=nq.ET)             # a Wednesday
+    assert [qs._status(x, noon) for x in ("Open", "Market Closed", "Pre-Market", "After-Hours", None)] == \
         ["open", "closed", "pre", "post", "closed"]
+
+
+def test_status_reads_new_words_and_falls_back_on_the_clock():
+    """Nasdaq renamed the regular session on 2026-12-08 and every quote page said "At close" all day."""
+    at = lambda h, m=0, day=8: datetime(2026, 12, day, h, m, tzinfo=nq.ET)      # Dec 8 is a Tuesday
+    assert qs._status("U.S. Trading Session", at(12, 23)) == "open"
+    assert qs._status("U.S. Trading Session", at(23)) == "open"                 # known words win over the clock
+    # words never seen before: the clock decides, and open needs a trade stamped today with a time
+    assert [qs._status("Core Session", at(*t)) for t in ((3, 59), (4, 0), (9, 29), (9, 30), (15, 59), (16, 0), (19, 59), (20, 0))] == \
+        ["closed", "pre", "pre", "open", "open", "post", "post", "closed"]
+    assert qs._status("Core Session", at(12), traded_now=False) == "closed"     # a holiday
+    assert qs._status("Core Session", at(12, day=12)) == "closed"               # a Saturday
+    # pre-market and after-hours words are not believed at night or at a weekend
+    assert qs._status("After-Hours", at(19, 59)) == "post" and qs._status("After-Hours", at(22)) == "closed"
+    assert qs._status("Pre-Market", at(4)) == "pre" and qs._status("Pre-Market", at(2)) == "closed"
+    assert qs._status("Post-Midnight Session", at(1)) == "closed" and qs._status("Pre-Market", at(8, day=12)) == "closed"
+    # a half day: the words say after hours at 14:00 and they are believed
+    assert qs._status("After-Hours", at(14)) == "post"
+    # the whole quote: the record of 12:23 on 2026-12-08, then the same words over a stale stamp
+    info = {"marketStatus": "Core Session", "primaryData": {"lastTradeTimestamp": "Dec 8, 2026 12:23 PM ET"}}
+    assert qs.session_status(info, at(12, 24)) == "open"
+    assert qs.session_status({**info, "primaryData": {"lastTradeTimestamp": "Dec 7, 2026"}}, at(12, 24)) == "closed"
+    assert qs.session_status({**info, "primaryData": {"lastTradeTimestamp": "Dec 7, 2026 4:00 PM ET"}}, at(12, 24)) == "closed"
+    assert qs.session_status(None, at(12)) == "closed" and qs.session_status({}, at(12)) == "closed"
+    renamed = {"marketStatus": "U.S. Trading Session", "primaryData": {"lastTradeTimestamp": "Dec 8, 2026 12:23 PM ET"}}
+    assert qs.session_status(renamed, at(12, 24)) == "open" and qs.info_open(renamed)
 
 
 def test_tidy_name_and_pair():
@@ -58,6 +86,7 @@ def test_extended_hours_reads_the_close_as_the_price():
 def test_live_after_hours(monkeypatch):
     summ = json.loads((FIX / "nasdaq" / "summary.json").read_text())["data"]["summaryData"]
     stub_nasdaq(monkeypatch, AFTER_HOURS, summ, eps=8.98)
+    monkeypatch.setattr(qs, "_now_et", lambda: datetime(2026, 11, 18, 18, 5, tzinfo=nq.ET))
     d = qs.build_live("AAPL")
     assert d["price"] == 352.45 and d["change_pct"] == 0.15 and d["market_status"] == "post"
     assert d["trade_time"] == "4:00 PM ET" and d["extended"]["price"] == 352.70

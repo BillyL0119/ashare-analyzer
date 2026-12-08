@@ -48,6 +48,10 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _now_et() -> datetime:
+    return datetime.now(nq.ET)
+
+
 def _tidy_name(name):
     name = " ".join((name or "").split())
     name = _OPEN_PAREN.sub("", _NAME_TAIL.sub("", name)).strip(" ,") or name
@@ -79,17 +83,55 @@ def _stamp(text):
     return day, f"{m.group(2)} ET", t.hour * 60 + t.minute
 
 
-def _status(raw) -> str:
+_NIGHT = "night"
+_unknown_words = set()
+
+
+def _clock_session(now=None) -> str:
+    """The session by the New York clock alone: pre (4:00-9:30), open (9:30-16:00) and post (16:00-20:00) on
+    weekdays, night otherwise. The clock knows neither holidays nor half days."""
+    t = now or _now_et()
+    m = t.hour * 60 + t.minute
+    if t.weekday() >= 5 or m < 4 * 60 or m >= 20 * 60:
+        return _NIGHT
+    return "pre" if m < 9 * 60 + 30 else "open" if m < 16 * 60 else "post"
+
+
+def _status(raw, now=None, traded_now=True) -> str:
+    """pre / open / post / closed from Nasdaq's words for the session.
+
+    Nasdaq renamed the regular session "U.S. Trading Session" when it added overnight trading (first seen on
+    2026-12-08; "Open" until then). The words were not recognised and were read as closed, so every quote page
+    said "At close" through the whole session. Words that are not known are therefore no longer read as closed:
+    the New York clock decides, and it says open only for a quote whose last trade is stamped today with a time
+    of day (`traded_now`; it is not on a holiday). Known words still win over the clock (a half day closes at
+    13:00), with one exception: pre-market and after-hours words are not believed at night or at a weekend. The
+    overnight sessions may be named with the same words, and the pages show those hours as closed (the close as
+    the price, see official_close)."""
     s = (raw or "").lower()
-    if "closed" in s:
+    if not s or "closed" in s:
         return "closed"
-    if "pre" in s:
-        return "pre"
-    if "after" in s or "post" in s:
-        return "post"
-    if "open" in s:
+    clock = _clock_session(now)
+    if "pre" in s or "after" in s or "post" in s:
+        if clock == _NIGHT:
+            return "closed"
+        return "pre" if "pre" in s else "post"
+    if "open" in s or "u.s. trading" in s or "regular" in s:
         return "open"
-    return "closed"
+    if raw not in _unknown_words and len(_unknown_words) < 50:
+        _unknown_words.add(raw)
+        log.warning("Nasdaq market status not recognised: %r (the clock decides)", raw)
+    if clock == _NIGHT or (clock == "open" and not traded_now):
+        return "closed"
+    return clock
+
+
+def session_status(info, now=None) -> str:
+    """_status for one quote/{sym}/info answer."""
+    info = info or {}
+    t = now or _now_et()
+    day, tm, _ = _stamp((info.get("primaryData") or {}).get("lastTradeTimestamp"))
+    return _status(info.get("marketStatus"), t, bool(tm) and day == t.strftime("%Y-%m-%d"))
 
 
 def _extended(info, status):
@@ -236,7 +278,7 @@ def build_live(sym: str, fast: bool = False) -> dict:
     reg, _ = nq.regular_and_extended(info)         # the regular-session price (the close after hours)
     price = nq.num(reg.get("lastSalePrice"))
     change, change_pct = nq.num(reg.get("netChange")), nq.num(reg.get("percentageChange"))
-    status = _status(info.get("marketStatus"))
+    status = session_status(info)
     day, tm, _ = _stamp(reg.get("lastTradeTimestamp"))
     as_of_text = " ".join((reg.get("lastTradeTimestamp") or "").split()) or None
     ext = _extended(info, status)
@@ -424,7 +466,7 @@ def _weekly(rows: list) -> list:
 
 
 def info_open(info) -> bool:
-    return _status(info.get("marketStatus")) == "open"
+    return session_status(info) == "open"
 
 
 def _live_price(sym: str):
