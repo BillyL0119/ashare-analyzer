@@ -9,6 +9,7 @@ struct MarketTabView: View {
     @State private var selectedResult: StockSearchResult?
     #if DEBUG
     @State private var debugCalendar = false
+    @State private var debugScreen: String?
     #endif
     @ObservedObject private var history = SearchHistoryStore.shared
     @StateObject private var lessons = HomeLessonStore()
@@ -93,14 +94,28 @@ struct MarketTabView: View {
             #if DEBUG
             .task {
                 // Screenshot job (.github/workflows/ios.yml): `-openStock AAPL` opens that stock's page at launch,
-                // `-openCalendar 1` the events calendar
+                // `-openCalendar 1` the events calendar, `-openScreen career|universities|diagrams|governor|
+                // timemachine|screener` one of the pages that otherwise sit at the bottom of a long tab
                 if selectedResult == nil, let code = UserDefaults.standard.string(forKey: "openStock") {
                     selectedResult = StockSearchResult(code: code, name: code, changePct: nil, market: nil)
                 } else if UserDefaults.standard.bool(forKey: "openCalendar") {
                     debugCalendar = true
+                } else if debugScreen == nil, let name = UserDefaults.standard.string(forKey: "openScreen") {
+                    debugScreen = name
                 }
             }
             .navigationDestination(isPresented: $debugCalendar) { EventsCalendarView() }
+            .navigationDestination(item: $debugScreen) { name in
+                switch name {
+                case "career": CareerGuideView()
+                case "universities": UniversitiesView()
+                case "diagrams": DiagramLabView()
+                case "governor": GovernorView()
+                case "timemachine": TimeMachineView()
+                case "screener": ScreenerView()
+                default: Text(name)
+                }
+            }
             #endif
             .safeAreaInset(edge: .bottom) {
                 Text("disclaimer")

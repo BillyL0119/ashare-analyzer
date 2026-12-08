@@ -34,7 +34,10 @@ struct MockInterviewView: View {
     private var intro: some View {
         VStack(spacing: 18) {
             Spacer()
-            Text(role.icon).font(.system(size: 44))
+            Image(systemName: "person.wave.2")
+                .font(.system(size: 26, weight: .regular)).foregroundStyle(DS.accent)
+                .frame(width: 64, height: 64)
+                .background(DS.surfaceHi, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             Text(role.displayTitle).font(.system(.title3).weight(.semibold)).multilineTextAlignment(.center)
             Text(L("AI面试官会一次问一个问题，4-5轮后给出评分和改进建议"))
                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 32)
@@ -45,7 +48,7 @@ struct MockInterviewView: View {
             Button { vm.start() } label: {
                 Text(L("开始面试")).font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity).padding(.vertical, 13)
-                    .background(role.tint, in: RoundedRectangle(cornerRadius: DS.tileRadius, style: .continuous))
+                    .background(DS.accentFill, in: RoundedRectangle(cornerRadius: DS.tileRadius, style: .continuous))
                     .foregroundStyle(.white)
             }
             .padding(.horizontal, 24)
@@ -78,7 +81,7 @@ struct MockInterviewView: View {
                 Button { vm.send(); focused = false } label: {
                     Image(systemName: "arrow.up").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
                         .frame(width: 38, height: 38)
-                        .background(vm.inputText.trimmingCharacters(in: .whitespaces).isEmpty || vm.isStreaming ? Color.gray.opacity(0.4) : role.tint, in: Circle())
+                        .background(vm.inputText.trimmingCharacters(in: .whitespaces).isEmpty || vm.isStreaming ? Color.secondary.opacity(0.3) : DS.accentFill, in: Circle())
                 }
                 .disabled(vm.inputText.trimmingCharacters(in: .whitespaces).isEmpty || vm.isStreaming)
             }

@@ -222,7 +222,11 @@ struct EventsCalendarView: View {
             }
             .scrollTargetLayout()
         }
-        .scrollPosition(id: $stripDay, anchor: .center)
+        // Three and a half days across, snapped to a day's edge: the chosen day starts the strip and the half
+        // day at the end shows there is more. (Centred, both neighbours' neighbours showed as 15-point slivers
+        // of cut digits.)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $stripDay, anchor: .leading)
         .overlay(alignment: .top) { Rectangle().fill(DS.stroke).frame(height: 1) }
         .overlay(alignment: .bottom) { Rectangle().fill(DS.stroke).frame(height: 1) }
         .onAppear { stripDay = date }
@@ -272,7 +276,7 @@ struct EventsCalendarView: View {
                 }
             }
             .padding(10)
-            .frame(width: 104, alignment: .leading)
+            .containerRelativeFrame(.horizontal, alignment: .leading) { width, _ in width / 3.5 }
             .background(selected ? DS.surfaceHi : Color.clear)
             .overlay(alignment: .bottom) {
                 Rectangle().fill(selected ? DS.accent : Color.clear).frame(height: 2)

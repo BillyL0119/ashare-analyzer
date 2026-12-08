@@ -236,6 +236,13 @@ struct CareerRole: Decodable, Identifiable {
 
     private var zh: Bool { Lang.code == "zh" }
     var displayTitle: String { zh ? title : titleEn }
+    /// "股票研究 (Equity Research)" as ("股票研究", "Equity Research"): in a narrow list column the bracketed
+    /// part goes on its own line instead of wrapping the name into three.
+    var titleParts: (main: String, sub: String?) {
+        let t = displayTitle
+        guard t.hasSuffix(")"), let open = t.range(of: " (", options: .backwards) else { return (t, nil) }
+        return (String(t[..<open.lowerBound]), String(t[open.upperBound...].dropLast()))
+    }
     var displayTagline: String { zh ? tagline : taglineEn }
     var displayDescription: String { zh ? description : descriptionEn }
     var displayScenario: String { zh ? coreScenario : coreScenarioEn }

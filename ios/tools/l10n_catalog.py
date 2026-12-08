@@ -332,7 +332,7 @@ T = {
     "没有匹配的机构": ("No firms match", "該当する企業がありません", "일치하는 기관이 없습니다", "Aucun établissement ne correspond"),
     "未上市": ("Not listed", "非上場", "비상장", "Non coté"),
     "点击股票代码可查看该机构的股票分析。“未上市”指机构本身未上市（私人合伙或子公司）。": ("Tap a ticker to open the firm's stock analysis. \"Not listed\" means the firm itself is not public (a partnership or a subsidiary).", "ティッカーをタップすると株価分析を開きます。「非上場」は企業自体が上場していないこと（パートナーシップや子会社）を意味します。", "티커를 누르면 해당 기관의 주식 분석이 열립니다. '비상장'은 기관 자체가 상장되지 않았음을 뜻합니다(파트너십 또는 자회사).", "Touchez un symbole pour ouvrir l'analyse boursière. « Non coté » signifie que l'établissement lui-même n'est pas coté (partenariat ou filiale)."),
-    "对比 8 条职业路径的薪酬与工时，查看 70 家机构，还能模拟面试": ("Compare pay and hours across 8 career tracks, browse 70 firms, practise mock interviews", "8つのキャリアの報酬と労働時間を比較、70社を一覧、模擬面接も", "8개 커리어의 보상과 근무시간 비교, 70개 기관 정보, 모의 면접까지", "Comparez 8 carrières, parcourez 70 établissements et entraînez-vous aux entretiens"),
+    "对比 8 条职业路径的薪酬与工时，查看 70 多家机构，还能模拟面试": ("Compare pay and hours across 8 career tracks, browse more than 70 firms, practise mock interviews", "8つのキャリアの報酬と労働時間を比較、70社以上を一覧、模擬面接も", "8개 커리어의 보상과 근무시간 비교, 70여 개 기관 정보, 모의 면접까지", "Comparez 8 carrières, parcourez plus de 70 établissements et entraînez-vous aux entretiens"),
     "职业方向": ("Career track", "キャリア", "커리어", "Filière"),
     "公司基本面": ("Fundamentals", "ファンダメンタルズ", "펀더멘털", "Fondamentaux"),
     "%lld 位分析师": ("%lld analysts", "アナリスト%lld人", "애널리스트 %lld명", "%lld analystes"),

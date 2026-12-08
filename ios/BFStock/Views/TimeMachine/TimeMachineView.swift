@@ -35,12 +35,14 @@ enum TMFmt {
         Theme.changeColor(v ?? 0, market: m)
     }
 
+    /// Each scenario's colour, used as text (the year, the market label). The light-theme shade is one step
+    /// darker: the bright amber and sky read at about 2:1 on a white card.
     static func tint(_ id: String) -> Color {
         switch id {
-        case "gfc_2008": return Color(r: 0xEF, g: 0x44, b: 0x44)
-        case "covid_2020": return Color(r: 0x8B, g: 0x5C, b: 0xF6)
-        case "ashare_2015": return Color(r: 0xF5, g: 0x9E, b: 0x0B)
-        case "rates_2022": return Color(r: 0x0E, g: 0xA5, b: 0xE9)
+        case "gfc_2008": return Color(light: Color(r: 0xDC, g: 0x26, b: 0x26), dark: Color(r: 0xF8, g: 0x71, b: 0x71))
+        case "covid_2020": return Color(light: Color(r: 0x7C, g: 0x3A, b: 0xED), dark: Color(r: 0xA7, g: 0x8B, b: 0xFA))
+        case "ashare_2015": return Color(light: Color(r: 0xB4, g: 0x53, b: 0x09), dark: Color(r: 0xF5, g: 0x9E, b: 0x0B))
+        case "rates_2022": return Color(light: Color(r: 0x03, g: 0x69, b: 0xA1), dark: Color(r: 0x38, g: 0xBD, b: 0xF8))
         default: return DS.accent
         }
     }

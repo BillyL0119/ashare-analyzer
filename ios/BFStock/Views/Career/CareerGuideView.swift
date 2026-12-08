@@ -10,7 +10,8 @@ struct CareerGuideView: View {
         Group {
             if vm.roles.isEmpty {
                 if let err = vm.error {
-                    VStack { ErrorRetryView(message: err) { Task { await vm.load() } }.padding(); Spacer() }
+                    ErrorRetryView(message: err) { Task { await vm.load() } }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView { SkeletonRows(rows: 5, trailingPill: false).card(padding: 0).padding(.horizontal, 16) }
                 }
@@ -86,9 +87,14 @@ struct CareerGuideView: View {
                     NavigationLink(destination: CareerRoleDetailView(role: role, meta: meta, guide: vm.guide)) {
                         HStack(spacing: 10) {
                             RoundedRectangle(cornerRadius: 2).fill(role.tint).frame(width: 8, height: 8)
-                            Text(role.displayTitle).font(.subheadline.weight(.semibold))
-                                .multilineTextAlignment(.leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(role.titleParts.main).font(.subheadline.weight(.semibold))
+                                if let sub = role.titleParts.sub {
+                                    Text(sub).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             Text(meta?.entryAllIn ?? "—").font(.subheadline.weight(.semibold)).monospacedDigit()
                                 .lineLimit(1).minimumScaleFactor(0.8)
                                 .frame(width: 104, alignment: .trailing)
@@ -120,9 +126,13 @@ struct CareerRoleDetailView: View {
             VStack(alignment: .leading, spacing: 20) {
                 VStack(alignment: .leading, spacing: 6) {
                     if let m = meta {
-                        Text(L("职业方向") + " · " + m.short.text)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(role.tint)
+                        // The track colour stays in the dot (as in the comparison list); as text it was unreadable
+                        // on a light page for the yellow, sky and orange tracks
+                        HStack(spacing: 6) {
+                            RoundedRectangle(cornerRadius: 2).fill(role.tint).frame(width: 8, height: 8)
+                            Text(L("职业方向") + " · " + m.short.text)
+                                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        }
                     }
                     Text(role.displayTitle).font(.system(.title2).weight(.semibold))
                     Text(role.displayTagline).font(.subheadline).foregroundStyle(.secondary)
@@ -130,19 +140,19 @@ struct CareerRoleDetailView: View {
                 }
 
                 if let m = meta {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        tile(L("入门总薪酬"), m.entryAllIn)
-                        tile(L("每周工时"), "\(m.hours)h")
-                        tile(L("招聘起点"), m.recruitStart.text)
-                        tile(L("最常见去向"), m.exits.items.first ?? "—")
+                    VStack(spacing: 0) {
+                        factRow((L("入门总薪酬"), m.entryAllIn), (L("每周工时"), "\(m.hours)h"))
+                        Rectangle().fill(DS.stroke).frame(height: 1)
+                        factRow((L("招聘起点"), m.recruitStart.text), (L("最常见去向"), m.exits.items.first ?? "—"))
                     }
+                    .card(padding: 0)
                 }
 
                 NavigationLink(destination: MockInterviewView(role: role)) {
                     Label(L("模拟面试"), systemImage: "person.wave.2.fill")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity).padding(.vertical, 12)
-                        .background(role.tint, in: RoundedRectangle(cornerRadius: DS.tileRadius, style: .continuous))
+                        .background(DS.accentFill, in: RoundedRectangle(cornerRadius: DS.tileRadius, style: .continuous))
                         .foregroundStyle(.white)
                 }
 
@@ -203,16 +213,25 @@ struct CareerRoleDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func tile(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    /// Two facts side by side with a hairline between them.
+    private func factRow(_ a: (String, String), _ b: (String, String)) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            fact(a.0, a.1)
+            Rectangle().fill(DS.stroke).frame(width: 1)
+            fact(b.0, b.1)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func fact(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.headline).monospacedDigit()
                 .lineLimit(2).minimumScaleFactor(0.75)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-        .padding(12)
-        .card(padding: 0)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(.horizontal, 14).padding(.vertical, 12)
     }
 
     private func payTable(_ m: TrackMeta) -> some View {
@@ -246,9 +265,9 @@ struct CareerRoleDetailView: View {
             ForEach(Array(m.timeline.enumerated()), id: \.offset) { i, step in
                 HStack(alignment: .top, spacing: 12) {
                     VStack(spacing: 0) {
-                        Text("\(i + 1)").font(.caption2.weight(.semibold)).foregroundStyle(role.tint)
+                        Text("\(i + 1)").font(.caption2.weight(.semibold)).foregroundStyle(DS.accent)
                             .frame(width: 22, height: 22)
-                            .background(role.tint.opacity(0.14), in: Circle())
+                            .background(DS.surfaceHi, in: Circle())
                         if i < m.timeline.count - 1 {
                             Rectangle().fill(DS.stroke).frame(width: 1).frame(maxHeight: .infinity)
                         }
@@ -285,7 +304,7 @@ struct CareerRoleDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, t in
                 HStack(alignment: .top, spacing: 8) {
-                    Circle().fill(role.tint).frame(width: 5, height: 5).padding(.top, 6)
+                    Circle().fill(DS.accent).frame(width: 5, height: 5).padding(.top, 6)
                     Text(t).font(.footnote).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -300,7 +319,7 @@ struct CareerRoleDetailView: View {
                 HStack(alignment: .top, spacing: 10) {
                     Text(parts.count > 1 ? parts[0] : "").font(.caption.weight(.semibold)).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.8)
-                        .foregroundStyle(role.tint).frame(width: 84, alignment: .leading)
+                        .foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
                     Text(parts.count > 1 ? parts.dropFirst().joined(separator: " — ") : line)
                         .font(.footnote).fixedSize(horizontal: false, vertical: true)
                 }
@@ -354,8 +373,9 @@ struct FirmDirectory: View {
                         chip(c.name, count: guide.firms.filter { $0.cat == c.key }.count, on: category == c.key) { category = c.key }
                     }
                 }
-                .padding(.horizontal, 1)
+                .padding(.horizontal, 16)
             }
+            .padding(.horizontal, -16)      // the chips scroll out to the screen edges, past the page margin
 
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)

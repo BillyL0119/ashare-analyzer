@@ -20510,31 +20510,31 @@
         }
       }
     },
-    "对比 8 条职业路径的薪酬与工时，查看 70 家机构，还能模拟面试": {
+    "对比 8 条职业路径的薪酬与工时，查看 70 多家机构，还能模拟面试": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compare pay and hours across 8 career tracks, browse 70 firms, practise mock interviews"
+            "value": "Compare pay and hours across 8 career tracks, browse more than 70 firms, practise mock interviews"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comparez 8 carrières, parcourez 70 établissements et entraînez-vous aux entretiens"
+            "value": "Comparez 8 carrières, parcourez plus de 70 établissements et entraînez-vous aux entretiens"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "8つのキャリアの報酬と労働時間を比較、70社を一覧、模擬面接も"
+            "value": "8つのキャリアの報酬と労働時間を比較、70社以上を一覧、模擬面接も"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "8개 커리어의 보상과 근무시간 비교, 70개 기관 정보, 모의 면접까지"
+            "value": "8개 커리어의 보상과 근무시간 비교, 70여 개 기관 정보, 모의 면접까지"
           }
         }
       }

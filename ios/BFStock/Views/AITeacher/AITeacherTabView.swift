@@ -178,7 +178,7 @@ struct AITeacherTabView: View {
                             .frame(width: 36, height: 36)
                             .background(vm.inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                 ? Color.secondary.opacity(0.3)
-                                : DS.accent)
+                                : DS.accentFill)
                             .clipShape(Circle())
                     }
                     .accessibilityLabel(L("发送"))

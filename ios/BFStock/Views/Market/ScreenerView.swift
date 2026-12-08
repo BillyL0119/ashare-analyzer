@@ -177,8 +177,9 @@ struct ScreenerView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 1)
+            .padding(.horizontal, 16)
         }
+        .padding(.horizontal, -16)      // the chips scroll out to the screen edges, past the page margin
     }
 
     private var searchField: some View {

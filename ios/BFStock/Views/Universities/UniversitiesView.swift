@@ -35,7 +35,10 @@ struct UniversitiesView: View {
         let ids = byId
         return (vm.ranking?.entries ?? []).filter { e in
             let r = Self.countryRegion[e.country] ?? "other"
-            let names = ([e.name, e.city, e.country] + e.schoolIds.compactMap { ids[$0]?.name }).joined(separator: " ").lowercased()
+            // Chinese names too, so 哈佛 finds Harvard here as it does in the other list
+            let profiles = e.schoolIds.compactMap { ids[$0] }
+            let names = ([e.name, e.city, e.country] + profiles.flatMap { [$0.name, $0.nameCn ?? "", $0.universityCn ?? ""] })
+                .joined(separator: " ").lowercased()
             return (region == "all" || r == region) && (q.isEmpty || names.contains(q))
         }
     }
@@ -87,8 +90,8 @@ struct UniversitiesView: View {
                 businessList
             } else if vm.all.isEmpty {
                 if let err = vm.error {
-                    ErrorRetryView(message: err) { Task { await vm.load() } }.padding()
-                    Spacer()
+                    ErrorRetryView(message: err) { Task { await vm.load() } }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView { SkeletonRows(rows: 6, trailingPill: true).card(padding: 0).padding(.horizontal, 16) }
                 }
@@ -169,7 +172,7 @@ private struct BusinessRankRow: View {
                 .foregroundStyle(entry.rankNum <= 10 ? DS.warn : DS.accent)
                 .frame(width: 40)
             VStack(alignment: .leading, spacing: 3) {
-                Text(profile?.name ?? entry.name)
+                Text(profile?.displayName ?? entry.name)       // the Chinese name for Chinese readers, as in the other list
                     .font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 Text(profile != nil ? "\(entry.name) · \(entry.city)" : "\(entry.city), \(entry.country)")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
