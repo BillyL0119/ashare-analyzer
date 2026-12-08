@@ -9,8 +9,9 @@ asks Binance for daily candles through services/desk_markets.py. A market that c
 file already has. When the US price cache is behind, the board would lose stocks (mostly companies that left the
 index): then nothing is written and the two counts are printed; --fewer-ok writes it anyway.
 
-The US board runs the nine rules on about 680 stocks 401 times (the real order of the days and 400 shuffled
-ones): a quarter of an hour or so on the server, with a line of progress now and then.
+The US board runs the nine rules on about 600 stocks 401 times (the real order of the days and 400 shuffled
+ones): about ten minutes on the server and about 700 MB of memory, with a line of progress now and then.
+Nothing starts it on a schedule: it is run by hand.
 
 The board can be built again whenever the prices are newer. The method and its numbers are fixed in the module
 (VERSION): building again never changes what is measured, and nothing is chosen from the result.

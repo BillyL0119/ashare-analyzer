@@ -155,7 +155,7 @@ const ZH = {
     '排在前面，多半是因为标的本身涨得多，不是因为规则挑对了日子：把“照规则做”和旁边的“买入持有”“运气基准”对着看。',
     '榜单是用来看清这一点的，不是用来挑规则的，也不说明以后会怎样。',
   ],
-  fixed: (m) => `规则和这些数字在 ${m.fixed} 定下，不会为了让结果好看而改动。运气基准在定稿之前改过一次：最初的做法是把每个策略的持仓安排整体挪到别的日期，它在没有任何规律的模拟行情上会偏向某一类规则，所以换成了现在的打乱顺序。依据是模拟行情上的检验，不是榜单上的结果；那时服务器上的正式榜单还没有生成，只在本机用少量行情试跑过。行情更新以后榜单会重新生成，方法不变。榜单只用来看：它不是候选的交易规则，不从里面挑规则，也不计入研究记录里的试验次数。`,
+  fixed: (m) => `规则和这些数字在 ${m.fixed} 定下，不会为了让结果好看而改动。运气基准在定稿之前改过一次：最初的做法是把每个策略的持仓安排整体挪到别的日期，它在没有任何规律的模拟行情上会偏向某一类规则，所以换成了现在的打乱顺序。依据是模拟行情上的检验，不是榜单上的结果；那时服务器上的正式榜单还没有生成，只在本机用少量行情试跑过。榜单不会自己更新：行情更新以后要手动重新生成一次，方法不变。榜单只用来看：它不是候选的交易规则，不从里面挑规则，也不计入研究记录里的试验次数。`,
 }
 
 const s = (n, single, many) => (n === 1 ? single : many)
@@ -276,7 +276,7 @@ const EN = {
     'An entry near the top is there mostly because its instrument went up, not because the rule picked the right dates: read “following the rule” beside “buying and holding” and the luck yardstick.',
     'The board is there to make that visible. It is not for choosing a rule and says nothing about what comes next.',
   ],
-  fixed: (m) => `The rules and these numbers were fixed on ${m.fixed} and are not changed to make a result look better. The luck yardstick was changed once before that: the first one moved each entry’s pattern of days as a whole to other dates, and on made-up markets with nothing to find it leaned towards one kind of rule, so it gave way to the shuffled days used now. The ground was that check on made-up markets, not a result of the board; the board on the server had not been built yet, only trial runs on a few local prices. The board is built again when prices are newer; the method stays. It is for looking at only: it is not a candidate trading rule, nothing is chosen from it, and it is not counted among the trials of the research record.`,
+  fixed: (m) => `The rules and these numbers were fixed on ${m.fixed} and are not changed to make a result look better. The luck yardstick was changed once before that: the first one moved each entry’s pattern of days as a whole to other dates, and on made-up markets with nothing to find it leaned towards one kind of rule, so it gave way to the shuffled days used now. The ground was that check on made-up markets, not a result of the board; the board on the server had not been built yet, only trial runs on a few local prices. The board does not update by itself: it is built again by hand when prices are newer, and the method stays. It is for looking at only: it is not a candidate trading rule, nothing is chosen from it, and it is not counted among the trials of the research record.`,
 }
 
 export const boardText = (zh) => (zh ? ZH : EN)
