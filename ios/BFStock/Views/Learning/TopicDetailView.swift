@@ -16,6 +16,7 @@ struct TopicDetailView: View {
                 ErrorRetryView(message: err) {
                     Task { await vm.load(exam: exam, topicID: topicID) }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let topic = vm.topic {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -45,7 +46,7 @@ struct TopicDetailView: View {
                     .padding(.bottom, 24)
                 }
             } else {
-                ProgressView(String(localized: "loading"))
+                ProgressView(L("loading"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

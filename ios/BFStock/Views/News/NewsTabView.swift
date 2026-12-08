@@ -35,8 +35,8 @@ struct NewsTabView: View {
     @ViewBuilder private var content: some View {
         if vm.items[feed] == nil {
             if let err = vm.error {
-                ErrorRetryView(message: err) { Task { await vm.load(feed, force: true) } }.padding()
-                Spacer()
+                ErrorRetryView(message: err) { Task { await vm.load(feed, force: true) } }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView { SkeletonRows(rows: 6, trailingPill: false).card(padding: 0).padding(.horizontal, 16) }
             }

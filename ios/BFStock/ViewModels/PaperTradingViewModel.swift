@@ -29,7 +29,7 @@ final class PaperTradingViewModel: ObservableObject {
             // Refusals (HTTP 4xx) carry the server's reason, which beats "the data couldn't be read"
             account = try await postTrade(path: "/paper/account", body: PaperAccountBody(deviceId: deviceID))
         } catch {
-            self.error = error.localizedDescription
+            self.error = APIError.text(for: error)
         }
     }
 
@@ -46,7 +46,7 @@ final class PaperTradingViewModel: ObservableObject {
         } catch let e as APIError {
             tradeError = e.errorDescription
         } catch {
-            tradeError = error.localizedDescription
+            tradeError = APIError.text(for: error)
         }
     }
 
@@ -63,7 +63,7 @@ final class PaperTradingViewModel: ObservableObject {
         } catch let e as APIError {
             tradeError = e.errorDescription
         } catch {
-            tradeError = error.localizedDescription
+            tradeError = APIError.text(for: error)
         }
     }
 
@@ -98,7 +98,7 @@ final class PaperTradingViewModel: ObservableObject {
         } catch let e as APIError {
             tradeError = e.errorDescription
         } catch {
-            tradeError = error.localizedDescription
+            tradeError = APIError.text(for: error)
         }
     }
 
@@ -112,7 +112,7 @@ final class PaperTradingViewModel: ObservableObject {
         } catch let e as APIError {
             tradeError = e.errorDescription
         } catch {
-            tradeError = error.localizedDescription
+            tradeError = APIError.text(for: error)
         }
     }
 
@@ -130,7 +130,7 @@ final class PaperTradingViewModel: ObservableObject {
         } catch let e as APIError {
             gameError = e.errorDescription
         } catch {
-            gameError = error.localizedDescription
+            gameError = APIError.text(for: error)
         }
     }
 
@@ -156,7 +156,7 @@ final class PaperTradingViewModel: ObservableObject {
         } catch let e as APIError {
             return e.errorDescription
         } catch {
-            return error.localizedDescription
+            return APIError.text(for: error)
         }
     }
 
@@ -170,7 +170,7 @@ final class PaperTradingViewModel: ObservableObject {
         } catch let e as APIError {
             gameError = e.errorDescription
         } catch {
-            gameError = error.localizedDescription
+            gameError = APIError.text(for: error)
         }
     }
 
@@ -192,7 +192,7 @@ final class PaperTradingViewModel: ObservableObject {
             let _: ResetReply = try await postTrade(path: "/paper/reset", body: PaperAccountBody(deviceId: deviceID))
             await loadAccount()
         } catch {
-            self.error = error.localizedDescription
+            self.error = APIError.text(for: error)
         }
     }
 

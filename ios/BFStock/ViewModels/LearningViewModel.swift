@@ -27,16 +27,7 @@ final class LearningViewModel: ObservableObject {
         isLoading = false
     }
 
-    private func errorMessage(_ error: Error) -> String {
-        if let api = error as? APIError {
-            switch api {
-            case .timeout: return String(localized: "error.timeout")
-            case .networkError: return String(localized: "error.network")
-            default: return String(localized: "error.decoding")
-            }
-        }
-        return error.localizedDescription
-    }
+    private func errorMessage(_ error: Error) -> String { APIError.text(for: error) }
 }
 
 @MainActor
@@ -57,16 +48,7 @@ final class TopicViewModel: ObservableObject {
         isLoading = false
     }
 
-    private func errorMessage(_ error: Error) -> String {
-        if let api = error as? APIError {
-            switch api {
-            case .timeout: return String(localized: "error.timeout")
-            case .networkError: return String(localized: "error.network")
-            default: return String(localized: "error.decoding")
-            }
-        }
-        return error.localizedDescription
-    }
+    private func errorMessage(_ error: Error) -> String { APIError.text(for: error) }
 }
 
 @MainActor

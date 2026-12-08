@@ -78,7 +78,7 @@ final class AITeacherViewModel: ObservableObject {
                 await MainActor.run { self.finishStream(at: assistantIndex, error: nil) }
             } catch {
                 await MainActor.run {
-                    self.finishStream(at: assistantIndex, error: error.localizedDescription)
+                    self.finishStream(at: assistantIndex, error: APIError.text(for: error))
                 }
             }
         }

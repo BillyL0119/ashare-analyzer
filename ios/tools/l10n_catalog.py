@@ -35,6 +35,7 @@ T = {
     "暂无结果": ("No results", "結果がありません", "결과 없음", "Aucun résultat"),
     # --- units
     "亿": ("B", "億", "억", "Md"),
+    "万亿": ("T", "兆", "조", "T"),
     "万": ("", "万", "만", ""),
     "股": (" sh", "株", "주", " act."),
     "手": (" lots", "ロット", "랏", " lots"),
@@ -45,6 +46,7 @@ T = {
     "120日": ("120D", "120日", "120일", "120 j"),
     "1年": ("1Y", "1年", "1년", "1 an"),
     "指标": ("Indicators", "指標", "지표", "Indicateurs"),
+    "均线": ("MA", "移動平均", "이동평균", "MM"),
     "超买:70": ("Overbought: 70", "買われすぎ:70", "과매수:70", "Surachat : 70"),
     "超卖:30": ("Oversold: 30", "売られすぎ:30", "과매도:30", "Survente : 30"),
     "开": ("O", "始", "시", "O"),
@@ -515,7 +517,7 @@ T = {
     "不用了": ("No thanks", "移さない", "괜찮아요", "Non merci"),
     "已转到你的账户": ("Moved to your account", "アカウントに移しました", "계정으로 옮겼습니다", "Transféré sur votre compte"),
     "组合体检": ("Check-up", "ポートフォリオ診断", "포트폴리오 점검", "Bilan du portefeuille"),
-    "搜索股票，查看走势或交易": ("Search a stock to see its chart or trade it", "銘柄を検索してチャートを見る・取引する", "종목을 검색해 차트를 보거나 거래하세요", "Cherchez une action pour voir son graphique ou la trader"),
+    "搜索股票，查看走势或交易": ("Search a stock to trade", "銘柄を検索して取引", "종목을 검색해 거래", "Rechercher une action"),
     "交易": ("Trade", "取引", "거래", "Trader"),
     "查看走势": ("View chart", "チャートを見る", "차트 보기", "Voir le graphique"),
     "刚刚": ("Just now", "たった今", "방금", "À l'instant"),
@@ -632,6 +634,11 @@ T = {
     "指数基金在 %@ 跌到最低点。": ("The index fund hit its lowest point on %@.", "インデックスは %@ に最安値をつけました。", "지수 펀드는 %@에 최저점을 찍었습니다.", "Le fonds indiciel a touché son point bas le %@."),
     "价格为当时真实的每日收盘价（美股：新浪财经；A股：腾讯财经），A股分红送转按除权日发放；美股未计入现金分红。新闻为有据可查的公开事件。仅供学习。": ("Prices are the real daily closes of the time (US: Sina Finance; China: Tencent). A-share dividends and bonus shares are paid on ex-dates; US cash dividends are not included. News items are documented public events. For learning only.", "価格は当時の実際の日次終値です（米国株：新浪財経、中国株：騰訊）。中国A株の配当・無償株は権利落ち日に反映し、米国株の現金配当は含みません。ニュースは記録の残る公開情報です。学習専用です。", "가격은 당시 실제 일별 종가입니다(미국: 시나 파이낸스, 중국: 텐센트). 중국 A주 배당·무상주는 권리락일에 반영하며 미국 주식 현금 배당은 포함하지 않습니다. 뉴스는 기록으로 확인되는 공개 사건입니다. 학습용입니다.", "Les cours sont les vraies clôtures quotidiennes de l'époque (US : Sina Finance ; Chine : Tencent). Les dividendes et actions gratuites des actions A sont versés à la date de détachement ; les dividendes en espèces US ne sont pas inclus. Les nouvelles sont des événements publics documentés. À but pédagogique."),
     "出错了，请稍后再试": ("Something went wrong, please try again", "エラーが発生しました。もう一度お試しください", "오류가 발생했습니다. 다시 시도해 주세요", "Une erreur est survenue, réessayez"),
+    # --- failed requests, one sentence each (APIError.text): the system's own wording comes in the phone's language
+    "没有网络连接，请检查网络后重试": ("No internet connection. Check your network and retry.", "インターネットに接続されていません。接続を確認してもう一度お試しください。", "인터넷에 연결되어 있지 않습니다. 연결을 확인하고 다시 시도하세요.", "Pas de connexion Internet. Vérifiez le réseau et réessayez."),
+    "连接不上服务器，请稍后再试": ("Could not reach the server. Please try again later.", "サーバーに接続できません。しばらくしてからもう一度お試しください。", "서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.", "Impossible de joindre le serveur. Réessayez plus tard."),
+    "服务器暂时出错，请稍后再试": ("The server had a problem. Please try again later.", "サーバーで問題が発生しました。しばらくしてからもう一度お試しください。", "서버에 문제가 발생했습니다. 잠시 후 다시 시도하세요.", "Le serveur a rencontré un problème. Réessayez plus tard."),
+    "请求太频繁，请稍后再试": ("Too many requests. Please wait a moment and retry.", "リクエストが多すぎます。少し待ってからもう一度お試しください。", "요청이 너무 많습니다. 잠시 후 다시 시도하세요.", "Trop de requêtes. Patientez un instant puis réessayez."),
     # --- classroom mode (student side)
     "班级": ("Classes", "クラス", "클래스", "Classes"),
     "加入老师的班级：作业根据你在 App 里的练习自动完成": ("Join your teacher's class: assignments complete themselves as you practise in the app", "先生のクラスに参加：アプリで練習すると課題が自動で完了します", "선생님 클래스에 참여하세요: 앱에서 연습하면 과제가 자동으로 완료됩니다", "Rejoignez la classe de votre enseignant : les devoirs se valident tout seuls quand vous vous entraînez dans l'app"),

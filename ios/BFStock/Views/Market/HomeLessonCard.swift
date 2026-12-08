@@ -38,12 +38,17 @@ struct HomeLessonCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.headline)
                 Spacer()
-                if let day = lesson.asOf { Text(day).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+                // the day the price belongs to (the server dates the answer by the quote, not by the last full session)
+                if let day = lesson.asOf {
+                    Text(QuoteFormat.date(day, withYear: false)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                }
             }
             if market == .jp {
+                // a note, not a link: it wears the secondary ink, not the accent
                 Text(L("日股行情约延迟 20 分钟（免费数据源的交易所规定）"))
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(DS.accent)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -64,7 +69,7 @@ struct HomeLessonCard: View {
                         ForEach(movers) { m in
                             NavigationLink(destination: StockDetailView(code: m.symbol, name: m.displayName, market: market)) {
                                 HStack(spacing: 6) {
-                                    Text(m.symbol).font(.system(.caption, design: .monospaced).weight(.semibold))
+                                    moverLabel(m)
                                     Text(m.pct.map { Formatters.changePct($0) } ?? "--")
                                         .font(.caption.weight(.semibold)).monospacedDigit()
                                         .foregroundStyle(m.pct.map { Theme.changeColor($0, market: market) } ?? .secondary)
@@ -81,17 +86,34 @@ struct HomeLessonCard: View {
         .card()
     }
 
+    /// US tickers are how people know the companies. A-share, Hong Kong and Tokyo codes are numbers nobody
+    /// reads ("002456"), so those chips carry the company's name instead.
+    @ViewBuilder
+    private func moverLabel(_ m: LessonStock) -> some View {
+        if market == .us {
+            Text(m.symbol).font(.system(.caption, design: .monospaced).weight(.semibold))
+        } else {
+            Text(m.displayName).font(.caption.weight(.medium)).lineLimit(1).frame(maxWidth: 150)
+        }
+    }
+
+    /// A plain line that ends on a dot, as on the website: no fill under it.
     private func chart(_ points: [LessonPoint], color: Color) -> some View {
         let values = points.map(\.close)
         let lo = values.min() ?? 0, hi = values.max() ?? 1
         let pad = max((hi - lo) * 0.08, 0.0001)
+        let last = points.count - 1
         return Chart(Array(points.enumerated()), id: \.element.id) { i, p in
-            AreaMark(x: .value("i", i), yStart: .value("lo", lo - pad), yEnd: .value("close", p.close))
-                .foregroundStyle(LinearGradient(colors: [color.opacity(0.22), color.opacity(0)], startPoint: .top, endPoint: .bottom))
             LineMark(x: .value("i", i), y: .value("close", p.close))
                 .foregroundStyle(color)
                 .lineStyle(StrokeStyle(lineWidth: 1.8, lineJoin: .round))
+            if i == last {
+                PointMark(x: .value("i", i), y: .value("close", p.close))
+                    .foregroundStyle(color)
+                    .symbolSize(36)
+            }
         }
+        .chartXScale(domain: 0...max(last + 1, 1))                      // room for the dot at the right edge
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartYScale(domain: (lo - pad)...(hi + pad))

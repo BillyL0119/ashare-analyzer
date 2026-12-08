@@ -17,57 +17,36 @@ struct MarketTabView: View {
         Binding(get: { Market(rawValue: modeRaw) ?? .us }, set: { modeRaw = $0.rawValue })
     }
 
+    /// Nothing could be loaded and nothing is saved from an earlier visit (a first launch without a connection):
+    /// the tab says so once. Every card used to print the same message with its own retry button, under a
+    /// quote placeholder that never stopped shimmering.
+    private var pageError: String? {
+        guard vm.sentiment == nil, let err = vm.sentimentError else { return nil }
+        switch mode.wrappedValue {
+        case .us: return vm.usOverview == nil && vm.usError != nil ? err : nil
+        case .cn: return vm.overview == nil && vm.overviewError != nil ? err : nil
+        default:  return lessons.failed.contains(mode.wrappedValue.rawValue) ? err : nil
+        }
+    }
+
+    private func reload() async {
+        await vm.loadAll()
+        await lessons.load(mode.wrappedValue)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 26) {
-                    QuoteOfDayCard()
-                    HStack {
-                        MarketSegmentControl(selection: mode, order: [.us, .cn, .hk, .jp])
-                        Spacer()
-                    }
-                    HomeLessonCard(store: lessons, market: mode.wrappedValue)
-                    if mode.wrappedValue == .hk || mode.wrappedValue == .jp {
-                        IntlHotSection(store: lessons, market: mode.wrappedValue)
-                        WatchlistSection()
-                        GlobalMarketSection(
-                            sentiment: vm.sentiment,
-                            isLoading: vm.isLoadingSentiment,
-                            error: vm.sentimentError,
-                            onRetry: { Task { await vm.loadSentiment() } }
-                        )
-                    } else if mode.wrappedValue == .us {
-                        USMarketSection(
-                            overview: vm.usOverview,
-                            earnings: vm.earnings,
-                            afterOverview: AnyView(VStack(spacing: 26) { ScreenerEntryCard(); WatchlistSection(); MarketHeatmapSection(market: .us); MacroEventsSection() }),
-                            isLoading: vm.isLoadingUS,
-                            error: vm.usError,
-                            onRetry: { Task { await vm.loadUSOverview() } }
-                        )
-                        GlobalMarketSection(
-                            sentiment: vm.sentiment,
-                            isLoading: vm.isLoadingSentiment,
-                            error: vm.sentimentError,
-                            onRetry: { Task { await vm.loadSentiment() } }
-                        )
+                    if let err = pageError {
+                        HStack {
+                            MarketSegmentControl(selection: mode, order: [.us, .cn, .hk, .jp])
+                            Spacer()
+                        }
+                        ErrorRetryView(message: err) { Task { await reload() } }
+                            .padding(.top, 96)
                     } else {
-                        overviewSection
-                        WatchlistSection()
-                        MarketHeatmapSection(market: .cn)
-                        GlobalMarketSection(
-                            sentiment: vm.sentiment,
-                            isLoading: vm.isLoadingSentiment,
-                            error: vm.sentimentError,
-                            onRetry: { Task { await vm.loadSentiment() } }
-                        )
-                        SectorListSection(
-                            sectors: vm.sectors,
-                            isLoading: vm.isLoadingSectors,
-                            error: vm.sectorsError,
-                            onRetry: { Task { await vm.loadSectors() } }
-                        )
-                        hotSection
+                        sections
                     }
                 }
                 .padding(.horizontal, 16)
@@ -97,10 +76,7 @@ struct MarketTabView: View {
             .overlay(searchOverlay)
             .task { await vm.loadAll() }
             .task(id: modeRaw) { await lessons.load(mode.wrappedValue) }
-            .refreshable {
-                await vm.loadAll()
-                await lessons.load(mode.wrappedValue)
-            }
+            .refreshable { await reload() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { showAbout = true } label: {
@@ -134,6 +110,58 @@ struct MarketTabView: View {
                     .padding(.vertical, 4)
                     .background(.bar)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var sections: some View {
+        QuoteOfDayCard()
+        HStack {
+            MarketSegmentControl(selection: mode, order: [.us, .cn, .hk, .jp])
+            Spacer()
+        }
+        HomeLessonCard(store: lessons, market: mode.wrappedValue)
+        if mode.wrappedValue == .hk || mode.wrappedValue == .jp {
+            IntlHotSection(store: lessons, market: mode.wrappedValue)
+            WatchlistSection()
+            GlobalMarketSection(
+                sentiment: vm.sentiment,
+                isLoading: vm.isLoadingSentiment,
+                error: vm.sentimentError,
+                onRetry: { Task { await vm.loadSentiment() } }
+            )
+        } else if mode.wrappedValue == .us {
+            USMarketSection(
+                overview: vm.usOverview,
+                earnings: vm.earnings,
+                afterOverview: AnyView(VStack(spacing: 26) { ScreenerEntryCard(); WatchlistSection(); MarketHeatmapSection(market: .us); MacroEventsSection() }),
+                isLoading: vm.isLoadingUS,
+                error: vm.usError,
+                onRetry: { Task { await vm.loadUSOverview() } }
+            )
+            GlobalMarketSection(
+                sentiment: vm.sentiment,
+                isLoading: vm.isLoadingSentiment,
+                error: vm.sentimentError,
+                onRetry: { Task { await vm.loadSentiment() } }
+            )
+        } else {
+            overviewSection
+            WatchlistSection()
+            MarketHeatmapSection(market: .cn)
+            GlobalMarketSection(
+                sentiment: vm.sentiment,
+                isLoading: vm.isLoadingSentiment,
+                error: vm.sentimentError,
+                onRetry: { Task { await vm.loadSentiment() } }
+            )
+            SectorListSection(
+                sectors: vm.sectors,
+                isLoading: vm.isLoadingSectors,
+                error: vm.sectorsError,
+                onRetry: { Task { await vm.loadSectors() } }
+            )
+            hotSection
         }
     }
 
@@ -229,7 +257,7 @@ struct MarketTabView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if vm.isSearching {
-                        ProgressView(String(localized: "loading"))
+                        ProgressView(L("loading"))
                             .frame(maxWidth: .infinity, minHeight: 80)
                     } else if let err = vm.searchError {
                         Text(err).foregroundStyle(.secondary).font(.subheadline).padding()
@@ -279,14 +307,16 @@ struct MarketTabView: View {
 /// The quote marks carry the accent; everything around the quote stays in the interface font.
 struct QuoteOfDayCard: View {
     @State private var quote: DailyQuote? = APIClient.shared.cached("/quotes/today")
+    @State private var failed = false
     @ObservedObject private var brush = BrushFont.shared
 
     var body: some View {
         Group {
             if let q = quote, let text = quoteText(q) {
                 card(q, text: text)
-            } else {
-                // Keeps the tab from jumping when the quote arrives on a first launch
+            } else if !failed {
+                // Keeps the tab from jumping when the quote arrives on a first launch. Gone once the request has
+                // failed: a placeholder that shimmers for ever promises something that is not coming
                 VStack(alignment: .leading, spacing: 12) {
                     SkeletonBar(width: 110, height: 11)
                     SkeletonBar(height: 16)
@@ -297,8 +327,11 @@ struct QuoteOfDayCard: View {
             }
         }
         .task {
-            if let fresh: DailyQuote = try? await APIClient.shared.get("/quotes/today", persist: true) {
+            do {
+                let fresh: DailyQuote = try await APIClient.shared.get("/quotes/today", persist: true)
                 quote = fresh
+            } catch {
+                if quote == nil, !Task.isCancelled { failed = true }
             }
         }
     }
@@ -332,16 +365,15 @@ struct QuoteOfDayCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .environment(\.locale, Locale(identifier: chinese ? "zh-Hans" : "en"))
             if let author {
-                HStack(spacing: 10) {
-                    Text(initials(q.author ?? author))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 32, height: 32)
-                        .background(DS.surfaceHi, in: Circle())
-                        .overlay(Circle().strokeBorder(DS.stroke))
-                        .accessibilityHidden(true)
+                HStack(spacing: 12) {
+                    if let slug = q.portrait { PortraitMedal(slug: slug) }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(author).font(.subheadline.weight(.medium))
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(author).font(.subheadline.weight(.medium))
+                            if let m = q.memorial, let born = m.born, let died = m.died {
+                                Text(verbatim: "\(born)–\(died)").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            }
+                        }
                         if let role { Text(role).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
@@ -370,9 +402,32 @@ struct QuoteOfDayCard: View {
         return open + AttributedString(text) + close
     }
 
-    private func initials(_ name: String) -> String {
-        let letters = name.split(separator: " ").compactMap(\.first).prefix(2)
-        return letters.isEmpty ? String(name.prefix(1)) : String(letters).uppercased()
+}
+
+/// The quoted person's ink portrait in a round medal: a white disc with a thin gold rim, as on the website.
+/// The disc stays white in the dark theme (the drawing is ink on white). When there is no portrait, or the
+/// picture cannot be loaded, nothing stands in for it: the name is enough, and initials in a circle say nothing.
+private struct PortraitMedal: View {
+    let slug: String
+    private let size: CGFloat = 44
+    private static let gold = Color(r: 0xC9, g: 0xA2, b: 0x4D)
+
+    var body: some View {
+        AsyncImage(url: URL(string: "https://bestfriendstock.com/img/portraits/\(slug).webp")) { phase in
+            switch phase {
+            case .success(let image):
+                image.resizable().scaledToFill()
+                    .frame(width: size, height: size)
+                    .background(Color.white)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(Self.gold, lineWidth: 1))
+            case .failure:
+                EmptyView()
+            default:
+                Circle().fill(DS.surfaceHi).frame(width: size, height: size)     // holds the place while it loads
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

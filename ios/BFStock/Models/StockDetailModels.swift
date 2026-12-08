@@ -141,7 +141,7 @@ enum Indicator: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .none: return L("指标")
+        case .none: return L("均线")          // the moving averages alone, no pane under the chart
         case .macd: return "MACD"
         case .rsi:  return "RSI"
         case .boll: return "BOLL"

@@ -98,7 +98,7 @@ final class GovernorViewModel: ObservableObject {
     /// The server's own wording for refused actions (HTTP 400 `detail`), otherwise a generic line.
     private func message(_ error: Error) -> String {
         if let m = error as? ServerMessage { return m.text }
-        if let e = error as? URLError, e.code == .timedOut { return String(localized: "error.timeout") }
+        if error is URLError { return APIError.text(for: error) }      // offline, timed out, server unreachable
         return L("gv.err")
     }
 

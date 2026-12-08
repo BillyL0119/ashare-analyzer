@@ -160,16 +160,7 @@ final class MarketViewModel: ObservableObject {
         do { return .success(try await op()) } catch { return .failure(error) }
     }
 
-    private func errorMessage(_ error: Error) -> String {
-        if let api = error as? APIError {
-            switch api {
-            case .timeout: return String(localized: "error.timeout")
-            case .networkError: return String(localized: "error.network")
-            default: return String(localized: "error.decoding")
-            }
-        }
-        return error.localizedDescription
-    }
+    private func errorMessage(_ error: Error) -> String { APIError.text(for: error) }
 }
 
 struct SearchHistoryItem: Codable, Identifiable, Equatable {

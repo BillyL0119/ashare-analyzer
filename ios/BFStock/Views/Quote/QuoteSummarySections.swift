@@ -33,6 +33,28 @@ private enum SummaryTime {
         return f.string(from: Date(timeIntervalSince1970: ms / 1000))
     }
 
+    /// The time of day in New York for an axis label: "9:30", "2:00" where the language keeps a 12-hour clock
+    /// (no AM / PM: the session runs 9:30 to 4:00, and "9:30 AM  11:00 AM  12:30 PM" ran into each other
+    /// and pushed the last label off the chart), "09:30", "14:00" where it keeps a 24-hour one.
+    static func clock(_ ms: Double) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        let key = "clock|" + Lang.code
+        let f: DateFormatter
+        if let c = cache[key] {
+            f = c
+        } else {
+            let twelve = (DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: Lang.locale) ?? "").contains("a")
+            let n = DateFormatter()
+            n.locale = Locale(identifier: "en_US_POSIX")
+            n.timeZone = et
+            n.dateFormat = twelve ? "h:mm" : "HH:mm"
+            cache[key] = n
+            f = n
+        }
+        return f.string(from: Date(timeIntervalSince1970: ms / 1000))
+    }
+
     /// "2026-11-18" in New York
     static func dayKey(_ ms: Double) -> String {
         lock.lock()
@@ -163,7 +185,7 @@ private struct SummaryChartData {
     }
 
     func label(_ x: Double) -> String {
-        if timeAxis { return SummaryTime.format(x, "jmm") }
+        if timeAxis { return SummaryTime.clock(x) }
         return tickLabels[x] ?? ""
     }
 
@@ -512,6 +534,7 @@ private struct SummaryChartView: View {
         }
         .font(.caption)
         .lineLimit(1)
+        .minimumScaleFactor(0.8)          // the English and French hints are a few letters wider than a phone
         .frame(height: 16)
     }
 

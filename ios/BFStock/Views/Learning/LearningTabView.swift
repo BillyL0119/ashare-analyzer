@@ -17,24 +17,21 @@ struct LearningTabView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if !vm.curricula.isEmpty {
-                    examPicker
-                        .padding(.vertical, 10)
+            // The list is the screen's own scroll view, so the large title folds away as it scrolls. With the
+            // course chips stacked above it in a VStack the title never folded, and title plus chips kept more
+            // than a third of the screen. The chips are now the list's pinned header and stay in reach.
+            // (A top safeAreaInset also pins them, but on iOS 27 the large title is then not drawn at all.)
+            Group {
+                if vm.isLoading && vm.curricula.isEmpty {
+                    ProgressView(L("loading"))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let err = vm.error, vm.curricula.isEmpty {
+                    ErrorRetryView(message: err) { Task { await vm.load() } }
+                } else if let curriculum = vm.selected {
+                    curriculumList(curriculum)
                 }
-
-                Group {
-                    if vm.isLoading && vm.curricula.isEmpty {
-                        ProgressView(String(localized: "loading"))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    } else if let err = vm.error, vm.curricula.isEmpty {
-                        ErrorRetryView(message: err) { Task { await vm.load() } }
-                    } else if let curriculum = vm.selected {
-                        curriculumList(curriculum)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(DS.bg.ignoresSafeArea())
             .navigationTitle("tab.learning")
         }
@@ -74,7 +71,10 @@ struct LearningTabView: View {
     @ViewBuilder
     private func curriculumList(_ curriculum: Curriculum) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 22) {
+            // The course chips are the list's pinned header: they stay under the bar while the list scrolls
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+              Section {
+                LazyVStack(alignment: .leading, spacing: 22) {
                 DailyKnowledgeCard()
                 VStack(spacing: 10) {
                     featureLink(icon: "chart.xyaxis.line", title: DL("title"), subtitle: DL("cardApp")) { DiagramLabView() }
@@ -136,9 +136,16 @@ struct LearningTabView: View {
                     .overlay(RoundedRectangle(cornerRadius: DS.tileRadius + 2, style: .continuous).strokeBorder(DS.stroke))
                 }
                 .buttonStyle(.plain)
+                }
+                .padding(.top, 4)
+              } header: {
+                examPicker
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, -16)          // the chips scroll edge to edge, past the list's side margin
+                    .background(DS.bg)
+              }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 4)
             .padding(.bottom, 24)
         }
     }

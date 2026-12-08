@@ -11,6 +11,8 @@ struct StockDetailView: View {
     @StateObject private var paper = PaperTradingViewModel()
     @State private var showPaperTrade = false
     @State private var paperMessage: String?
+    /// The big price at the top has scrolled under the bar: the bar then carries the price in its place
+    @State private var priceOffscreen = false
     #if DEBUG
     @State private var debugQuoteScreen: String?
     #endif
@@ -22,64 +24,56 @@ struct StockDetailView: View {
         _vm = StateObject(wrappedValue: StockDetailViewModel(code: code, market: market))
     }
 
+    private static let scrollSpace = "stockScroll"
+
+    /// Sets `past` while a scroll view is scrolled further than `points` from its top (iOS 18 and later)
+    private struct ScrolledPast: ViewModifier {
+        let points: CGFloat
+        @Binding var past: Bool
+
+        func body(content: Content) -> some View {
+            if #available(iOS 18.0, *) {
+                content.onScrollGeometryChange(for: Bool.self) { geo in
+                    geo.contentOffset.y + geo.contentInsets.top > points
+                } action: { _, now in
+                    past = now
+                }
+            } else {
+                content
+            }
+        }
+    }
+
+    /// Lower edge of the big price, measured from the top of the scroll view
+    private struct PriceBottomKey: PreferenceKey {
+        static let defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+    }
+
+    /// Neither the quote nor the chart could be loaded (offline, server unreachable): the page says so once.
+    /// Each card used to print the same message with its own retry button, one under the other.
+    private var pageError: String? {
+        guard vm.quote == nil, vm.candles.isEmpty, vm.chartError != nil else { return nil }
+        return vm.quoteError
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                quoteHeader
-                    .padding(.horizontal, 4)
-
-                if market == .us {
-                    // The website's Summary tab: status line, range chart, key statistics, performance vs the
-                    // S&P 500, analysts, peers, profile, and links to Statistics / Historical data / Holders / Analysts
-                    QuoteSummarySections(code: code)
-                } else if let q = vm.quote, market != .cn || q.marketCap != nil {
-                    keyStats(q)
-                }
-
-                VStack(alignment: .leading, spacing: 0) {
-                    periodPicker
-                    indicatorPicker
-                        .padding(.top, 8)
-
-                    chartSection
-                        .padding(.top, 12)
-                    volumeSection
-                    subIndicatorSection
-
-                    indicatorLegend
-                        .padding(.top, 10)
-                }
-                .card(padding: 12)
-
-                if let q = vm.quote, market != .us {    // US: the key statistics above already show these
-                    quoteGrid(q)
-                }
-
-                if market == .us {
-                    FundamentalsSection(symbol: code, price: vm.quote?.price, pe: vm.quote?.peRatio)
-                }
-
-                // Hong Kong / Japan: the score, simulation, peer and news services cover US and A-shares
-                if !market.isHKJP {
-                    MonteCarloSection(code: code, market: market)
-
-                    StockScoreSection(symbol: code)
-
-                    SimilarStocksSection(code: code, market: market)
-
-                    StockNewsSection(
-                        items: vm.newsItems,
-                        overall: vm.newsOverall,
-                        isLoading: vm.isLoadingNews,
-                        error: vm.newsError,
-                        onRetry: { Task { await vm.loadNews() } }
-                    )
-                }
+            if let err = pageError {
+                ErrorRetryView(message: err) { Task { await vm.loadAll() } }
+                    .containerRelativeFrame(.vertical) { height, _ in height * 0.75 }
+            } else {
+                pageContent
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
         }
+        .coordinateSpace(name: Self.scrollSpace)
+        .onPreferenceChange(PriceBottomKey.self) { bottom in
+            // iOS 17: the price's lower edge is above the scroll view's top. (On iOS 27 this value is not
+            // refreshed while the page scrolls, so later systems are told by the scroll view itself, below.)
+            let hidden = bottom < 0
+            if hidden != priceOffscreen { priceOffscreen = hidden }
+        }
+        .modifier(ScrolledPast(points: 72, past: $priceOffscreen))    // 72: the big price's lower edge in the page
         .background(DS.bg.ignoresSafeArea())
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
@@ -89,7 +83,9 @@ struct StockDetailView: View {
                     Text(name)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                    if let q = vm.quote {
+                    // Only once the big price is out of sight: at the top of the page the same number stood
+                    // twice, a few points apart
+                    if let q = vm.quote, priceOffscreen {
                         HStack(spacing: 5) {
                             Text(Formatters.price(q.price))
                             Text(Formatters.changePct(q.pctChange))
@@ -97,8 +93,10 @@ struct StockDetailView: View {
                         .font(.system(.caption2).weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(Theme.changeColor(q.pctChange, market: market))
+                        .transition(.opacity)
                     }
                 }
+                .animation(.easeOut(duration: 0.15), value: priceOffscreen)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 let watched = watchlist.isWatched(code: code, market: market)
@@ -156,6 +154,64 @@ struct StockDetailView: View {
         }
     }
 
+    private var pageContent: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            quoteHeader
+                .padding(.horizontal, 4)
+
+            if market == .us {
+                // The website's Summary tab: status line, range chart, key statistics, performance vs the
+                // S&P 500, analysts, peers, profile, and links to Statistics / Historical data / Holders / Analysts
+                QuoteSummarySections(code: code)
+            } else if let q = vm.quote, market != .cn || q.marketCap != nil {
+                keyStats(q)
+            }
+
+            VStack(alignment: .leading, spacing: 0) {
+                periodPicker
+                indicatorPicker
+                    .padding(.top, 8)
+
+                chartSection
+                    .padding(.top, 12)
+                volumeSection
+                subIndicatorSection
+
+                indicatorLegend
+                    .padding(.top, 10)
+            }
+            .card(padding: 12)
+
+            if let q = vm.quote, market != .us {    // US: the key statistics above already show these
+                quoteGrid(q)
+            }
+
+            if market == .us {
+                FundamentalsSection(symbol: code, price: vm.quote?.price, pe: vm.quote?.peRatio)
+            }
+
+            // Hong Kong / Japan: the score, simulation, peer and news services cover US and A-shares
+            if !market.isHKJP {
+                MonteCarloSection(code: code, market: market)
+
+                StockScoreSection(symbol: code)
+
+                SimilarStocksSection(code: code, market: market)
+
+                StockNewsSection(
+                    items: vm.newsItems,
+                    overall: vm.newsOverall,
+                    isLoading: vm.isLoadingNews,
+                    error: vm.newsError,
+                    onRetry: { Task { await vm.loadNews() } }
+                )
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 24)
+    }
+
     // MARK: - Quote Header
 
     private var quoteHeader: some View {
@@ -174,6 +230,9 @@ struct StockDetailView: View {
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
                         .foregroundStyle(.primary)   // as on the website: the price in text colour, the change carries the colour
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: PriceBottomKey.self, value: g.frame(in: .named(Self.scrollSpace)).maxY)
+                        })
 
                     VStack(alignment: .leading, spacing: 4) {
                         PctPill(pct: q.pctChange, market: market, minWidth: 0)
@@ -188,8 +247,9 @@ struct StockDetailView: View {
                 if market == .jp {
                     // Measured 2026-11-26: Japanese quotes are exchange-delayed at the source (same note as the website)
                     Text(L("日股行情约延迟 20 分钟（免费数据源的交易所规定）"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(DS.accent)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)                 // a note, not a link
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 8) {
                     Text(q.name)
@@ -333,50 +393,55 @@ struct StockDetailView: View {
     }
 
     private var maLegend: some View {
-        HStack(spacing: 16) {
-            maItem("MA5",  color: DS.ma5, values: vm.ma5)
-            maItem("MA10", color: DS.ma10, values: vm.ma10)
-            maItem("MA20", color: DS.ma20, values: vm.ma20)
-        }
-        .font(.caption)
+        legendRow([LegendItem(label: "MA5", color: DS.ma5, values: vm.ma5),
+                   LegendItem(label: "MA10", color: DS.ma10, values: vm.ma10),
+                   LegendItem(label: "MA20", color: DS.ma20, values: vm.ma20)])
     }
 
     private var bollLegend: some View {
         let b = vm.bollTuple
-        return HStack(spacing: 16) {
-            bollItem("UP",  color: DS.boll.opacity(0.9), values: b.upper)
-            bollItem("MID", color: DS.boll.opacity(0.55), values: b.middle)
-            bollItem("DN",  color: DS.boll.opacity(0.9), values: b.lower)
+        return legendRow([LegendItem(label: "UP", color: DS.boll.opacity(0.9), values: b.upper),
+                          LegendItem(label: "MID", color: DS.boll.opacity(0.55), values: b.middle),
+                          LegendItem(label: "DN", color: DS.boll.opacity(0.9), values: b.lower)])
+    }
+
+    private struct LegendItem: Identifiable {
+        let label: String
+        let color: Color
+        let values: [Double?]
+        var id: String { label }
+        var last: Double? { values.last(where: { $0 != nil }) ?? nil }
+    }
+
+    /// The legend on one line, in the widest form that fits: full, tighter, then without the colour bars (the
+    /// label wears the colour instead). A four-figure price used to wrap inside the number ("1,487.7" / "4").
+    private func legendRow(_ items: [LegendItem]) -> some View {
+        ViewThatFits(in: .horizontal) {
+            legendLine(items, spacing: 16, bar: 16)
+            legendLine(items, spacing: 10, bar: 8)
+            legendLine(items, spacing: 10, bar: 0)
+            legendLine(items, spacing: 8, bar: 0, fixed: false)       // nothing fits: shrink the type, never wrap
         }
         .font(.caption)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func maItem(_ label: String, color: Color, values: [Double?]) -> some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 1)
-                .fill(color)
-                .frame(width: 16, height: 2)
-            Text(label)
-                .foregroundStyle(.secondary)
-            if let v = values.last(where: { $0 != nil }), let val = v {
-                Text(Formatters.price(val))
-                    .foregroundStyle(color)
-                    .monospacedDigit()
-            }
-        }
-    }
-
-    private func bollItem(_ label: String, color: Color, values: [Double?]) -> some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 1)
-                .fill(color)
-                .frame(width: 16, height: 2)
-            Text(label)
-                .foregroundStyle(.secondary)
-            if let v = values.last(where: { $0 != nil }), let val = v {
-                Text(Formatters.price(val))
-                    .foregroundStyle(color)
-                    .monospacedDigit()
+    private func legendLine(_ items: [LegendItem], spacing: CGFloat, bar: CGFloat, fixed: Bool = true) -> some View {
+        HStack(spacing: spacing) {
+            ForEach(items) { item in
+                HStack(spacing: 4) {
+                    if bar > 0 {
+                        RoundedRectangle(cornerRadius: 1).fill(item.color).frame(width: bar, height: 2)
+                    }
+                    Text(item.label)
+                        .foregroundStyle(bar > 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(item.color))
+                    if let v = item.last {
+                        Text(Formatters.price(v)).foregroundStyle(item.color).monospacedDigit()
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(fixed ? 1 : 0.6)
+                .fixedSize(horizontal: fixed, vertical: false)
             }
         }
     }
@@ -413,13 +478,9 @@ struct StockDetailView: View {
 
     // MARK: - Quote Grid
 
-    /// Large amounts in the market's currency: $2.13T, HK$7.71B, ¥34.46T
+    /// Large amounts in the market's currency: $2.13T, HK$7.71B, ¥34.46T (¥34.46万亿 for readers who count in 万 and 亿)
     private func usd(_ v: Double) -> String {
-        guard v > 0 else { return "--" }
-        let c = market.currencySymbol
-        if v >= 1e12 { return c + String(format: "%.2fT", v / 1e12) }
-        if v >= 1e9 { return c + String(format: "%.2fB", v / 1e9) }
-        return c + String(format: "%.1fM", v / 1e6)
+        Formatters.money(v, symbol: market.currencySymbol)
     }
 
     private func keyStats(_ q: RealtimeQuote) -> some View {
@@ -427,7 +488,7 @@ struct StockDetailView: View {
         // A-shares: turnover is already in the grid below, so P/B takes its place
         let cap = q.marketCap ?? 0
         let items: [(String, String)] = market == .cn ? [
-            (L("总市值"), cap > 0 && Lang.usesMyriad ? Formatters.cnyAmount(cap) : usd(cap)),
+            (L("总市值"), usd(cap)),
             (L("市盈率"), ratio(q.peTtm, 1)),
             (L("市净率"), ratio(q.pb, 2)),
         ] : [

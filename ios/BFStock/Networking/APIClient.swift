@@ -8,19 +8,56 @@ enum APIError: Error, LocalizedError {
     case decodingError(Error)
     case timeout
 
-    var errorDescription: String? {
-        switch self {
-        case .networkError(let e):
-            return "\(String(localized: "error.network"))：\(e.localizedDescription)"
-        case .httpError(let code, let msg):
-            return "HTTP \(code)：\(msg.isEmpty ? "服务器错误" : msg)"
-        case .decodingError(let e):
-            return "\(String(localized: "error.decoding"))：\(e.localizedDescription)"
-        case .timeout:
-            return String(localized: "error.timeout")
+    var errorDescription: String? { APIError.text(for: self) }
+
+    /// One sentence for a failed request, in the language the app is set to. The system's own description comes
+    /// in the phone's language ("The Internet connection appears to be offline." inside a Chinese screen) and
+    /// used to be shown as is. A refusal (HTTP 4xx) keeps the server's reason, which says what to change.
+    static func text(for error: Error) -> String {
+        if let api = error as? APIError {
+            switch api {
+            case .timeout:
+                return L("error.timeout")
+            case .networkError(let inner):
+                return inner is APIError ? L("连接不上服务器，请稍后再试") : text(for: inner)
+            case .decodingError:
+                return L("error.decoding")
+            case .httpError(let code, let msg):
+                let reason = msg.trimmingCharacters(in: .whitespacesAndNewlines)
+                if code == 429 { return L("请求太频繁，请稍后再试") }
+                // A web-server error page (HTML), a raw JSON body or the framework's bare "Not Found" is nothing
+                // a reader can act on
+                let readable = !reason.isEmpty && reason.count <= 200 && reason != "Not Found"
+                    && !["<", "{", "["].contains { reason.hasPrefix($0) }
+                if (400..<500).contains(code) { return readable ? reason : L("出错了，请稍后再试") }
+                return L("服务器暂时出错，请稍后再试")
+            }
         }
+        if let url = error as? URLError {
+            switch url.code {
+            case .timedOut:
+                return L("error.timeout")
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff:
+                return L("没有网络连接，请检查网络后重试")
+            default:
+                return L("连接不上服务器，请稍后再试")
+            }
+        }
+        return L("出错了，请稍后再试")
     }
 }
+
+#if DEBUG
+/// Debug builds started with `-simulateOffline 1` fail every request the way a phone without a connection does,
+/// so each screen's error state can be looked at in the simulator and by the screenshot job.
+final class OfflineProtocol: URLProtocol {
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: "simulateOffline") }
+    override class func canInit(with request: URLRequest) -> Bool { isOn }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)) }
+    override func stopLoading() {}
+}
+#endif
 
 // MARK: - APIClient
 
@@ -35,6 +72,9 @@ final class APIClient: @unchecked Sendable {
         config.timeoutIntervalForRequest = 15
         config.timeoutIntervalForResource = 60
         config.tlsMinimumSupportedProtocolVersion = .TLSv12
+        #if DEBUG
+        config.protocolClasses = [OfflineProtocol.self] + (config.protocolClasses ?? [])
+        #endif
         self.session = URLSession(configuration: config)
     }
 

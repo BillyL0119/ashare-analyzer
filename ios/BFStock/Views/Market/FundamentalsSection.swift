@@ -253,6 +253,7 @@ struct FundamentalsSection: View {
 
     static func money(_ v: Double) -> String {
         let a = abs(v), s = v < 0 ? "-" : ""
+        if Lang.usesMyriad, a >= 1e4 { return s + Formatters.money(a, symbol: "$") }      // $4162亿, not $416.2B
         if a >= 1e12 { return s + String(format: "$%.2fT", a / 1e12) }
         if a >= 1e9 { return s + String(format: "$%.1fB", a / 1e9) }
         if a >= 1e6 { return s + String(format: "$%.0fM", a / 1e6) }

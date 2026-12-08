@@ -15,7 +15,7 @@ struct TimeMachineGameView: View {
                 ErrorRetryView(message: err) { Task { await vm.open(scenarioID, fresh: false) } }
                     .frame(maxHeight: .infinity)
             } else {
-                ProgressView(String(localized: "loading"))
+                ProgressView(L("loading"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

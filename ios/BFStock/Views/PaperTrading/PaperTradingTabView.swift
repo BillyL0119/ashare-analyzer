@@ -37,10 +37,11 @@ struct PaperTradingTabView: View {
         NavigationStack {
             Group {
                 if vm.isLoading && vm.account == nil {
-                    ProgressView(String(localized: "loading"))
+                    ProgressView(L("loading"))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let err = vm.error, vm.account == nil {
                     ErrorRetryView(message: err) { Task { await vm.loadAccount() } }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let account = vm.account {
                     accountBody(account)
                 }
@@ -196,16 +197,9 @@ struct PaperTradingTabView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            .padding(.bottom, 96)
+            .padding(.bottom, 24)
         }
         .refreshable { await vm.refresh() }
-        .overlay(alignment: .bottomTrailing) {
-            if !ended {
-                buyFAB
-                    .padding(.trailing, 20)
-                    .padding(.bottom, 16)
-            }
-        }
         .overlay {
             if vm.isTradingBusy {
                 ZStack {
@@ -241,7 +235,7 @@ struct PaperTradingTabView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     if search.isSearching && search.searchResults.isEmpty {
-                        ProgressView(String(localized: "loading")).frame(maxWidth: .infinity, minHeight: 80)
+                        ProgressView(L("loading")).frame(maxWidth: .infinity, minHeight: 80)
                     } else if let err = search.searchError {
                         Text(err).foregroundStyle(.secondary).font(.subheadline).padding()
                     } else if search.searchResults.isEmpty {
@@ -559,22 +553,6 @@ struct PaperTradingTabView: View {
         }
     }
 
-    // MARK: - FAB
-
-    private var buyFAB: some View {
-        Button {
-            order = OrderSheetItem(side: .buy, symbol: nil)
-        } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 56, height: 56)
-                .background(DS.accentFill, in: Circle())
-                .shadow(color: .black.opacity(0.18), radius: 6, y: 3)   // a floating button keeps a soft neutral shadow
-        }
-        .accessibilityLabel(L("买入"))
-    }
-
     // MARK: - Toolbar
 
     @ToolbarContentBuilder
@@ -594,6 +572,18 @@ struct PaperTradingTabView: View {
                 Image(systemName: "trophy")
             }
             .accessibilityLabel(L("收益排行榜"))
+        }
+        // A new order starts here. It used to be a round button floating over the page's bottom corner, where
+        // it sat on top of whatever card had scrolled under it (the time machine card on a new account).
+        if vm.account != nil && !ended {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    order = OrderSheetItem(side: .buy, symbol: nil)
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel(L("买入"))
+            }
         }
     }
 }
@@ -924,7 +914,7 @@ private struct GameSheet: View {
         } catch let e as APIError {
             error = e.errorDescription
         } catch {
-            self.error = error.localizedDescription
+            self.error = APIError.text(for: error)
         }
     }
 }

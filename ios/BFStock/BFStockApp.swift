@@ -102,6 +102,9 @@ struct BFStockApp: App {
         let bar = UINavigationBar.appearance()
         bar.titleTextAttributes = [.font: UIFont.systemFont(ofSize: 17, weight: .semibold)]
         bar.largeTitleTextAttributes = [.font: UIFont.systemFont(ofSize: 34, weight: .semibold)]
+        #if DEBUG
+        URLProtocol.registerClass(OfflineProtocol.self)      // `-simulateOffline 1`: the shared session too
+        #endif
     }
 
     var body: some Scene {

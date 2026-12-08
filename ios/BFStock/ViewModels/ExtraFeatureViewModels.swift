@@ -50,7 +50,7 @@ final class NewsFeedViewModel: ObservableObject {
                 pending = again.aiPending ?? 0
             }
         } catch {
-            if items[feed] == nil { self.error = error.localizedDescription }
+            if items[feed] == nil { self.error = APIError.text(for: error) }
         }
         loading.remove(feed.rawValue)
     }
@@ -87,7 +87,7 @@ final class UniversitiesViewModel: ObservableObject {
         do {
             all = try await APIClient.shared.get("/universities", persist: true)
         } catch {
-            if all.isEmpty { self.error = error.localizedDescription }
+            if all.isEmpty { self.error = APIError.text(for: error) }
         }
         isLoading = false
     }
@@ -112,7 +112,7 @@ final class CareerViewModel: ObservableObject {
             let r: CareerRolesResponse = try await APIClient.shared.get("/career/roles", persist: true)
             roles = r.roles
         } catch {
-            self.error = error.localizedDescription
+            self.error = APIError.text(for: error)
         }
         isLoading = false
     }
@@ -201,7 +201,7 @@ final class MockInterviewViewModel: ObservableObject {
                     if chunk.done == true { break }
                 }
             } catch {
-                failure = error.localizedDescription
+                failure = APIError.text(for: error)
             }
             await MainActor.run { self.finish(idx, error: failure) }
         }

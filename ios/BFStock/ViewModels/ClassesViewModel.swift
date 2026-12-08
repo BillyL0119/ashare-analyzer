@@ -82,7 +82,7 @@ final class ClassesViewModel: ObservableObject {
             if m.text.contains("full") { return L("这个班级已满") }
             return m.text
         }
-        if let e = error as? URLError, e.code == .timedOut { return String(localized: "error.timeout") }
+        if error is URLError { return APIError.text(for: error) }      // offline, timed out, server unreachable
         return L("出错了，请稍后再试")
     }
 

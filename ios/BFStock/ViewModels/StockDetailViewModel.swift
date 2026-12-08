@@ -138,14 +138,5 @@ final class StockDetailViewModel: ObservableObject {
         return (lo - pad)...(hi + pad)
     }
 
-    private func errorMessage(_ error: Error) -> String {
-        if let api = error as? APIError {
-            switch api {
-            case .timeout: return String(localized: "error.timeout")
-            case .networkError: return String(localized: "error.network")
-            default: return String(localized: "error.decoding")
-            }
-        }
-        return error.localizedDescription
-    }
+    private func errorMessage(_ error: Error) -> String { APIError.text(for: error) }
 }

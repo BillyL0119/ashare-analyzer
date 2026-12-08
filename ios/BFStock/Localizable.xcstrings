@@ -15145,6 +15145,35 @@
         }
       }
     },
+    "万亿": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "T"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "T"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "兆"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "조"
+          }
+        }
+      }
+    },
     "上涨 %lld · 下跌 %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -19698,6 +19727,35 @@
         }
       }
     },
+    "均线": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MA"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MM"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移動平均"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이동평균"
+          }
+        }
+      }
+    },
     "基本面": {
       "extractionState": "manual",
       "localizations": {
@@ -23213,25 +23271,25 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search a stock to see its chart or trade it"
+            "value": "Search a stock to trade"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cherchez une action pour voir son graphique ou la trader"
+            "value": "Rechercher une action"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "銘柄を検索してチャートを見る・取引する"
+            "value": "銘柄を検索して取引"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "종목을 검색해 차트를 보거나 거래하세요"
+            "value": "종목을 검색해 거래"
           }
         }
       }
@@ -24479,6 +24537,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "개월"
+          }
+        }
+      }
+    },
+    "服务器暂时出错，请稍后再试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The server had a problem. Please try again later."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le serveur a rencontré un problème. Réessayez plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーで問題が発生しました。しばらくしてからもう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버에 문제가 발생했습니다. 잠시 후 다시 시도하세요."
           }
         }
       }
@@ -25871,6 +25958,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "조건에 맞는 회사가 없습니다. 조건을 완화해 보세요."
+          }
+        }
+      }
+    },
+    "没有网络连接，请检查网络后重试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No internet connection. Check your network and retry."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas de connexion Internet. Vérifiez le réseau et réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネットに接続されていません。接続を確認してもう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷에 연결되어 있지 않습니다. 연결을 확인하고 다시 시도하세요."
           }
         }
       }
@@ -29471,6 +29587,35 @@
         }
       }
     },
+    "请求太频繁，请稍后再试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many requests. Please wait a moment and retry."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trop de requêtes. Patientez un instant puis réessayez."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リクエストが多すぎます。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "요청이 너무 많습니다. 잠시 후 다시 시도하세요."
+          }
+        }
+      }
+    },
     "财务报表": {
       "extractionState": "manual",
       "localizations": {
@@ -30424,6 +30569,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "%2$lld일 중 %1$lld일째"
+          }
+        }
+      }
+    },
+    "连接不上服务器，请稍后再试": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not reach the server. Please try again later."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de joindre le serveur. Réessayez plus tard."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サーバーに接続できません。しばらくしてからもう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요."
           }
         }
       }

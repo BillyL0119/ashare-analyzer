@@ -11,6 +11,15 @@ struct DailyQuote: Codable, Equatable {
     let authorCn: String?
     let title: String?
     let titleCn: String?
+    /// Name of the person's ink portrait on the website: /img/portraits/<portrait>.webp. Nil for people without one.
+    let portrait: String?
+    /// Present on the days the quotes remember someone who has died
+    let memorial: Memorial?
+
+    struct Memorial: Codable, Equatable {
+        let born: Int?
+        let died: Int?
+    }
 }
 
 // MARK: - Market Overview

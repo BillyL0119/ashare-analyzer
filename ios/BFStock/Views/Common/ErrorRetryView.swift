@@ -6,11 +6,12 @@ struct ErrorRetryView: View {
 
     var body: some View {
         VStack(spacing: 14) {
+            // Same tile as everywhere else in the app: an accent outline glyph on the raised neutral, no tinted disc
             Image(systemName: "wifi.exclamationmark")
-                .font(.system(size: 24, weight: .semibold))
+                .font(.system(size: 24, weight: .regular))
                 .foregroundStyle(DS.accent)
                 .frame(width: 56, height: 56)
-                .background(DS.accent.opacity(0.14), in: Circle())
+                .background(DS.surfaceHi, in: Circle())
             Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)

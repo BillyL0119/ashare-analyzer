@@ -48,6 +48,17 @@ private enum EventsCal {
         return f.string(from: d)
     }
 
+    /// A span of days as the language writes one: "Dec 6 – 12, 2026", "2026年12月6日至12日". Joining two
+    /// formatted dates by hand put the year in the middle in Chinese ("12月6日 – 2026年12月12日").
+    static func rangeText(_ startISO: String, _ endISO: String) -> String {
+        guard let a = QuoteFormat.parseDay(startISO), let b = QuoteFormat.parseDay(endISO) else { return QuoteFormat.dash }
+        let f = DateIntervalFormatter()
+        f.locale = Lang.locale
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateTemplate = "yMMMd"
+        return f.string(from: a, to: b)
+    }
+
     static let clockParser: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime]
@@ -162,7 +173,7 @@ struct EventsCalendarView: View {
     private var weekCard: some View {
         let start = weekStart
         let end = EventsCal.addDays(start, 6)
-        let range = EventsCal.text(start, "MMMd") + " – " + EventsCal.text(end, "yMMMd")
+        let range = EventsCal.rangeText(start, end)
         return VStack(alignment: .leading, spacing: 12) {
             Text(range).font(.subheadline.weight(.semibold)).monospacedDigit()
             weekNav(start: start)
