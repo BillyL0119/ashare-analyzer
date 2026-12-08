@@ -3,10 +3,12 @@ import random
 from datetime import date, timedelta
 
 import pytest
-from fastapi import HTTPException, Response
 
-from routers import kline_training as route
-from services import kline_training as kt
+pytest.importorskip("cryptography")             # the round's token is encrypted with it; CI installs only pytest and numpy
+from fastapi import HTTPException, Response  # noqa: E402
+
+from routers import kline_training as route  # noqa: E402
+from services import kline_training as kt  # noqa: E402
 
 
 def make_days(n, start=50.0, step=0.1, jump_at=None):

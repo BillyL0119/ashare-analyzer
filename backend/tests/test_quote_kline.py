@@ -2,11 +2,13 @@
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
-from fastapi import HTTPException
 
-from routers import quote_history as qh
-from routers import quote_kline as qk
-from services import nasdaq as nq
+pytest.importorskip("cryptography")             # the route loads the alerts (browser push); CI installs only pytest and numpy
+from fastapi import HTTPException  # noqa: E402
+
+from routers import quote_history as qh  # noqa: E402
+from routers import quote_kline as qk  # noqa: E402
+from services import nasdaq as nq  # noqa: E402
 
 
 def bar(day, o, h, l, c, v=100):

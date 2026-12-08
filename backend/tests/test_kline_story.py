@@ -1,11 +1,20 @@
 """The chart story: the facts of a stretch, their sentences, what an AI text must pass, the route. No network."""
+import importlib.util
 from datetime import date, datetime, timedelta
 
 import pytest
-from fastapi import HTTPException
 
-from routers import quote_story as route
-from services import kline_story as ks
+import stubs
+
+stubs.stub()                                    # CI installs only pytest and numpy: fastapi is a stand-in there
+from fastapi import HTTPException  # noqa: E402
+
+from services import kline_story as ks  # noqa: E402
+
+NO_PYDANTIC = importlib.util.find_spec("pydantic") is None      # CI does not install it: the route's tests are skipped there
+needs_route = pytest.mark.skipif(NO_PYDANTIC, reason="routers/quote_story.py needs pydantic")
+if not NO_PYDANTIC:
+    from routers import quote_story as route  # noqa: E402
 
 
 def weekdays(n, first=date(2024, 1, 1)):
@@ -453,6 +462,7 @@ def body(start=A, end=B, lang="en"):
     return route.StoryBody(start=start, end=end, lang=lang)
 
 
+@needs_route
 def test_route_checks_its_input(monkeypatch):
     monkeypatch.setattr(ks, "story", lambda sym, a, b, lang: {"symbol": sym, "start": a, "end": b, "lang": lang})
     assert route.chart_story("brk-b", body(lang="zh")) == {"symbol": "BRK.B", "start": A, "end": B, "lang": "zh"}
@@ -464,6 +474,7 @@ def test_route_checks_its_input(monkeypatch):
         assert e.value.status_code == 400
 
 
+@needs_route
 def test_route_maps_the_service_errors(monkeypatch):
     def raises(exc):
         def story(*a):

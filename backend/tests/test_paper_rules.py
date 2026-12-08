@@ -1,23 +1,31 @@
 """Rules that trade the US paper account by themselves: services/paper_rules.py and its routes in routers/paper_trading.py."""
+import importlib.util
 import json
 import os
 from datetime import datetime, timedelta
 
 import pytest
-from fastapi import HTTPException
 
-from services import paper_engine as E
-from services import paper_rules as PR
-from services import rules
-from tests.test_rules import days, rule, walk
+import stubs
 
-_was = os.environ.get("BFS_STANDBY")
-os.environ["BFS_STANDBY"] = "1"                 # importing the router must not start its matcher thread in a test run
-from routers import paper_trading as pt  # noqa: E402
-if _was is None:
-    os.environ.pop("BFS_STANDBY")
-else:
-    os.environ["BFS_STANDBY"] = _was
+stubs.stub()                                    # CI installs only pytest and numpy: fastapi is a stand-in there
+from fastapi import HTTPException  # noqa: E402
+
+from services import paper_engine as E  # noqa: E402
+from services import paper_rules as PR  # noqa: E402
+from services import rules  # noqa: E402
+from tests.test_rules import days, rule, walk  # noqa: E402
+
+NO_PYDANTIC = importlib.util.find_spec("pydantic") is None      # CI does not install it: the route's tests are skipped there
+needs_route = pytest.mark.skipif(NO_PYDANTIC, reason="routers/paper_trading.py needs pydantic")
+if not NO_PYDANTIC:
+    _was = os.environ.get("BFS_STANDBY")
+    os.environ["BFS_STANDBY"] = "1"             # importing the router must not start its matcher thread in a test run
+    from routers import paper_trading as pt  # noqa: E402
+    if _was is None:
+        os.environ.pop("BFS_STANDBY")
+    else:
+        os.environ["BFS_STANDBY"] = _was
 
 # "the close is above its two-day average" = the close rose: a rule whose signal is easy to set by hand
 RISE = rule([{"k": "ma_side", "fast": 1, "slow": 2, "dir": "above"}], [{"k": "ma_side", "fast": 1, "slow": 2, "dir": "below"}])
@@ -89,6 +97,7 @@ def test_a_rule_saved_before_the_window_trades_today_else_at_the_next_session():
 
 # ── The rule here does what its back-test did ────────────────────────────────
 
+@needs_route
 @pytest.mark.parametrize("the_rule", [
     RISE,
     rules.PRESETS["rsi"], rules.PRESETS["macd"], rules.PRESETS["boll"], rules.ma_rule(5, 20),
@@ -394,6 +403,7 @@ def refused(fn, *a, **kw):
     return e.value.status_code, e.value.detail
 
 
+@needs_route
 def test_starting_a_rule_saves_the_account_and_the_account_shows_it(desk):
     out = start()
     assert out["success"] and out["rule"]["symbol"] == "KO" and out["rule"]["rule"] == RISE and out["rule"]["first"] == MON
@@ -405,6 +415,7 @@ def test_starting_a_rule_saves_the_account_and_the_account_shows_it(desk):
     assert pt.create_or_get_account(pt.DeviceBody(device_id="another-device-1"))["auto_rules"] == []
 
 
+@needs_route
 def test_what_the_route_refuses(desk):
     assert refused(start, the_rule={"buy": {"when": [{"k": "os.system"}]}, "sell": {"when": []}}) == \
         (400, {"code": "bad_rule", "rule_code": "unknown_condition", "where": "buy 1"})
@@ -429,6 +440,7 @@ def test_what_the_route_refuses(desk):
     assert e.value.status_code == 401
 
 
+@needs_route
 def test_the_pass_reads_histories_first_then_fills_inside_the_window(desk):
     rid = start()["rule"]["id"]
     assert pt._auto_rules_pass(now=et(MON, "12:00")) == 0
@@ -458,6 +470,7 @@ def test_the_pass_reads_histories_first_then_fills_inside_the_window(desk):
     assert [e["what"] for e in acc["auto_rules"][0]["log"]] == ["sell", "buy"]
 
 
+@needs_route
 def test_a_rule_without_prices_waits_then_gives_up(desk):
     start()
     desk["hist"]["KO"] = None
@@ -479,6 +492,7 @@ def test_a_rule_without_prices_waits_then_gives_up(desk):
     assert acc["us_portfolio"]["KO"]["shares"] == 200                                # its shares stay in the account
 
 
+@needs_route
 def test_one_broken_account_does_not_stop_the_others(desk):
     start()
     start(device="dev-rules-test-02")
@@ -497,6 +511,7 @@ def test_one_broken_account_does_not_stop_the_others(desk):
     assert pt._rules_day["done"] == MON
 
 
+@needs_route
 def test_a_rule_nobody_looks_at_stops_by_itself(desk):
     start()
     path = os.path.join(pt._DATA_DIR, f"{DEV}.json")
@@ -530,6 +545,7 @@ def test_a_rule_nobody_looks_at_stops_by_itself(desk):
     assert pt._rules_day["done"] == after
 
 
+@needs_route
 def test_stopping_freezes_the_rule_and_a_stopped_rule_can_be_removed(desk):
     rid = start()["rule"]["id"]
     pt._auto_rules_pass(now=et(MON, "15:51"))
@@ -548,6 +564,7 @@ def test_stopping_freezes_the_rule_and_a_stopped_rule_can_be_removed(desk):
     assert len(acc["auto_rules"]) == 1 and acc["auto_rules"][0]["budget"] == 5_000.0
 
 
+@needs_route
 def test_only_so_many_rules_are_kept(desk):
     for i in range(PR.MAX_KEPT + 3):
         rid = start(budget=1_000)["rule"]["id"]
@@ -558,6 +575,7 @@ def test_only_so_many_rules_are_kept(desk):
     assert len(acc["auto_rules"]) == PR.MAX_KEPT and acc["auto_rules"][-1]["status"] == "on"
 
 
+@needs_route
 def test_dividends_and_splits_reach_the_rules_once(desk):
     rid = start()["rule"]["id"]
     start(symbol="PEP", budget=5_000)                                                 # will hold nothing: a flat close
@@ -577,6 +595,7 @@ def test_dividends_and_splits_reach_the_rules_once(desk):
     assert again == acc
 
 
+@needs_route
 def test_a_devices_rules_count_as_activity(desk):
     assert pt._has_activity({"auto_rules": [started()]}) is True and pt._has_activity({"auto_rules": []}) is False
     start()

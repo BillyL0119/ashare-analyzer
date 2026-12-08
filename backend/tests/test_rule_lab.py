@@ -1,14 +1,24 @@
 """Build-your-own rules: the routes (routers/rule_lab.py) and the sentence-to-conditions translator (services/rule_text.py)."""
+import importlib.util
+
 import numpy as np
 import pytest
-from fastapi import HTTPException
 
-import security
-from routers import backtest as bt
-from routers import rule_lab as lab
-from services import price_history, rule_text, rules
-from tests.test_rules import days, walk
-from tests.test_strategy_evidence import world
+import stubs
+
+stubs.stub()                                    # CI installs only pytest and numpy: fastapi is a stand-in there
+from fastapi import HTTPException  # noqa: E402
+
+import security  # noqa: E402
+from services import price_history, rule_text, rules  # noqa: E402
+from tests.test_rules import days, walk  # noqa: E402
+from tests.test_strategy_evidence import world  # noqa: E402
+
+NO_PYDANTIC = importlib.util.find_spec("pydantic") is None      # CI does not install it: the route's tests are skipped there
+needs_route = pytest.mark.skipif(NO_PYDANTIC, reason="routers/rule_lab.py needs pydantic")
+if not NO_PYDANTIC:
+    from routers import backtest as bt  # noqa: E402
+    from routers import rule_lab as lab  # noqa: E402
 
 UP = {"k": "ma_cross", "fast": 5, "slow": 20, "dir": "up"}
 DOWN = {"k": "ma_cross", "fast": 5, "slow": 20, "dir": "down"}
@@ -41,6 +51,7 @@ def feed(monkeypatch):
 
 # ── One stock ─────────────────────────────────────────────────────────────────
 
+@needs_route
 def test_a_built_rule_is_tested_like_the_built_in_strategies(feed):
     r = lab.rule_backtest("TEST", lab.RuleBody(rule=MINE, period="5y", market="us"))
     assert r["strategy"] == "custom" and r["rule"] == rules.validate(MINE) and r["signal_prices"] == "quoted"
@@ -57,6 +68,7 @@ def test_a_built_rule_is_tested_like_the_built_in_strategies(feed):
     assert again is r and len(feed) == 1                                             # kept: nothing is loaded twice
 
 
+@needs_route
 def test_each_half_says_whether_the_rule_acted_in_it(feed):
     never = {"buy": {"when": [{"k": "change", "n": 1, "pct": 90, "dir": "up"}]}, "sell": {"when": [{"k": "held_days", "n": 5}]}}
     r = lab.rule_backtest("TEST", lab.RuleBody(rule=never, period="5y", market="us"))
@@ -70,6 +82,7 @@ def test_each_half_says_whether_the_rule_acted_in_it(feed):
     assert all(r["halves"][k]["time_in_market"] > 95 for k in ("first", "second"))
 
 
+@needs_route
 @pytest.mark.parametrize("name", ["rsi", "macd", "boll", "ma"])
 def test_a_built_in_written_as_a_rule_gives_the_built_in_answer(feed, name):
     rule = rules.ma_rule(20, 60) if name == "ma" else rules.PRESETS[name]
@@ -80,6 +93,7 @@ def test_a_built_in_written_as_a_rule_gives_the_built_in_answer(feed, name):
         assert mine[key] == own[key], key
 
 
+@needs_route
 def test_what_is_not_a_rule_is_refused_before_anything_is_loaded(feed):
     for rule, code in (({"buy": {"when": [UP]}}, "no_conditions"),
                        ({"buy": {"when": [{"k": "eval", "code": "__import__('os').system('id')"}]}, "sell": {"when": [DOWN]}}, "unknown_condition"),
@@ -100,6 +114,7 @@ def test_what_is_not_a_rule_is_refused_before_anything_is_loaded(feed):
 
 # ── Every stock ───────────────────────────────────────────────────────────────
 
+@needs_route
 def test_the_rule_on_every_stock_and_where_one_stock_sits(monkeypatch):
     from routers import factors
     w, _ = world()
@@ -184,6 +199,7 @@ def test_from_text_limits_keeps_and_says_when_there_is_no_answer(monkeypatch):
     assert rule_text._ask("no key on this machine") is None
 
 
+@needs_route
 def test_the_prompt_lists_every_condition_and_the_route_maps_errors(monkeypatch):
     for kind in rules.KINDS:
         assert f'"k":"{kind}"' in rule_text.SYSTEM, kind
