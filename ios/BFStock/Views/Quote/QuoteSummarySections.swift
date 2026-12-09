@@ -392,7 +392,10 @@ private struct SummaryStatusLine: View {
     }
 
     private func extendedLine(_ e: QuoteLive.Extended) -> Text {
-        let label = e.session == "pre" ? text.s("summary", "extPre") : text.s("summary", "extPost")
+        // "overnight": a trade of Nasdaq's overnight session (20:00 to 4:00 New York time). A copy of the website's
+        // text saved before that label existed has no such entry: the line then reads "After hours", as it did.
+        let night = e.session == "overnight" ? text.s("summary", "extNight") : ""
+        let label = e.session == "pre" ? text.s("summary", "extPre") : night.isEmpty ? text.s("summary", "extPost") : night
         var t = Text(label + " ") + Text(QuoteFormat.dollars(e.price)).fontWeight(.medium).foregroundColor(.primary)
         if let p = e.changePct {
             t = t + Text(" " + QuoteFormat.signedPct(p)).foregroundColor(QuoteFormat.changeColor(p))

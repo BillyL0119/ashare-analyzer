@@ -11,7 +11,7 @@ import './quotepage.css'
 import './summary.css'
 
 // The quote header every quote tab opens with, as Yahoo shows it above all its tabs: name, ticker, exchange,
-// price and change, when the price is from, and the pre-market or after-hours price.
+// price and change, when the price is from, and the pre-market, after-hours or overnight price.
 
 
 function statusLine(d, lang, S) {
@@ -103,7 +103,7 @@ export function QuoteHeaderView({ d, lang }) {
       <div className="qs-status">{statusLine(d, lang, S)}</div>
       {ext && isNum(ext.price) && (
         <div className="qs-ext">
-          {ext.session === 'pre' ? S.extPre : S.extPost}
+          {ext.session === 'pre' ? S.extPre : ext.session === 'overnight' ? S.extNight : S.extPost}
           <b>${fmtPrice(ext.price, lang, digits)}</b>
           {isNum(ext.change_pct) && <span style={{ color: changeColor(ext.change_pct) }}>{fmtSignedPct(ext.change_pct)}</span>}
           {extTime && <span className="t">{extTime} ET</span>}

@@ -247,18 +247,54 @@ def info(sym: str):
     return cached(f"info_{sym}", live_ttl(), lambda: get(f"quote/{sym}/info", {"assetclass": ac}), stale=300)
 
 
+def _figure(v: float, sign: bool = False) -> str:
+    """354.05 -> '354.05', 2.3223 -> '2.3223' (cents at least, four decimals at most); '+4.59' with `sign`."""
+    text = f"{v:+.4f}" if sign else f"{v:.4f}"
+    whole, frac = text.split(".")
+    return f"{whole}.{frac.rstrip('0').ljust(2, '0')}"
+
+
+def with_official_close(regular: dict, extended: dict) -> dict:
+    """The "Closed at" block with the official close as its price.
+
+    Since Nasdaq added overnight trading (first night: 2026-12-08) the block it labels "Closed at ... 4:00 PM ET"
+    carries, from 20:00 New York time, the last AFTER-HOURS trade instead of the close: that night it read TSLA
+    364.57 (the close was 364.70), META 660.37 (660.62), SOFI 13.065 (13.08), and so did the quote pages. The
+    close is still in the answer: the extended trade's change is measured from it, so it is that trade's price
+    less its change. On 2026-12-08 this gave the close of Nasdaq's own daily table and of Tencent's quote for
+    all 14 of 14 tickers that had a change figure (the three others had traded unchanged overnight: no figure).
+
+    The block is returned as it came when the two prices already agree (the after-hours session), when a figure
+    is missing, or when the result would not be a close: the same price as the previous close (the extended
+    change would then be measured from that, a form never seen, and the unchanged day it also catches is left
+    to the caller's second feed), or more than half or double the price. Prices are compared to four decimals,
+    the most Nasdaq gives: a low-priced stock's last trade and its close differ by less than a cent (NIO
+    2.3223 and 2.32)."""
+    last, chg = num(regular.get("lastSalePrice")), num(regular.get("netChange"))
+    ext, ext_chg = num(extended.get("lastSalePrice")), num(extended.get("netChange"))
+    if None in (last, chg, ext, ext_chg) or last <= 0:
+        return regular
+    prev = round(last - chg, 4)                    # the previous close: what the block's own change starts from
+    close = round(ext - ext_chg, 4)
+    if prev <= 0 or close in (round(last, 4), prev) or not 0.5 < close / last < 2:
+        return regular
+    return {**regular, "lastSalePrice": f"${_figure(close)}", "netChange": _figure(close - prev, sign=True),
+            "percentageChange": f"{(close / prev - 1) * 100:+.2f}%", "restoredFrom": regular.get("lastSalePrice")}
+
+
 def regular_and_extended(info: dict):
     """(regular, extended) blocks of a quote/{sym}/info answer. During the session primaryData is the price and
     secondaryData is empty. Outside it Nasdaq moves the regular close to secondaryData ("Closed at Nov 18, 2026
-    4:00 PM ET") and puts the pre-market or after-hours trade in primaryData. Yahoo shows the close as the price
-    and the extended trade on its own line, so the quote pages read them that way round. `extended` is None
-    during the session."""
+    4:00 PM ET") and puts the pre-market, after-hours or overnight trade in primaryData. Yahoo shows the close
+    as the price and the extended trade on its own line, so the quote pages read them that way round.
+    `extended` is None during the session. The regular block's price is the official close even in the hours
+    when Nasdaq's is not (with_official_close)."""
     info = info or {}
     p = info.get("primaryData") or {}
     s = info.get("secondaryData")
     if isinstance(s, dict) and num(s.get("lastSalePrice")) is not None \
             and str(s.get("lastTradeTimestamp") or "").strip().lower().startswith("closed"):
-        return s, p
+        return with_official_close(s, p), p
     return p, None
 
 

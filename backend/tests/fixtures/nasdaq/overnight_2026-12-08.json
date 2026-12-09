@@ -1,0 +1,2019 @@
+{
+ "_note": "Nasdaq's quote/{sym}/info and quote/{sym}/summary answers and Tencent's quote, as they came on 2026-12-08 at about 21:15 New York time: the first night of Nasdaq's overnight session. The block labelled 'Closed at ... 4:00 PM ET' holds the last after-hours trade, not the close; Tencent's price is the close (the same figure as in Nasdaq's daily table: AAPL 354.05).",
+ "AAPL": {
+  "info": {
+   "symbol": "AAPL",
+   "companyName": "Apple Inc. Common Stock",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$352.8937",
+    "netChange": "-1.1563",
+    "percentageChange": "-0.33%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:17 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$352.74",
+    "askPrice": "$352.90",
+    "bidSize": "30",
+    "askSize": "12",
+    "volume": "12,673.637647",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$354.03",
+    "netChange": "+4.57",
+    "percentageChange": "+1.31%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Technology"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Computer Manufacturing"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$360.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$353.5202/$352.1277"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "12,673.637647"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$354.05"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$360.83/$243.42"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "5,128,315,475,053"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "$1.08"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "Nov 12, 2026"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "Nov 16, 2026"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "0.31%"
+   }
+  },
+  "tencent": {
+   "price": 354.05,
+   "prev_close": 349.46,
+   "open": 350.63,
+   "high": 354.7,
+   "low": 348.16,
+   "volume": 38083153.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "TSLA": {
+  "info": {
+   "symbol": "TSLA",
+   "companyName": "Tesla, Inc. Common Stock",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$361.50",
+    "netChange": "-3.20",
+    "percentageChange": "-0.88%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:18 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$361.30",
+    "askPrice": "$361.62",
+    "bidSize": "131",
+    "askSize": "1",
+    "volume": "36,878.471531",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$364.57",
+    "netChange": "-3.55",
+    "percentageChange": "-0.96%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Industrials"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Auto Manufacturing"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$435.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$362.52/$360.8102"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "36,878.471531"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$364.70"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$498.83/$297.38"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "1,428,921,997,479"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "N/A"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "N/A"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "N/A"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 364.7,
+   "prev_close": 368.12,
+   "open": 360.03,
+   "high": 366.54,
+   "low": 351.93,
+   "volume": 41209607.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "NVDA": {
+  "info": {
+   "symbol": "NVDA",
+   "companyName": "NVIDIA Corporation Common Stock",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$129.90",
+    "netChange": "+0.04",
+    "percentageChange": "+0.03%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Dec 8, 2026 9:19 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$129.80",
+    "askPrice": "$129.95",
+    "bidSize": "120",
+    "askSize": "919",
+    "volume": "524,184.653075",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$129.72",
+    "netChange": "-1.15",
+    "percentageChange": "-0.88%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Technology"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Semiconductors"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$225.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$130.38/$129.7"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "524,411.653075"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$129.86"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$243.37/$124.5"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "3,129,867,000,000"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "$1.00"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "Dec 2, 2026"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "Dec 23, 2026"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "0.76%"
+   }
+  },
+  "tencent": {
+   "price": 129.86,
+   "prev_close": 130.87,
+   "open": 130.77,
+   "high": 132.93,
+   "low": 128.75,
+   "volume": 232232348.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "MSFT": {
+  "info": {
+   "symbol": "MSFT",
+   "companyName": "Microsoft Corporation Common Stock",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$471.3034",
+    "netChange": "-5.5766",
+    "percentageChange": "-1.17%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:18 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$471.00",
+    "askPrice": "$472.50",
+    "bidSize": "2",
+    "askSize": "2",
+    "volume": "9,258.742174",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$476.82",
+    "netChange": "+18.25",
+    "percentageChange": "+3.98%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Technology"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Computer Software: Prepackaged Software"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$630.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$472.7/$470.52"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "9,260.742174"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$476.88"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$559.15/$349.2"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "3,497,811,895,938"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "$3.92"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "Nov 19, 2026"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "Dec 10, 2026"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "0.85%"
+   }
+  },
+  "tencent": {
+   "price": 476.88,
+   "prev_close": 458.57,
+   "open": 461.89,
+   "high": 477.83,
+   "low": 460.69,
+   "volume": 27315896.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "AMZN": {
+  "info": {
+   "symbol": "AMZN",
+   "companyName": "Amazon.com, Inc. Common Stock",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$258.00",
+    "netChange": "-1.43",
+    "percentageChange": "-0.55%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:19 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$257.33",
+    "askPrice": "$258.62",
+    "bidSize": "23",
+    "askSize": "21",
+    "volume": "19,526.800117",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$259.21",
+    "netChange": "+3.95",
+    "percentageChange": "+1.55%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Consumer Discretionary"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Catalog/Specialty Distribution"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$330.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$258.85/$257.76"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "19,526.800117"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$259.43"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$287.2/$196"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "2,789,789,682,948"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "N/A"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "N/A"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "N/A"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 259.43,
+   "prev_close": 255.26,
+   "open": 256.85,
+   "high": 261.56,
+   "low": 255.66,
+   "volume": 30974926.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "META": {
+  "info": {
+   "symbol": "META",
+   "companyName": "Meta Platforms, Inc. Class A Common Stock",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Class A Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$654.47",
+    "netChange": "-6.15",
+    "percentageChange": "-0.93%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:19 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$645.65",
+    "askPrice": "$656.00",
+    "bidSize": "29",
+    "askSize": "10",
+    "volume": "6,159.270950",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$660.37",
+    "netChange": "+9.77",
+    "percentageChange": "+1.50%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Technology"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Computer Software: Programming, Data Processing"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$850.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$656.55/$653.04"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "6,136.270950"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$660.62"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$779.8192/$520.26"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "1,673,775,647,639"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "$2.10"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "Sep 21, 2026"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "Sep 28, 2026"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "0.32%"
+   }
+  },
+  "tencent": {
+   "price": 660.62,
+   "prev_close": 650.6,
+   "open": 659.97,
+   "high": 669.3,
+   "low": 655.2,
+   "volume": 16846201.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "SPY": {
+  "info": {
+   "symbol": "SPY",
+   "companyName": "State Street SPDR S&P 500 ETF Trust",
+   "exchange": "PSE",
+   "assetClass": "ETF",
+   "stockType": null,
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$722.2475",
+    "netChange": "-2.1125",
+    "percentageChange": "-0.29%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:16 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$722.05",
+    "askPrice": "$722.15",
+    "bidSize": "340",
+    "askSize": "340",
+    "volume": "31,931.131896",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$724.37",
+    "netChange": "+3.23",
+    "percentageChange": "+0.45%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$769.902/$675.2063"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "33,731,179.604499"
+   },
+   "FiftyDayAvgDailyVol": {
+    "label": "50 Day Avg. Daily Volume",
+    "value": "73,175,867"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$721.14"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$781.62/$629.28"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "624,645,982,100"
+   },
+   "Alpha": {
+    "label": "Alpha",
+    "value": "N/A"
+   },
+   "WeightedAlpha": {
+    "label": "Weighted Alpha",
+    "value": "+2.95"
+   },
+   "Beta": {
+    "label": "Beta",
+    "value": 1.0
+   },
+   "StandardDeviation": {
+    "label": "Standard Deviation",
+    "value": "-0.56"
+   },
+   "AvgDailyVol20Days": {
+    "label": "Average Daily Volume 20 Days",
+    "value": "58,031,523"
+   },
+   "AvgDailyVol65Days": {
+    "label": "Average Daily Volume 65 Days",
+    "value": "49,418,000"
+   },
+   "AUM": {
+    "label": "Assets Under Management (,000)",
+    "value": "771,208,832"
+   },
+   "ExpenseRatio": {
+    "label": "Expense Ratio",
+    "value": "0.09%"
+   }
+  },
+  "tencent": {
+   "price": 724.36,
+   "prev_close": 721.14,
+   "open": 722.79,
+   "high": 725.82,
+   "low": 719.36,
+   "volume": 33818584.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "QQQ": {
+  "info": {
+   "symbol": "QQQ",
+   "companyName": "Invesco QQQ Trust, Series 1",
+   "exchange": "NASDAQ-GM",
+   "assetClass": "ETF",
+   "stockType": null,
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$646.81",
+    "netChange": "-2.92",
+    "percentageChange": "-0.45%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:16 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$646.63",
+    "askPrice": "$646.70",
+    "bidSize": "200",
+    "askSize": "200",
+    "volume": "115,539.129999",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$649.66",
+    "netChange": "+5.50",
+    "percentageChange": "+0.85%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$671.6648/$632.5855"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "32,894,161.977793"
+   },
+   "FiftyDayAvgDailyVol": {
+    "label": "50 Day Avg. Daily Volume",
+    "value": "50,994,676"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$644.16"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$762.86/$555.6"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "451,026,455,000"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "$3.00572"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "Sep 21, 2026"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "Oct 8, 2026"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "0.47%"
+   },
+   "Alpha": {
+    "label": "Alpha",
+    "value": "N/A"
+   },
+   "WeightedAlpha": {
+    "label": "Weighted Alpha",
+    "value": "-0.29"
+   },
+   "Beta": {
+    "label": "Beta",
+    "value": 1.24
+   },
+   "StandardDeviation": {
+    "label": "Standard Deviation",
+    "value": "-0.60"
+   },
+   "AvgDailyVol20Days": {
+    "label": "Average Daily Volume 20 Days",
+    "value": "54,974,754"
+   },
+   "AvgDailyVol65Days": {
+    "label": "Average Daily Volume 65 Days",
+    "value": "45,072,719"
+   },
+   "AUM": {
+    "label": "Assets Under Management (,000)",
+    "value": "445,501,024"
+   },
+   "ExpenseRatio": {
+    "label": "Expense Ratio",
+    "value": "0.20%"
+   }
+  },
+  "tencent": {
+   "price": 649.73,
+   "prev_close": 644.16,
+   "open": 646.23,
+   "high": 652.18,
+   "low": 643.97,
+   "volume": 33117056.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "KO": {
+  "info": {
+   "symbol": "KO",
+   "companyName": "Coca-Cola Company (The) Common Stock",
+   "exchange": "NYSE",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$97.1628",
+    "netChange": "+0.1128",
+    "percentageChange": "+0.12%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Dec 8, 2026 9:16 PM ET",
+    "isRealTime": true,
+    "bidPrice": "N/A",
+    "askPrice": "N/A",
+    "bidSize": "N/A",
+    "askSize": "N/A",
+    "volume": "6,254.726507",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$97.03",
+    "netChange": "+0.69",
+    "percentageChange": "+0.72%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NYSE"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Consumer Staples"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Beverages (Production/Distribution)"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$100.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$97.5372/$97.02"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "6,254.726507"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$97.05"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$100.56/$67.274"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "417,984,876,195"
+   },
+   "SpecialDividendDate": {
+    "label": "Special Dividend Date",
+    "value": "N/A"
+   },
+   "SpecialDividendAmount": {
+    "label": "Special Dividend",
+    "value": "N/A"
+   },
+   "SpecialDividendPaymentDate": {
+    "label": "Special Dividend Pay Date",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 97.05,
+   "prev_close": 96.34,
+   "open": 95.78,
+   "high": 97.18,
+   "low": 95.66,
+   "volume": 15505865.0,
+   "time": "2026-12-08 16:05:12"
+  }
+ },
+ "JPM": {
+  "info": {
+   "symbol": "JPM",
+   "companyName": "JP Morgan Chase & Co. Common Stock",
+   "exchange": "NYSE",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$311.36",
+    "netChange": "-0.17",
+    "percentageChange": "-0.05%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:09 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$308.99",
+    "askPrice": "$313.00",
+    "bidSize": "8",
+    "askSize": "7",
+    "volume": "1,179.158653",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$311.51",
+    "netChange": "-3.27",
+    "percentageChange": "-1.04%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NYSE"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Finance"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Major Banks"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$370.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$311.36/$309.0452"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "1,179.158653"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$311.53"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$366.5/$279.1"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "826,850,576,722"
+   },
+   "SpecialDividendDate": {
+    "label": "Special Dividend Date",
+    "value": "N/A"
+   },
+   "SpecialDividendAmount": {
+    "label": "Special Dividend",
+    "value": "N/A"
+   },
+   "SpecialDividendPaymentDate": {
+    "label": "Special Dividend Pay Date",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 311.53,
+   "prev_close": 314.78,
+   "open": 315.52,
+   "high": 315.6,
+   "low": 305.38,
+   "volume": 9983217.0,
+   "time": "2026-12-08 16:05:12"
+  }
+ },
+ "PLTR": {
+  "info": {
+   "symbol": "PLTR",
+   "companyName": "Palantir Technologies Inc. Class A Common Stock",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Class A Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$182.85",
+    "netChange": "-1.57",
+    "percentageChange": "-0.85%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:16 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$182.50",
+    "askPrice": "$183.35",
+    "bidSize": "40",
+    "askSize": "14",
+    "volume": "13,807.880112",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$184.34",
+    "netChange": "+6.78",
+    "percentageChange": "+3.82%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Technology"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Computer Software: Prepackaged Software"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$245.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$183.9797/$182"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "13,807.880112"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$184.42"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$212.9399/$106.37"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "440,576,613,121"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "N/A"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "N/A"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "N/A"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 184.42,
+   "prev_close": 177.56,
+   "open": 179.62,
+   "high": 187.02,
+   "low": 178.8,
+   "volume": 16702414.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "SOFI": {
+  "info": {
+   "symbol": "SOFI",
+   "companyName": "SoFi Technologies, Inc. Common Stock  ",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$13.04",
+    "netChange": "-0.04",
+    "percentageChange": "-0.31%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:16 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$12.97",
+    "askPrice": "$13.14",
+    "bidSize": "12",
+    "askSize": "310",
+    "volume": "33,027",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$13.065",
+    "netChange": "+0.375",
+    "percentageChange": "+2.96%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Finance"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Finance: Consumer Services"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$22.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$13.08/$13.01"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "33,226"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$13.08"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$29.86/$11.95"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "16,910,861,024"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "N/A"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "N/A"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "N/A"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 13.08,
+   "prev_close": 12.69,
+   "open": 12.77,
+   "high": 13.13,
+   "low": 12.66,
+   "volume": 81722676.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "F": {
+  "info": {
+   "symbol": "F",
+   "companyName": "Ford Motor Company Common Stock",
+   "exchange": "NYSE",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$11.78",
+    "netChange": "-0.01",
+    "percentageChange": "-0.08%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:10 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$11.68",
+    "askPrice": "$12.22",
+    "bidSize": "100",
+    "askSize": "3",
+    "volume": "900.589262",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$11.775",
+    "netChange": "-0.335",
+    "percentageChange": "-2.77%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NYSE"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Industrials"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Auto Manufacturing"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$14.50"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$11.8/$11.77"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "900.589262"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$11.79"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$17.78/$11.045"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "47,040,101,749"
+   },
+   "SpecialDividendDate": {
+    "label": "Special Dividend Date",
+    "value": "N/A"
+   },
+   "SpecialDividendAmount": {
+    "label": "Special Dividend",
+    "value": "N/A"
+   },
+   "SpecialDividendPaymentDate": {
+    "label": "Special Dividend Pay Date",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 11.79,
+   "prev_close": 12.11,
+   "open": 12.06,
+   "high": 12.08,
+   "low": 11.68,
+   "volume": 46035049.0,
+   "time": "2026-12-08 16:05:12"
+  }
+ },
+ "NIO": {
+  "info": {
+   "symbol": "NIO",
+   "companyName": "NIO Inc. American depositary shares, each  representing one Class A ordinary share",
+   "exchange": "NYSE",
+   "assetClass": "STOCKS",
+   "stockType": "American depositary shares, each  representing one Class A ordinary share",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$2.31",
+    "netChange": "-0.01",
+    "percentageChange": "-0.43%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:15 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$2.31",
+    "askPrice": "$2.32",
+    "bidSize": "570",
+    "askSize": "1200",
+    "volume": "29,259.124300",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$2.3223",
+    "netChange": "-0.0477",
+    "percentageChange": "-2.01%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NYSE"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Industrials"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Auto Manufacturing"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$4.20"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$2.34/$2.3"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "29,259.124300"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$2.32"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$7/$2.34"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "5,788,090,821"
+   },
+   "SpecialDividendDate": {
+    "label": "Special Dividend Date",
+    "value": "N/A"
+   },
+   "SpecialDividendAmount": {
+    "label": "Special Dividend",
+    "value": "N/A"
+   },
+   "SpecialDividendPaymentDate": {
+    "label": "Special Dividend Pay Date",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 2.32,
+   "prev_close": 2.37,
+   "open": 2.33,
+   "high": 2.34,
+   "low": 2.26,
+   "volume": 50336381.0,
+   "time": "2026-12-08 16:05:12"
+  }
+ },
+ "LCID": {
+  "info": {
+   "symbol": "LCID",
+   "companyName": "Lucid Group, Inc. Common Stock",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$2.32",
+    "netChange": "",
+    "percentageChange": "",
+    "deltaIndicator": "unch",
+    "lastTradeTimestamp": "Dec 8, 2026 9:00 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$2.32",
+    "askPrice": "$2.60",
+    "bidSize": "65",
+    "askSize": "139",
+    "volume": "675",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$2.315",
+    "netChange": "-0.045",
+    "percentageChange": "-1.91%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Industrials"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Auto Manufacturing"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$4.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$2.33/$2.32"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "675"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$2.32"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$13.33/$2.3"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "919,306,566"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "N/A"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "N/A"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "N/A"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 2.32,
+   "prev_close": 2.36,
+   "open": 2.36,
+   "high": 2.43,
+   "low": 2.28,
+   "volume": 11466880.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "GME": {
+  "info": {
+   "symbol": "GME",
+   "companyName": "GameStop Corporation Common Stock",
+   "exchange": "NYSE",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$24.26",
+    "netChange": "-1.15",
+    "percentageChange": "-4.53%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:11 PM ET",
+    "isRealTime": true,
+    "bidPrice": "N/A",
+    "askPrice": "N/A",
+    "bidSize": "N/A",
+    "askSize": "N/A",
+    "volume": "6,478.266338",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$25.41",
+    "netChange": "-0.29",
+    "percentageChange": "-1.13%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NYSE"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Consumer Discretionary"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Electronics Distribution"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$33.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$24.29/$24.18"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "6,478.266338"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$25.41"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$28.3/$17.79"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "12,239,194,017"
+   },
+   "SpecialDividendDate": {
+    "label": "Special Dividend Date",
+    "value": "N/A"
+   },
+   "SpecialDividendAmount": {
+    "label": "Special Dividend",
+    "value": "N/A"
+   },
+   "SpecialDividendPaymentDate": {
+    "label": "Special Dividend Pay Date",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 25.41,
+   "prev_close": 25.7,
+   "open": 25.47,
+   "high": 26.03,
+   "low": 25.3,
+   "volume": 6046544.0,
+   "time": "2026-12-08 16:05:12"
+  }
+ },
+ "AMC": {
+  "info": {
+   "symbol": "AMC",
+   "companyName": "AMC Entertainment Holdings, Inc. Class A Common Stock",
+   "exchange": "NYSE",
+   "assetClass": "STOCKS",
+   "stockType": "Class A Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$3.26",
+    "netChange": "-0.03",
+    "percentageChange": "-0.91%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:00 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$0.80",
+    "askPrice": "N/A",
+    "bidSize": "80",
+    "askSize": "N/A",
+    "volume": "2,067",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$3.2959",
+    "netChange": "+0.0359",
+    "percentageChange": "+1.10%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NYSE"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Consumer Discretionary"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Movies/Entertainment"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$4.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$3.26/$3.26"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "2,067"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$3.29"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$3.77/$0.93"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "2,909,891,120"
+   },
+   "SpecialDividendDate": {
+    "label": "Special Dividend Date",
+    "value": "N/A"
+   },
+   "SpecialDividendAmount": {
+    "label": "Special Dividend",
+    "value": "N/A"
+   },
+   "SpecialDividendPaymentDate": {
+    "label": "Special Dividend Pay Date",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 3.29,
+   "prev_close": 3.26,
+   "open": 3.26,
+   "high": 3.3,
+   "low": 3.18,
+   "volume": 15887530.0,
+   "time": "2026-12-08 16:05:12"
+  }
+ },
+ "T": {
+  "info": {
+   "symbol": "T",
+   "companyName": "AT&T Inc.",
+   "exchange": "NYSE",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$22.8556",
+    "netChange": "-0.0344",
+    "percentageChange": "-0.15%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 8, 2026 9:00 PM ET",
+    "isRealTime": true,
+    "bidPrice": "N/A",
+    "askPrice": "$24.19",
+    "bidSize": "N/A",
+    "askSize": "10",
+    "volume": "381.803563",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$22.885",
+    "netChange": "-0.095",
+    "percentageChange": "-0.41%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NYSE"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Telecommunications"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Telecommunications Equipment"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$27.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$22.91/$21.8272"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "381.803563"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$22.89"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$29.435/$19.89"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "153,966,142,195"
+   },
+   "SpecialDividendDate": {
+    "label": "Special Dividend Date",
+    "value": "N/A"
+   },
+   "SpecialDividendAmount": {
+    "label": "Special Dividend",
+    "value": "N/A"
+   },
+   "SpecialDividendPaymentDate": {
+    "label": "Special Dividend Pay Date",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 22.89,
+   "prev_close": 22.98,
+   "open": 21.87,
+   "high": 22.92,
+   "low": 21.76,
+   "volume": 76823633.0,
+   "time": "2026-12-08 16:05:12"
+  }
+ },
+ "OPEN": {
+  "info": {
+   "symbol": "OPEN",
+   "companyName": "Opendoor Technologies Inc Common Stock",
+   "exchange": "NASDAQ-GS",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$1.07",
+    "netChange": "",
+    "percentageChange": "",
+    "deltaIndicator": "unch",
+    "lastTradeTimestamp": "Dec 8, 2026 9:03 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$1.05",
+    "askPrice": "$1.08",
+    "bidSize": "900",
+    "askSize": "900",
+    "volume": "8,761.963649",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$1.06",
+    "netChange": "-0.02",
+    "percentageChange": "-1.85%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Finance"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Real Estate"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$1.65"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$1.07/$1.06"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "8,761.963649"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$1.07"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$7.92/$1.05"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "995,355,643"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "N/A"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "N/A"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "N/A"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 1.07,
+   "prev_close": 1.08,
+   "open": 1.07,
+   "high": 1.09,
+   "low": 1.01,
+   "volume": 41651008.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ },
+ "PLUG": {
+  "info": {
+   "symbol": "PLUG",
+   "companyName": "Plug Power, Inc. Common Stock",
+   "exchange": "NASDAQ-CM",
+   "assetClass": "STOCKS",
+   "stockType": "Common Stock",
+   "marketStatus": "Global Trading Session",
+   "primaryData": {
+    "lastSalePrice": "$1.13",
+    "netChange": "",
+    "percentageChange": "",
+    "deltaIndicator": "unch",
+    "lastTradeTimestamp": "Dec 8, 2026 9:17 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$1.12",
+    "askPrice": "$1.15",
+    "bidSize": "1690",
+    "askSize": "2527",
+    "volume": "3,687",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$1.135",
+    "netChange": "-0.025",
+    "percentageChange": "-2.16%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   }
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-CM"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Energy"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Industrial Machinery/Components"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$2.35"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$1.15/$1.13"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "3,687"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$1.13"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$4.33/$0.834"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "1,580,725,160"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "N/A"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "N/A"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "N/A"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 1.13,
+   "prev_close": 1.16,
+   "open": 1.16,
+   "high": 1.17,
+   "low": 1.12,
+   "volume": 65565744.0,
+   "time": "2026-12-08 16:00:01"
+  }
+ }
+}

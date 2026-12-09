@@ -113,7 +113,8 @@ def test_official_close_overnight():
     # left as Nasdaq gave it:
     for name, change in (("the session is running", dict(status="open", tm="11:52 AM ET")),
                          ("a price stamped with a time of day", dict(tm="3:59 PM ET")),
-                         ("the close is already kept apart", dict(ext={"price": 410.50})),
+                         ("after hours, where the close kept apart is the close", dict(ext={"price": 410.50}, status="post")),
+                         ("a session in progress beside an extended trade", dict(ext={"price": 410.50}, status="open")),
                          ("no quote from the other feed", dict(tq=None)),
                          ("a quote of another session", dict(tq={**TQ_CLOSE, "time": "2026-12-03 16:00:01"})),
                          ("feeds that measure from different previous closes", dict(tq={**TQ_CLOSE, "prev_close": 212.38})),
@@ -137,6 +138,139 @@ def test_live_overnight_shows_the_close_and_the_after_hours_trade(monkeypatch):
     monkeypatch.setattr(qs, "_tencent_quote", lambda s: None)
     d = qs.build_live("TSLA")
     assert (d["price"], d["change"], d["change_pct"], d["extended"]) == (410.50, -14.26, -3.36, None)
+
+
+# The first night of Nasdaq's overnight session, 20 tickers as they came (see the file's own note)
+NIGHT = json.loads((FIX / "nasdaq" / "overnight_2026-12-08.json").read_text())
+NIGHT.pop("_note")
+AT_NIGHT = datetime(2026, 12, 8, 21, 15, tzinfo=nq.ET)
+
+
+def test_overnight_the_close_is_what_the_overnight_change_is_measured_from():
+    """Nasdaq's "Closed at ... 4:00 PM ET" price was the last after-hours trade, not the close, for 19 of these
+    20 tickers. Tencent's price is the close (and Nasdaq's own daily table agrees: AAPL 354.05)."""
+    assert len(NIGHT) == 20
+    wrong = restored = 0
+    for sym, rec in NIGHT.items():
+        info, tq = rec["info"], rec["tencent"]
+        shown = nq.num(info["secondaryData"]["lastSalePrice"])
+        wrong += round(shown, 4) != tq["price"]
+        reg, ext = nq.regular_and_extended(info)
+        assert ext is info["primaryData"], sym
+        if nq.num(ext.get("netChange")) is None:                 # unchanged overnight: Nasdaq gives no change figure
+            assert reg is info["secondaryData"], sym
+            continue
+        restored += 1
+        price, change = nq.num(reg["lastSalePrice"]), nq.num(reg["netChange"])
+        assert price == tq["price"], sym
+        assert round(price - change, 4) == tq["prev_close"], sym
+        assert nq.num(reg["percentageChange"]) == round((tq["price"] / tq["prev_close"] - 1) * 100, 2), sym
+        assert reg["lastTradeTimestamp"] == info["secondaryData"]["lastTradeTimestamp"]
+    assert (wrong, restored) == (19, 17)             # the three without a change figure are put right by build_live
+    assert nq.regular_and_extended(NIGHT["GME"]["info"])[0] is NIGHT["GME"]["info"]["secondaryData"]    # already the close
+    for sym in ("AAPL", "SPY", "NIO"):
+        assert qs.session_status(NIGHT[sym]["info"], AT_NIGHT) == "closed"
+
+
+def test_official_close_is_left_alone_unless_the_figures_make_one():
+    reg = {"lastSalePrice": "$364.57", "netChange": "-3.55", "percentageChange": "-0.96%", "lastTradeTimestamp": "Closed at Dec 8, 2026 4:00 PM ET"}
+    ext = {"lastSalePrice": "$361.78", "netChange": "-2.92"}
+    fixed = nq.with_official_close(reg, ext)
+    assert (fixed["lastSalePrice"], fixed["netChange"], fixed["percentageChange"]) == ("$364.70", "-3.42", "-0.93%")
+    assert fixed["restoredFrom"] == "$364.57" and reg["lastSalePrice"] == "$364.57"          # the answer itself is not touched
+    assert nq.with_official_close({**reg, "lastSalePrice": "$2.3223", "netChange": "-0.0477"}, {"lastSalePrice": "$2.31", "netChange": "-0.01"})["lastSalePrice"] == "$2.32"
+    assert nq.with_official_close({**reg, "lastSalePrice": "$0.5120", "netChange": "+0.0020"}, {"lastSalePrice": "$0.5200", "netChange": "+0.0065"})["lastSalePrice"] == "$0.5135"
+    for name, e in (("no change on the extended trade", {"lastSalePrice": "$361.78", "netChange": ""}),
+                    ("no extended price", {"lastSalePrice": "N/A", "netChange": "-2.92"}),
+                    ("the two already agree", {"lastSalePrice": "$364.00", "netChange": "-0.57"}),
+                    ("a change measured from the previous close", {"lastSalePrice": "$361.78", "netChange": "-6.34"}),
+                    ("a figure that cannot be a close", {"lastSalePrice": "$361.78", "netChange": "+300.00"})):
+        assert nq.with_official_close(reg, e) is reg, name
+    assert nq.with_official_close({**reg, "netChange": "UNCH"}, ext)["lastSalePrice"] == "$364.57"
+
+
+def night_quote(monkeypatch, sym, tencent=True):
+    rec = NIGHT[sym]
+    stub_nasdaq(monkeypatch, rec["info"], rec["summary"], eps=8.98)
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: rec["tencent"] if tencent else None)
+    monkeypatch.setattr(qs, "_now_et", lambda: AT_NIGHT)
+    return qs.build_live(sym)
+
+
+def test_live_overnight_shows_the_days_own_close_range_and_volume(monkeypatch):
+    d = night_quote(monkeypatch, "AAPL")
+    assert (d["price"], d["change"], d["change_pct"], d["market_status"]) == (354.05, 4.59, 1.31, "closed")
+    assert (d["trade_date"], d["trade_time"]) == ("2026-12-08", "4:00 PM ET")
+    assert d["prev_close"] == 349.46                   # Nasdaq's "Previous Close" read 354.05 by then: the close itself
+    assert (d["day_low"], d["day_high"], d["volume"]) == (348.16, 354.7, 38083153)    # not the night's 352.13-353.52 and 12,673
+    assert d["open"] == 350.63 and d["day_low"] <= d["price"] <= d["day_high"]
+    assert d["extended"] == {"session": "overnight", "price": 352.8937, "change": -1.1563, "change_pct": -0.33,
+                             "as_of_text": "Dec 8, 2026 9:17 PM ET"}
+    assert round(d["extended"]["price"] - d["extended"]["change"], 4) == d["price"]
+    assert d["pe_ttm"] == nq.pe_ttm(354.05, 8.98) and d["bid"] == 352.74             # the bid and ask are the night's
+    # a fund: its summary had not moved on to the next session, and its range held stray overnight trades
+    d = night_quote(monkeypatch, "SPY")
+    assert (d["price"], d["change"], d["prev_close"]) == (724.36, 3.22, 721.14)
+    assert (d["day_low"], d["day_high"], d["volume"]) == (719.36, 725.82, 33818584)
+    # every ticker of that night: the close, its change and the session's own figures
+    for sym, rec in NIGHT.items():
+        d, tq = night_quote(monkeypatch, sym), rec["tencent"]
+        assert (d["price"], d["prev_close"]) == (tq["price"], tq["prev_close"]), sym
+        assert d["change"] == round(tq["price"] - tq["prev_close"], 4), sym
+        assert (d["day_low"], d["day_high"], d["volume"]) == (tq["low"], tq["high"], round(tq["volume"])), sym
+        assert d["day_low"] <= d["price"] <= d["day_high"], sym
+        assert d["extended"]["session"] == "overnight" and d["market_status"] == "closed", sym
+        assert round(d["extended"]["price"] - d["extended"]["change"], 4) == d["price"], sym
+
+
+def test_live_overnight_without_a_change_figure_and_without_the_second_feed(monkeypatch):
+    # LCID traded unchanged overnight: Nasdaq gave no change, so the close comes from Tencent and the line from it
+    d = night_quote(monkeypatch, "LCID")
+    assert (d["price"], d["change"], d["change_pct"], d["prev_close"]) == (2.32, -0.04, -1.69, 2.36)
+    assert d["extended"] == {"session": "overnight", "price": 2.32, "change": 0.0, "change_pct": 0.0, "as_of_text": "Dec 8, 2026 9:00 PM ET"}
+    # no second feed: the close is still Nasdaq's own arithmetic, and the night's range and volume are withheld
+    d = night_quote(monkeypatch, "AAPL", tencent=False)
+    assert (d["price"], d["change"], d["change_pct"], d["prev_close"]) == (354.05, 4.59, 1.31, 349.46)
+    assert (d["day_low"], d["day_high"], d["volume"], d["open"], d["session_bar"]) == (None, None, None, None, None)
+    d = night_quote(monkeypatch, "LCID", tencent=False)              # nothing to put the close back with: as it came
+    assert (d["price"], d["change"], d["prev_close"]) == (2.315, -0.045, 2.36)
+
+
+def test_overnight_words_and_the_line_they_label():
+    at = lambda h, m=0, day=8: datetime(2026, 12, day, h, m, tzinfo=nq.ET)
+    words = "Global Trading Session"
+    assert [qs._status(words, at(*t)) for t in ((21, 9), (3, 59), (4, 0), (12, 0), (17, 0))] == ["closed", "closed", "pre", "open", "post"]
+    assert qs._status(words, at(12), traded_now=False) == "closed" and qs._status(words, at(12, day=12)) == "closed"
+    assert not qs._unknown_words & {words}
+    info = NIGHT["TSLA"]["info"]
+    assert qs._extended(info, "closed")["session"] == "overnight" and qs._extended(info, "pre")["session"] == "pre"
+    early = {**info, "primaryData": {**info["primaryData"], "lastTradeTimestamp": "Dec 9, 2026 3:59 AM ET"}}
+    last = {**info, "primaryData": {**info["primaryData"], "lastTradeTimestamp": "Dec 8, 2026 7:59 PM ET"}}
+    dated = {**info, "primaryData": {**info["primaryData"], "lastTradeTimestamp": "Dec 8, 2026"}}
+    assert [qs._extended(x, "closed")["session"] for x in (early, last, dated)] == ["overnight", "post", "post"]
+    assert qs._extended(info, "post")["session"] == "post"
+
+
+def test_previous_close_and_day_figures():
+    assert qs.previous_close(354.05, 4.59, 354.05) == 349.46          # the summary has moved on to the next session
+    assert qs.previous_close(351.65, 0.54, 351.11) == 351.11 and qs.previous_close(351.65, 0.54, 351.1102) == 351.1102
+    assert qs.previous_close(1.07, -0.01, 1.07) == 1.08               # a cent apart is another figure, not rounding
+    assert qs.previous_close(351.65, None, 351.11) == 351.11 and qs.previous_close(None, 0.5, 351.11) == 351.11
+    assert qs.previous_close(351.65, 0.54, None) == 351.11 and qs.previous_close(None, None, None) is None
+    assert qs.previous_close(0.5, 0.6, 0.45) == 0.45                  # a base below zero is no close
+    bar = {"date": "2026-12-08", "open": 350.63, "high": 354.7, "low": 348.16, "volume": 38083153}
+    night, ext = (352.13, 353.52, 12673.6), {"session": "overnight", "price": 352.83}
+    assert qs.day_figures("closed", "2026-12-08", ext, bar, *night) == (348.16, 354.7, 38083153)
+    assert qs.day_figures("pre", "2026-12-08", ext, bar, *night) == (348.16, 354.7, 38083153)
+    assert qs.day_figures("closed", "2026-12-08", None, bar, *night) == (348.16, 354.7, 38083153)      # a weekend
+    assert qs.day_figures("closed", "2026-12-08", ext, {**bar, "volume": None}, *night) == (348.16, 354.7, None)
+    # during the session and after hours Nasdaq's own figures stay
+    assert qs.day_figures("open", "2026-12-08", None, bar, *night) == night
+    assert qs.day_figures("post", "2026-12-08", ext, bar, *night) == night
+    # a snapshot of another day, or none: the night's figures are not shown as the day's
+    assert qs.day_figures("closed", "2026-12-08", ext, {**bar, "date": "2026-12-07"}, *night) == (None, None, None)
+    assert qs.day_figures("closed", "2026-12-08", ext, None, *night) == (None, None, None)
+    assert qs.day_figures("closed", "2026-12-08", None, None, *night) == night and qs.day_figures("pre", "2026-12-08", ext, None, *night) == night
 
 
 def test_live_fast_skips_the_slow_figures_and_warm_list_leads_with_views(monkeypatch):
