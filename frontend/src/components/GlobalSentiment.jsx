@@ -250,7 +250,9 @@ export default function GlobalSentiment({ lang }) {
       border: '1px solid var(--border-primary)',
       borderRadius: 12,
       marginBottom: 10,
-      height: collapsed ? undefined : 'calc(100vh - 130px)',   // collapsed: just the title row, not an empty box
+      // collapsed: just the title row, not an empty box. On a phone the parts are stacked and the panel is as tall
+      // as they are: a height taken from the window left an empty band on a tall phone and cut the tiles on a short one
+      height: collapsed || isMobile ? undefined : 'calc(100vh - 130px)',
       minHeight: collapsed || isMobile ? undefined : 800,     // room for both gauges and the note under them on a short window
       display: 'flex',
       flexDirection: 'column',

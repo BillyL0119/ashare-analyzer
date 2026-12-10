@@ -44,7 +44,7 @@
 .bfs-quote-who .face img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .bfs-quote-who .face:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
 .bfs-quote-who b { display: block; font-size: 15px; font-weight: 500; color: var(--text-primary); }
-.bfs-quote-who .role { display: block; font-size: 13px; color: var(--text-muted); }
+.bfs-quote-who .role { display: block; font-size: 13px; color: var(--text-muted); text-wrap: balance; }   /* two lines split evenly, not one word alone */
 
 @media (max-width: 700px) {
   .bfs-quote { padding: 20px 20px 20px 36px; }
@@ -82,6 +82,7 @@
   .bfs-quote.is-band { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .bfs-quote.is-band .bfs-quote-head { flex-direction: row; justify-content: space-between; }
   .bfs-quote.is-band blockquote { padding-left: 0; border-left: 0; font-size: 19px; }
+  .bfs-quote.is-band .bfs-quote-who { max-width: none; }   /* stacked: the name and role have the whole row */
 }
 
 /* Chinese quotes: Long Cang handwriting, upright (CJK has no italic). Handwriting sits smaller in
@@ -153,4 +154,22 @@
   .bfs-memorial:not(.is-phone) .bfs-memorial-name { font-size: 30px; }
   .bfs-memorial:not(.is-phone) blockquote, .bfs-memorial:not(.is-phone) blockquote.is-long { font-size: 20px; }
   .bfs-memorial:not(.is-phone) blockquote:lang(zh), .bfs-memorial:not(.is-phone) blockquote.is-long:lang(zh) { font-size: 23px; }
+}
+/* The full site at a phone's width: a phone gets it on pages the phone UI does not have (news, screener, calendar)
+   and keeps it when the visitor goes on to the home page. The photograph is sized by the block's height, and with
+   the words in a narrow column the block grew so tall that the photograph was wider than the block and lay over
+   the words. Same arrangement as the phone card above (keep the two in step). */
+@media (max-width: 640px) {
+  .bfs-memorial:not(.is-phone) { display: block; min-height: 0; padding: 20px 20px 18px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-photo { height: min(92%, 224px); right: -52px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-text { max-width: 57%; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-label { margin-bottom: 8px; font-size: 12px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-name { font-size: 25px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-years { margin-top: 4px; font-size: 13px; }
+  .bfs-memorial:not(.is-phone) blockquote { margin-top: 16px; font-size: 18px; text-wrap: pretty; }
+  .bfs-memorial:not(.is-phone) blockquote.is-long { font-size: 16px; }
+  .bfs-memorial:not(.is-phone) blockquote:lang(zh) { font-size: 21px; }
+  .bfs-memorial:not(.is-phone) blockquote.is-long:lang(zh) { font-size: 19px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-line { margin-top: 14px; font-size: 12px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-credit { margin-top: 10px; font-size: 10px; }
 }

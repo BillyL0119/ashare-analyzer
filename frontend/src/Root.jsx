@@ -1,5 +1,7 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import { lazyRetry } from './utils/lazyRetry'
+import { freshLoad } from './utils/chunkReload'
 import SwitchToMobile from './components/SwitchToMobile'
 import { currentUI } from './utils/device'
 
@@ -21,7 +23,23 @@ const prerendered = document.getElementById('root')?.innerHTML.trim()
 const fallback = prerendered ? <div dangerouslySetInnerHTML={{ __html: prerendered }} /> : null
 
 export default function Root() {
+  // The UI is chosen when the page loads. A phone that opened a page only the full site has (news, the screener)
+  // and goes on from there, inside the full site, to a page the phone UI has (the home page, a stock) gets the
+  // phone UI for it: what that address gives when opened directly. The phone UI does the same the other way round
+  // (MobileApp.jsx, Elsewhere), so Back and Forward work whichever way the browser files the two addresses.
+  // A visitor who chose the full site keeps it (currentUI() reads that choice).
+  const { pathname } = useLocation()
+  const toPhone = !notFound && ui === 'desktop' && currentUI() === 'mobile'
+  useEffect(() => {
+    if (!toPhone) return undefined
+    freshLoad()
+    // a browser that kept this document for Back/Forward shows it again as it was left (empty): load again
+    const shown = (e) => { if (e.persisted) freshLoad() }
+    window.addEventListener('pageshow', shown)
+    return () => window.removeEventListener('pageshow', shown)
+  }, [toPhone, pathname])
   if (notFound) return <Suspense fallback={null}><NotFoundPage /></Suspense>
+  if (toPhone) return null
   return ui === 'mobile'
     ? <Suspense fallback={fallback}><MobileApp /></Suspense>
     : <><Suspense fallback={fallback}><App /></Suspense><SwitchToMobile /></>

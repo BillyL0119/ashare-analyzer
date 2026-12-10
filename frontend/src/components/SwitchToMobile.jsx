@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router-dom'
 import { parseUserAgent, setUIOverride, mobileSupports } from '../utils/device'
 import { freshLoad } from '../utils/chunkReload'
 import useLangStore from '../store/langStore'
@@ -7,8 +8,12 @@ const LABEL = { zh: '切换到手机版', en: 'Mobile site', ja: 'モバイル�
 /** Shown only to phone visitors who chose the desktop site, so they can get back to the app-style UI. */
 export default function SwitchToMobile() {
   const lang = useLangStore((s) => s.lang)
-  if (!parseUserAgent(navigator.userAgent).phone || !mobileSupports(window.location.pathname)) return null
+  const { pathname } = useLocation()      // follows the address: the full site moves between pages without a load
+  if (!parseUserAgent(navigator.userAgent).phone || !mobileSupports(pathname)) return null
   return (
+    <>
+    {/* room under the page's last line, so the button never lies over the footer's links */}
+    <div aria-hidden="true" style={{ height: 'calc(env(safe-area-inset-bottom, 0px) + 64px)' }} />
     <button
       onClick={() => { setUIOverride('mobile'); freshLoad() }}
       style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)', zIndex: 9999,
@@ -17,5 +22,6 @@ export default function SwitchToMobile() {
     >
       {LABEL[lang] || LABEL.en}
     </button>
+    </>
   )
 }

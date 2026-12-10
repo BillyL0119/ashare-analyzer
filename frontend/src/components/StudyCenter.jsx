@@ -682,7 +682,10 @@ function AITutor({ topicId, exam, lang, accentColor }) {
 
 
 // ── Economic Event Price Chart ─────────────────────────────────────────────────
-function EventPriceChart({ eventId, tickers, zh }) {
+// The events file names each index in Chinese only; outside the Chinese site the chart's legend uses these
+const INDEX_NAME_EN = { '^IXIC': 'Nasdaq', '000001.SS': 'Shanghai Composite', '^GSPC': 'S&P 500' }
+
+function EventPriceChart({ eventId, tickers, zh, narrow }) {
   const [prices, setPrices] = useState(null)
   const [loading, setLoading] = useState(false)
 
@@ -700,10 +703,11 @@ function EventPriceChart({ eventId, tickers, zh }) {
   const theme = useThemeStore((s) => s.theme)   // re-draw the chart (palette is read when the option is built) on a theme switch
   const option = useMemo(() => {
     if (!prices) return null
+    const nameOf = (t) => (zh ? t.label : (INDEX_NAME_EN[t.symbol] || t.label))
     const series = tickers.map((t) => {
       const data = (prices[t.symbol] || []).map((p) => [p.date, p.value])
       return {
-        name: t.label,
+        name: nameOf(t),
         type: 'line',
         data,
         smooth: true,
@@ -731,7 +735,7 @@ function EventPriceChart({ eventId, tickers, zh }) {
         },
       },
       legend: {
-        data: tickers.map((t) => t.label),
+        data: tickers.map(nameOf),
         textStyle: { color: THEME.text, fontSize: 12 },
         top: 8,
       },
@@ -744,7 +748,8 @@ function EventPriceChart({ eventId, tickers, zh }) {
       },
       yAxis: {
         type: 'value',
-        name: zh ? '相对指数 (=100)' : 'Normalised (=100)',
+        // at a phone's width the legend needs the whole top row, and the card's title already says "= 100 at the start"
+        name: narrow ? '' : (zh ? '相对指数 (=100)' : 'Normalised (=100)'),
         nameTextStyle: { color: THEME.text, fontSize: 10 },
         axisLine: { show: false },
         axisLabel: { color: THEME.text, fontSize: 10 },
@@ -752,7 +757,7 @@ function EventPriceChart({ eventId, tickers, zh }) {
       },
       series,
     }
-  }, [prices, tickers, zh, theme])
+  }, [prices, tickers, zh, theme, narrow])
 
   if (loading) return (
     <div style={{ height: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
@@ -783,6 +788,7 @@ const TIME_MACHINE = { financial_crisis_2008: 'gfc_2008', covid_2020: 'covid_202
 
 function EventTimeline({ zh }) {
   const navigate = useNavigate()
+  const narrow = useMobile()   // a phone's width: the list above the text, not beside it (the text was one word wide)
   const [events, setEvents]       = useState([])
   const [loading, setLoading]     = useState(false)
   const [activeId, setActiveId]   = useState(null)
@@ -803,15 +809,15 @@ function EventTimeline({ zh }) {
   const active = events.find((e) => e.id === activeId)
 
   return (
-    <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flex: 1, overflow: 'hidden', flexDirection: narrow ? 'column' : 'row' }}>
 
       {/* ── Left timeline column ── */}
       <div style={{
-        width: 220, flexShrink: 0,
+        flexShrink: 0,
+        ...(narrow ? { maxHeight: 208, borderBottom: `1px solid ${BDR}` } : { width: 220, borderRight: `1px solid ${BDR}` }),
         background: SIDEBAR_BG,
-        borderRight: `1px solid ${BDR}`,
         overflowY: 'auto',
-        padding: '20px 0',
+        padding: narrow ? '14px 0 8px' : '20px 0',
       }}>
         <div style={{ padding: '0 16px 12px', fontSize: 11, fontWeight: 600, color: `rgba(74,156,171,0.7)`, letterSpacing: 0 }}>
           {zh ? '历史大事件' : 'Major Events'}
@@ -879,7 +885,7 @@ function EventTimeline({ zh }) {
             {zh ? '选择左侧事件' : 'Select an event'}
           </div>
         ) : (
-          <div style={{ padding: '28px 36px 48px', maxWidth: 820 }}>
+          <div style={{ padding: narrow ? '20px 16px 40px' : '28px 36px 48px', maxWidth: 820 }}>
 
             {/* Header */}
             <div style={{ marginBottom: 24 }}>
@@ -917,7 +923,7 @@ function EventTimeline({ zh }) {
               <div style={{ fontSize: 12, fontWeight: 600, color: ACCENT, marginBottom: 12, letterSpacing: 0 }}>
                 {zh ? '市场走势（以事件起点=100标准化）' : 'Market Performance (normalised to 100 at start)'}
               </div>
-              <EventPriceChart eventId={active.id} tickers={active.tickers} zh={zh} />
+              <EventPriceChart eventId={active.id} tickers={active.tickers} zh={zh} narrow={narrow} />
             </div>
 
             {/* Exam points */}
@@ -971,9 +977,11 @@ export default function StudyCenter({ lang }) {
   const location = useLocation()
   const navigate = useNavigate()
 
-  const examFromUrl = location.pathname.match(/^\/study\/(\w+)$/)?.[1]
-  // ?topic=ib_6 (from the case library) opens that topic once the curriculum has loaded
-  const [topicFromUrl] = useState(() => new URLSearchParams(location.search).get('topic'))
+  // /study/ib is an exam. A lesson of it is /study/ib?topic=ib_6 (the case library links this way) or, as the phone
+  // site writes it, /study/ib/ib_6: a link copied on a phone opened the home page here. Either opens that lesson
+  // once the curriculum has loaded.
+  const [, examFromUrl, topicInPath] = location.pathname.match(/^\/study\/(\w+)(?:\/(\w+))?\/?$/) || []
+  const [topicFromUrl] = useState(() => new URLSearchParams(location.search).get('topic') || topicInPath || null)
   const [activeExam, setActiveExam] = useState(
     () => VALID_EXAMS.includes(examFromUrl) ? examFromUrl : 'stocks'
   )

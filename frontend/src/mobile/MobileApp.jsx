@@ -1,10 +1,11 @@
 import { Suspense, useEffect, useState } from 'react'
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import './mobile.css'
 import { useT } from './i18n'
 import { Icon } from './icons'
 import Settings from './Settings'
 import Market from './tabs/Market'
+import Elsewhere from './Elsewhere'
 import { lazyPage } from './lazyPage'
 import { PageSkeleton } from './ui'
 import { warm } from '../utils/lazyRetry'
@@ -149,7 +150,7 @@ export default function MobileApp() {
           <Route path="/admin/quant" element={<Page><Quant /></Page>} />
           <Route path="/admin/journal" element={<Page><div className="m-journal"><JournalPage lang={lang} onOpenAuth={() => setSettings(true)} /></div></Page>} />
           <Route path="/alerts" element={<Page><AlertsPage lang={lang} phone /></Page>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<div className="m-scroll"><Elsewhere /></div>} />
         </Routes>
       </Suspense>
       {!inStock && <TabBar />}

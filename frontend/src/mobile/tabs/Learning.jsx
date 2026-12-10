@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import casesStrings from '../../components/cases/casesStrings'
 import diagramNav, { STUDY_DIAGRAM_LINKS } from '../../components/diagrams/diagramNav'
 import governorStrings from '../../components/governor/governorStrings'
-import { Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import useLangStore from '../../store/langStore'
 import { useT } from '../i18n'
 import { useAPI } from '../data'
@@ -10,6 +10,7 @@ import { loc } from '../helpers'
 import { Icon } from '../icons'
 import { ErrorBox, Section, Skeleton, SkeletonRows } from '../ui'
 import LineIcon from '../../components/Icon'
+import Elsewhere from '../Elsewhere'
 
 const EXAM_ORDER = ['stocks', 'alevel', 'igcse', 'ap_macro', 'ap_micro', 'ib']
 const EXAM_LABEL = { alevel: 'A-Level', igcse: 'IGCSE', ap_macro: 'AP Macro', ap_micro: 'AP Micro', ib: 'IB', stocks: '股票入门' }
@@ -28,7 +29,8 @@ function useProgress() {
 function List() {
   const t = useT(); const nav = useNavigate(); const lang = useLangStore((s) => s.lang)
   const { data, error, reload } = useAPI('/study/curriculum')
-  const [exam, setExam] = useState(() => localStorage.getItem('bfs_m_exam') || 'stocks')
+  const asked = useLocation().state?.exam   // the address named an exam (ExamAddress below)
+  const [exam, setExam] = useState(() => (EXAM_ORDER.includes(asked) ? asked : localStorage.getItem('bfs_m_exam') || 'stocks'))
   const progress = useProgress()
   useEffect(() => { document.querySelector('.m-strip [aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [exam])
   const cur = data?.curricula?.find((c) => c.key === exam)
@@ -109,6 +111,7 @@ function Topic() {
   const t = useT(); const nav = useNavigate(); const lang = useLangStore((s) => s.lang)
   const progress = useProgress()
   const { data, error, reload } = useAPI(`/study/topic/${exam}/${topic}`)
+  const gone = error?.message === 'HTTP 404'   // no such lesson (an old or mistyped address): open the exam's list
   const { data: cur } = useAPI('/study/curriculum')
   const [open, setOpen] = useState({})
   const course = useMemo(() => {
@@ -120,12 +123,13 @@ function Topic() {
   // key terms only exist in zh and en
   const terms = (s) => (lang !== 'zh' && s.key_terms_en?.length ? s.key_terms_en : s.key_terms) || []
   const done = progress.has(exam, topic)
-  const examName = EXAM_LABEL[exam]?.startsWith('股') ? t(EXAM_LABEL[exam]) : (EXAM_LABEL[exam] || exam.toUpperCase())
+  const label = EXAM_ORDER.includes(exam) ? EXAM_LABEL[exam] : null   // not EXAM_LABEL[exam] alone: /study/constructor/x is an address too
+  const examName = label?.startsWith('股') ? t(label) : (label || exam.toUpperCase())
 
   return (
     <div className="m-stack" style={{ gap: 16 }}>
       <div className="m-nav"><button className="m-iconbtn" onClick={() => (window.history.length > 1 ? nav(-1) : nav('/study'))} aria-label={t('返回')}>{Icon.back}</button></div>
-      {!data ? (error ? <ErrorBox onRetry={reload} /> : <><Skeleton h={40} w="80%" /><Skeleton h={220} r={20} /></>) : (
+      {!data ? (gone ? <Navigate to="/study" replace state={{ exam }} /> : error ? <ErrorBox onRetry={reload} /> : <><Skeleton h={40} w="80%" /><Skeleton h={220} r={20} /></>) : (
         <>
           <div>
             <h1 style={{ fontSize: 28, fontWeight: 600, margin: '0 2px 12px', letterSpacing: -.3, lineHeight: 1.2 }}>{loc(data, 'title', lang)}</h1>
@@ -192,11 +196,26 @@ function Callout({ title, color, text }) {
   )
 }
 
+// The full site's study addresses, opened on a phone: /study/ib is an exam and /study/ib?topic=ib_6 a lesson of it
+// (the case pages link to lessons this way), where this UI writes /study/ib/ib_6. They showed an empty page.
+// Reading charts and the big events (/study/kline, /study/events) are pages only the full site has.
+function ExamAddress() {
+  const { exam } = useParams()
+  const topic = new URLSearchParams(useLocation().search).get('topic')
+  if (exam === 'ai_teacher') return <Navigate to="/ai-teacher" replace />
+  if (!EXAM_ORDER.includes(exam)) return <Elsewhere to="/study" />
+  return topic && /^\w+$/.test(topic)
+    ? <Navigate to={`/study/${exam}/${topic}`} replace />
+    : <Navigate to="/study" replace state={{ exam }} />
+}
+
 export default function Learning() {
   return (
     <Routes>
       <Route index element={<List />} />
       <Route path=":exam/:topic" element={<Topic />} />
+      <Route path=":exam" element={<ExamAddress />} />
+      <Route path="*" element={<Navigate to="/study" replace />} />
     </Routes>
   )
 }

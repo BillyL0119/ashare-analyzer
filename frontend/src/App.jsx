@@ -113,7 +113,7 @@ export default function App() {
   const navigate  = useNavigate()
   // Derive active tab from URL — no state needed
   const stockRouteMatch = location.pathname.match(/^\/stock\/(\w+)\/(.+)$/)
-  const studyRouteMatch = location.pathname.match(/^\/study\/(\w+)$/)
+  const studyRouteMatch = location.pathname.match(/^\/study\/\w+(\/\w+)?\/?$/)   // /study/ib, and a lesson as the phone site writes it: /study/ib/ib_6
   const classRouteMatch = location.pathname.match(/^\/class\/([A-Za-z0-9]{6})$/)   // an invite link
   const caseRouteMatch = location.pathname.match(/^\/cases\/([A-Za-z0-9_-]+)\/?$/)   // one case's own page
   const appTab = stockRouteMatch ? 'analysis'

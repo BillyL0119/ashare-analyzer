@@ -53,9 +53,10 @@ export function chooseUI({ ua = '', width = 1024, search = '', storage = null } 
   return 'desktop'
 }
 
-/** Pages the phone UI implements. Anything else (privacy policy, news, universities, ...) keeps the full site. */
+/** Pages the phone UI implements. Anything else (privacy policy, news, universities, ...) keeps the full site:
+ *  so do two tabs of the study centre, reading charts (/study/kline) and the big events (/study/events). */
 export function mobileSupports(pathname = '/') {
-  return pathname === '/' || /^\/(stock\/(cn|us|hk|jp)\/[^/]+|study(\/.*)?|ai-teacher|paper|time-machine|governor|cases(\/[A-Za-z0-9_-]+)?|diagrams|class(\/[A-Za-z0-9]{6})?|admin\/quant|admin\/journal|alerts)\/?$/.test(pathname)
+  return pathname === '/' || /^\/(stock\/(cn|us|hk|jp)\/[^/]+|study(\/(?!(?:kline|events)\/?$).*)?|ai-teacher|paper|time-machine|governor|cases(\/[A-Za-z0-9_-]+)?|diagrams|class(\/[A-Za-z0-9]{6})?|admin\/quant|admin\/journal|alerts)\/?$/.test(pathname)
 }
 
 export function currentUI() {
