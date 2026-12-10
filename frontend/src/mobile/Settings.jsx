@@ -1,6 +1,7 @@
 import useLangStore, { rememberLang } from '../store/langStore'
 import useThemeStore from '../store/themeStore'
 import { setUIOverride, inAppName } from '../utils/device'
+import { freshLoad } from '../utils/chunkReload'
 import { useT, SUPPORTED_LANGS } from './i18n'
 import { Segment } from './ui'
 import { useState } from 'react'
@@ -15,7 +16,7 @@ export default function Settings({ onClose }) {
   const inApp = inAppName()
 
   const changeLang = (code) => { setLang(code); rememberLang(code) }
-  const desktop = () => { setUIOverride('desktop'); window.location.reload() }
+  const desktop = () => { setUIOverride('desktop'); freshLoad() }
 
   return (
     <div className="m-sheet-back" onClick={onClose}>
@@ -36,7 +37,7 @@ export default function Settings({ onClose }) {
               {SUPPORTED_LANGS.map((l) => (
                 <button key={l.code} aria-pressed={lang === l.code} onClick={() => changeLang(l.code)}
                   style={{ padding: '10px 4px', borderRadius: 999, fontWeight: 600, fontSize: 14,
-                    background: lang === l.code ? 'var(--accent)' : 'var(--surface-hi)', color: lang === l.code ? '#fff' : 'var(--text)' }}>{l.label}</button>
+                    background: lang === l.code ? 'var(--accent-fill)' : 'var(--surface-hi)', color: lang === l.code ? '#fff' : 'var(--text)' }}>{l.label}</button>
               ))}
             </div>
           </div>

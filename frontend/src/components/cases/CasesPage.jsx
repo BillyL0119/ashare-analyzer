@@ -95,7 +95,7 @@ function CaseCard({ c, s, board, studyHref, saved, onToggleSave, onConcept, conc
     <article className="cs-card" style={{ display: 'grid', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span className="cs-muted" style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>{c.date} · {c.source}{c.source_lang ? ` · ${s.sourceLang[c.source_lang] || ''}` : ''}</span>
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <span className="cs-tags" style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {c.concepts.map((k) => <button key={k.id} className="cs-tag" onClick={() => onConcept(k.id)}>{k.name}</button>)}
         </span>
       </div>

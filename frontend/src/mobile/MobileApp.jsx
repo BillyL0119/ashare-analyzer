@@ -1,27 +1,57 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Suspense, useEffect, useState } from 'react'
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import './mobile.css'
 import { useT } from './i18n'
 import { Icon } from './icons'
 import Settings from './Settings'
 import Market from './tabs/Market'
+import { lazyPage } from './lazyPage'
+import { PageSkeleton } from './ui'
+import { warm } from '../utils/lazyRetry'
 import { trackFeature, trackVisit } from '../utils/analytics'
 import useAuthStore from '../store/authStore'
 import useLangStore from '../store/langStore'
 import useAccountSync from '../hooks/useAccountSync'
 
-const StockDetail = lazy(() => import('./tabs/StockDetail'))
-const Learning = lazy(() => import('./tabs/Learning'))
-const AITeacher = lazy(() => import('./tabs/AITeacher'))
-const Paper = lazy(() => import('./tabs/Paper'))
-const TimeMachine = lazy(() => import('./tabs/TimeMachine'))
-const Cases = lazy(() => import('./tabs/Cases'))
-const Diagrams = lazy(() => import('./tabs/Diagrams'))
-const Governor = lazy(() => import('./tabs/Governor'))
-const Classes = lazy(() => import('./tabs/Classes'))
-const Quant = lazy(() => import('./tabs/Quant'))   // admin-only research desk, simple mode
-const JournalPage = lazy(() => import('../components/journal/JournalPage'))   // admin's own trades (same page as desktop)
-const AlertsPage = lazy(() => import('../components/alerts/AlertsPage'))     // price alerts (same page as desktop)
+// Each page downloads on demand, files first and with retries (lazyPage)
+const StockDetail = lazyPage(() => import('./tabs/StockDetail'))
+const Learning = lazyPage(() => import('./tabs/Learning'))
+const AITeacher = lazyPage(() => import('./tabs/AITeacher'))
+const Paper = lazyPage(() => import('./tabs/Paper'))
+const TimeMachine = lazyPage(() => import('./tabs/TimeMachine'))
+const Cases = lazyPage(() => import('./tabs/Cases'))
+const Diagrams = lazyPage(() => import('./tabs/Diagrams'))
+const Governor = lazyPage(() => import('./tabs/Governor'))
+const Classes = lazyPage(() => import('./tabs/Classes'))
+const Quant = lazyPage(() => import('./tabs/Quant'))   // admin-only research desk, simple mode
+const JournalPage = lazyPage(() => import('../components/journal/JournalPage'))   // admin's own trades (same page as desktop)
+const AlertsPage = lazyPage(() => import('../components/alerts/AlertsPage'))     // price alerts (same page as desktop)
+
+// Once the first page has settled, the files of the pages most visitors open next are downloaded in the
+// background: a stock page and its chart first (a tap on a stock is what the home page is for), then the other
+// tabs. A tap then opens from the browser's cache. One file set at a time and at low priority, so the page's own
+// requests are not held up. Not done when the phone asks for less data, reports a 2G connection, or needed more
+// than 6 s to get this far (a poor connection: the pages then download when asked for, with retries).
+const NEXT_PAGES = [
+  () => warm(() => import('./tabs/StockDetail')),
+  () => warm(() => import('../lib/echarts')),
+  () => warm(() => import('./tabs/Paper')),
+  () => warm(() => import('./tabs/Learning')),
+  () => warm(() => import('./tabs/AITeacher')),
+]
+function useWarmNextPages() {
+  useEffect(() => {
+    const net = navigator.connection
+    if (net?.saveData || /(^|-)2g$/.test(net?.effectiveType || '') || performance.now() > 6000) return undefined
+    let stopped = false
+    const timer = setTimeout(async () => {
+      for (const job of NEXT_PAGES) {
+        if (stopped || !(await job())) return        // a download failed: the connection is poor, leave it alone
+      }
+    }, 2500)
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [])
+}
 
 // Tab titles, the same wording as the desktop site (a stock page sets its own)
 const TITLES = {
@@ -39,7 +69,7 @@ const TITLES = {
   en: {
     analysis: 'Best Friend Stock | Free US & China Stock Analysis, Paper Trading and Economics',
     study: 'Best Friend Stock | Economics Study Center: A-Level, IB, AP, IGCSE',
-    paper_trading: 'Best Friend Stock | Paper Trading with $1M Virtual Cash',
+    paper_trading: 'Best Friend Stock | Paper Trading with US$100,000 of Virtual Cash',
     ai_tutor: 'Best Friend Stock | AI Economics Teacher',
     time_machine: 'Best Friend Stock | History Time Machine: Trade Through 2008, 2020 and 2022',
     cases: 'Best Friend Stock | Economics Case Library: Real-World Examples for IB, A-Level and AP Essays',
@@ -74,6 +104,7 @@ export default function MobileApp() {
     useAuthStore.getState().init().then((fn) => { cleanup = fn })
     return () => { cleanup?.() }
   }, [])
+  useWarmNextPages()
   const loc = useLocation()
   const inStock = loc.pathname.startsWith('/stock/')
   const fullScreen = inStock || /^\/study\/.+/.test(loc.pathname)
@@ -101,10 +132,10 @@ export default function MobileApp() {
 
   return (
     <div className="m-app">
-      <Suspense fallback={<div className="m-scroll" />}>
+      <Suspense fallback={<div className="m-scroll"><PageSkeleton /></div>}>
         <Routes>
           <Route path="/" element={<Page><Market onSettings={() => setSettings(true)} /></Page>} />
-          <Route path="/stock/:market/:code" element={<Page bare><StockDetail /></Page>} />
+          <Route path="/stock/:market/:code" element={<Page bare><StockDetail frame={StockFrame} waiting={<StockFrame><PageSkeleton /></StockFrame>} /></Page>} />
           <Route path="/study/*" element={<Page bare={fullScreen}><Learning /></Page>} />
           <Route path="/ai-teacher" element={<AITeacher />} />
           <Route path="/paper" element={<Page><Paper /></Page>} />
@@ -124,6 +155,20 @@ export default function MobileApp() {
       {!inStock && <TabBar />}
       {settings && <Settings onClose={() => setSettings(false)} />}
     </div>
+  )
+}
+
+// The stock page has no tab bar: while its files download, and if they do not arrive, the way back stays on screen
+function StockFrame({ children }) {
+  const nav = useNavigate()
+  const t = useT()
+  return (
+    <>
+      <div className="m-nav">
+        <button className="m-iconbtn" onClick={() => (window.history.length > 1 ? nav(-1) : nav('/'))} aria-label={t('返回')}>{Icon.back}</button>
+      </div>
+      {children}
+    </>
   )
 }
 

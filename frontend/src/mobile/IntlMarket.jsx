@@ -39,7 +39,7 @@ export default function IntlMarket({ market }) {
   return (
     <div className="m-card mi-card">
       <b style={{ fontSize: 17 }}>{t[market]}</b>
-      {delayNote(market, lang) && <div className="m-sub" style={{ color: 'var(--orange, #c2410c)', marginTop: -4 }}>{delayNote(market, lang)}</div>}
+      {delayNote(market, lang) && <div className="m-note" style={{ marginTop: -4 }}>{delayNote(market, lang)}</div>}
       {d.indices?.length > 0 && (
         <div className="mi-idx">
           {d.indices.map((i) => (

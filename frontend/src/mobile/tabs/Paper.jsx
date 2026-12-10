@@ -16,6 +16,7 @@ import { estFee } from '../../components/paper/ui'
 import { paperKey, paperHeaders } from '../../utils/paperAuth'
 import useAuthStore from '../../store/authStore'
 import getDeviceId from '../../utils/deviceId'
+import { freshLoad } from '../../utils/chunkReload'
 import LineIcon from '../../components/Icon'
 
 // Signed in: the user's account (shared with the desktop site); otherwise this browser's device id
@@ -318,7 +319,7 @@ function MissionsCard({ missions, onAction }) {
               <b style={{ fontSize: 15 }}>{next.title}</b>
               <span className="m-muted" style={{ fontSize: 13, lineHeight: 1.45 }}>{next.body}</span>
             </div>
-            {next.action && <button onClick={() => onAction(next)} style={{ flex: 'none', padding: '8px 14px', borderRadius: 999, background: 'var(--accent)', color: '#fff', fontWeight: 600, fontSize: 13.5 }}>{t('去完成')}</button>}
+            {next.action && <button onClick={() => onAction(next)} style={{ flex: 'none', padding: '8px 14px', borderRadius: 999, background: 'var(--accent-fill)', color: '#fff', fontWeight: 600, fontSize: 13.5 }}>{t('去完成')}</button>}
           </div>
         )}
         {open && (
@@ -414,7 +415,7 @@ function PaperSearch({ only, first, onTrade }) {
               </div>
               {r.pct != null && <Pill value={r.pct} market={r.market} width={68} />}
               <button onClick={(e) => { e.stopPropagation(); setQ(''); onTrade(r) }}
-                style={{ flex: 'none', padding: '6px 12px', borderRadius: 999, background: 'var(--accent)', color: '#fff', fontSize: 13, fontWeight: 600 }}>{t('交易')}</button>
+                style={{ flex: 'none', padding: '6px 12px', borderRadius: 999, background: 'var(--accent-fill)', color: '#fff', fontSize: 13, fontWeight: 600 }}>{t('交易')}</button>
             </div>
           ))}
         </div>
@@ -503,7 +504,7 @@ function Board({ market, onClose }) {
     <Sheet onClose={onClose}>
       <div className="m-stack" style={{ gap: 16 }}>
         <div style={{ textAlign: 'center', fontWeight: 600, fontSize: 17 }}>{t('收益排行榜')} · {t(chipLabel(market))}</div>
-        {err ? <ErrorBox onRetry={() => { setErr(false); window.location.reload() }} /> : !rows ? <Skeleton h={180} r={20} /> : rows.length === 0 ? (
+        {err ? <ErrorBox onRetry={() => { setErr(false); freshLoad() }} /> : !rows ? <Skeleton h={180} r={20} /> : rows.length === 0 ? (
           <div className="m-muted" style={{ textAlign: 'center', fontSize: 14, padding: '24px 8px' }}>{t('还没有人在这个市场交易过，完成第一笔交易就能上榜')}</div>
         ) : (
           <>
@@ -658,11 +659,14 @@ export default function Paper() {
   }
 
   return (
-    <div className="m-stack" style={{ gap: 22, paddingBottom: 72 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+    <div className="m-stack" style={{ gap: 22 }}>
+      {/* Pinned bar, as in the app: the new-order button lives here, so it is always within reach and never sits on top of the page */}
+      <div className="m-nav" style={{ marginBottom: -10 }}>
         <button className="m-iconbtn" onClick={() => setSheet('reset')} aria-label={t('重置账户')}>↺</button>
-        <b>{t('模拟盘')}</b>
+        {!ended && <span style={{ width: 38, flex: 'none' }} aria-hidden="true" />}
+        <div className="m-nav-title">{t('模拟盘')}</div>
         <button className="m-iconbtn" onClick={() => (gameId ? document.getElementById('pt-standings')?.scrollIntoView({ behavior: 'smooth' }) : setSheet('board'))} aria-label={t('收益排行榜')}><LineIcon name="trophy" size={20} /></button>
+        {!ended && <button className="m-iconbtn" onClick={() => setSheet({ side: 'buy' })} aria-label={t('买入')} style={{ color: 'var(--accent)' }}>{Icon.plus}</button>}
       </div>
       <PaperSearch only={gameId ? market : null} first={market} onTrade={(r) => { if (!gameId && r.market !== active) setActive(r.market); setSheet({ side: 'buy', symbol: r.code }) }} />
       {/* The switch drives the whole page (account card, positions, trades), so it sits on top */}
@@ -672,7 +676,7 @@ export default function Paper() {
           {(acc?.games || []).map((x) => (
             <button key={x.id} onClick={() => setActive('g:' + x.id)} aria-pressed={active === 'g:' + x.id}
               style={{ flex: 'none', padding: '7px 13px', borderRadius: 999, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis',
-                background: active === 'g:' + x.id ? 'var(--accent)' : 'var(--surface-hi)', color: active === 'g:' + x.id ? '#fff' : 'var(--text)' }}>{x.name}</button>
+                background: active === 'g:' + x.id ? 'var(--accent-fill)' : 'var(--surface-hi)', color: active === 'g:' + x.id ? '#fff' : 'var(--text)' }}>{x.name}</button>
           ))}
           <button onClick={() => setSheet('games')} style={{ flex: 'none', padding: '7px 13px', borderRadius: 999, fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', border: '1px dashed var(--stroke)', color: 'var(--accent)' }}>+ {t('比赛')}</button>
         </div>
@@ -787,7 +791,7 @@ export default function Paper() {
             </span>
             <b style={{ fontSize: 16 }}>{t('暂无持仓')}</b>
             <span className="m-label">{t('用虚拟资金练习买卖，不承担真实风险')}</span>
-            {!ended && <button onClick={() => setSheet({ side: 'buy' })} style={{ marginTop: 4, padding: '10px 22px', borderRadius: 999, background: 'var(--accent)', color: '#fff', fontWeight: 600, fontSize: 14 }}>{t('买入第一只股票')}</button>}
+            {!ended && <button onClick={() => setSheet({ side: 'buy' })} style={{ marginTop: 4, padding: '10px 22px', borderRadius: 999, background: 'var(--accent-fill)', color: '#fff', fontWeight: 600, fontSize: 14 }}>{t('买入第一只股票')}</button>}
           </div>
         ) : (
           <div className="m-card flush">
@@ -841,7 +845,7 @@ export default function Paper() {
             {view.txs.map((x, i) => CORP_LABEL[x.type] ? (
               // Dividend / split / bonus shares, applied on the ex-date
               <div className="m-row" key={i}>
-                <span className="m-num" style={{ width: 28, height: 28, borderRadius: 14, flex: 'none', display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 600, color: '#fff', background: '#4f86f7' }}>{t(CORP_BADGE[x.type])}</span>
+                <span className="m-num" style={{ width: 28, height: 28, borderRadius: 14, flex: 'none', display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 600, color: '#fff', background: 'var(--accent-fill)' }}>{t(CORP_BADGE[x.type])}</span>
                 <div className="m-grow"><div className="m-name">{t(CORP_LABEL[x.type])} · {x.name || x.symbol}</div>
                   <div className="m-label m-num">{x.type === 'dividend' ? t('每股 %@', cur + num(x.price)) : `${x.ratio || ''} · ${x.shares > 0 ? '+' : ''}${t('%lld股', x.shares)}`}</div></div>
                 <div style={{ textAlign: 'right' }}>{x.amount ? <div className="m-num" style={{ fontWeight: 600, color: changeColor(x.amount, market) }}>{x.amount > 0 ? '+' : '-'}{money(Math.abs(x.amount), cur)}</div> : null}<div className="m-label">{x.date}</div></div>
@@ -865,11 +869,6 @@ export default function Paper() {
         </Section>
       )}
       <div className="m-footer">{t('仅供学习，不构成投资建议')}</div>
-
-      {!ended && (
-        <button onClick={() => setSheet({ side: 'buy' })} aria-label={t('买入')} style={{ position: 'fixed', right: 20, bottom: 'calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 16px)', width: 56, height: 56, borderRadius: 28, color: '#fff', fontSize: 30, lineHeight: 1,
-          background: 'var(--accent)', zIndex: 15 }}>+</button>
-      )}
 
       {sheet?.side && view && <TradeSheet key={`${active}-${sheet.side}-${sheet.symbol || ''}`} market={market} view={raw} init={sheet} gameId={gameId} onClose={() => setSheet(null)} onDone={done} />}
       {sheet === 'board' && <Board market={market} onClose={() => setSheet(null)} />}

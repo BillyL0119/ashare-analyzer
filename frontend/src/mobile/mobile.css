@@ -2,8 +2,8 @@
 .m-app {
   --bg: #0e1625; --surface: #141e31; --surface-hi: #1a263c;
   --stroke: rgba(255,255,255,.10); --text: #DDE3EE; --text-2: #aebbd1; --text-3: #8494b2;
-  --accent: #4f86f7; --accent-2: #4f86f7; --shadow: none;
-  --cn-up: #E5484D; --cn-down: #4CC38A;
+  --accent: #4f86f7; --accent-2: #4f86f7; --accent-fill: #2563eb; --shadow: none;   /* --accent as text and marks, --accent-fill under white text (5.2:1) */
+  --cn-up: #E5484D; --cn-down: #4CC38A; --warn: #F59E0B;   /* --warn: a caution in words (delayed quotes), 7.8:1 here */
   --radius: 20px; --tile: 14px;
   --tabbar-h: 58px;
   position: fixed; inset: 0; display: flex; flex-direction: column;
@@ -15,8 +15,9 @@
 :root[data-theme="light"] .m-app {
   --bg: #F3F6FB; --surface: #FFFFFF; --surface-hi: #E9EFF8;
   --stroke: rgba(10,31,68,.09); --text: #0A1F44; --text-2: #475B82; --text-3: #566B92;   /* muted text at 4.5:1 on white */
-  --accent: #143A80; --accent-2: #143A80; --shadow: none;
-  --cn-up: #DC2626; --cn-down: #15803D;   /* a shade darker on white so changes stay readable */
+  --accent: #143A80; --accent-2: #143A80; --accent-fill: #143A80; --shadow: none;
+  --cn-up: #BF1F1F; --cn-down: #137236;   /* dark enough for 4.5:1 on white AND on their own tint (pills, tinted tiles) */
+  --warn: #B45309;
 }
 .m-app *, .m-app *::before, .m-app *::after { box-sizing: border-box; }
 :where(.m-app) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -45,7 +46,7 @@
 :where(.m-app) { --m-serif: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans", "Noto Sans", system-ui, sans-serif; }
 .m-serif-num { font-family: var(--m-serif) !important; font-weight: 600 !important; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.03em; }
 .m-sec { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 10px; color: var(--text-2); font-size: 13px; font-weight: 600; letter-spacing: .4px; }
-.m-sec button { color: var(--accent); font-weight: 600; font-size: 13px; }
+.m-sec button { color: var(--accent); font-weight: 600; font-size: 13px; padding: 13px 10px; margin: -13px -10px; }   /* 44pt tall to the finger, same size to the eye */
 
 /* cards */
 .m-card { background: var(--surface); border: 1px solid var(--stroke); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
@@ -55,17 +56,20 @@
 .m-grow { flex: 1; min-width: 0; }
 .m-name { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-sub { font-size: 12px; color: var(--text-2); font-family: ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-note { font-size: 12px; line-height: 1.4; color: var(--warn); }   /* a sentence under a figure (delayed quotes): the text face, and it may wrap; .m-sub is for codes */
 .m-muted { color: var(--text-2); }
 
 /* pills / segments / chips */
 .m-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 68px; padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; }
 .m-seg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--surface-hi); }
-.m-seg button { padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
-.m-seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
-.m-seg.full { display: flex; } .m-seg.full button { flex: 1; text-align: center; }
+.m-seg button { padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.m-seg button[aria-pressed="true"] { background: var(--accent-fill); color: #fff; }
+.m-seg.full { display: flex; } .m-seg.full button { flex: 1; min-width: 0; padding-left: 4px; padding-right: 4px; text-align: center; }
+/* names of unequal length (US Stocks ... Japan Stocks): each part takes the room its own name needs, then they share the rest */
+.m-seg.full.fit button { flex: 1 1 auto; }
 .m-chip { display: inline-flex; padding: 3px 8px; border-radius: 999px; background: var(--surface-hi); color: var(--text-2); font-size: 11px; font-weight: 600; }
 .m-btn { display: flex; align-items: center; justify-content: center; width: 100%; padding: 15px; border-radius: 18px; color: #fff; font-weight: 600; font-size: 16px;
-  background: var(--accent); }
+  background: var(--accent-fill); }
 .m-btn[disabled] { opacity: .4; }
 .m-btn.ghost { background: var(--surface-hi); color: var(--text); }
 .m-link { color: var(--accent); font-weight: 600; }
@@ -128,6 +132,7 @@
 .m-qs-term { text-align: left; min-height: 44px; padding: 10px 0; font-size: 13.5px; color: var(--text-2); text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-color: var(--text-3); flex: 0 1 46%; }
 .m-qs-term[aria-expanded="true"] { color: var(--accent); }
 .m-qs-val { font-size: 14px; font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; flex: 1 1 auto; align-self: center; padding: 6px 0; }
+.m-qs-wait { display: inline-block; width: 3.6em; height: 0.95em; border-radius: 5px; vertical-align: -0.12em; }
 .m-qs-sub { display: block; font-size: 11.5px; font-weight: 400; color: var(--text-2); }
 .m-qs-range { display: block; position: relative; height: 4px; margin: 6px 0 2px auto; max-width: 150px; border-radius: 2px; background: var(--surface-hi); }
 .m-qs-range i { position: absolute; top: -2px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--accent); }
@@ -206,3 +211,15 @@
 /* the journal page (desktop component) inside the phone shell */
 .m-journal { padding: 12px 12px 24px; }
 .m-journal .jn-stats { grid-template-columns: 1fr 1fr; }
+
+/* ── Pages shared with the desktop site (time machine, governor, classes, cases, diagrams) ─────────────────────
+   They write the site's bright blue straight into their own rules. Inside the phone UI a filled control takes the
+   phone's fill (white text on the bright blue is 3.5:1) and blue text takes the phone's accent, which is navy in
+   the light theme. The desktop keeps its own colours: its button fill is a separate decision. */
+.m-app .tm-btn.primary, .m-app .gv-btn.primary, .m-app .cl-btn.primary { background: var(--accent-fill); }
+.m-app .cs-pill.on, .m-app .dl-pill.on { background: var(--accent-fill); border-color: var(--accent-fill); }
+.m-app .cs-tag, .m-app .cs-concept.on, .m-app .gv-chip.on, .m-app .gv-topic b,
+.m-app .dl-seg button.on, .m-app .dl-act.primary, .m-app .dl-topic b { color: var(--accent); }
+.m-app .gv-chip.on, .m-app .dl-act.primary { border-color: var(--accent); }
+/* a case's concept tags sit on their own line under the date, from the left (on the desktop they sit at the right of that line) */
+.m-app .cs-tags { margin-left: 0 !important; flex-basis: 100%; }

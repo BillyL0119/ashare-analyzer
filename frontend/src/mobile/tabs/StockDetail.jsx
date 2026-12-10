@@ -2,7 +2,7 @@ import { delayNote } from '../../utils/quoteDelay'
 import useLangStore from '../../store/langStore'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import ReactECharts from '../../lib/echarts'
+import LazyChart from '../LazyChart'
 import useWatchlistStore from '../../store/watchlistStore'
 import AlertButton from '../../components/alerts/AlertButton'
 import { useT } from '../i18n'
@@ -16,6 +16,9 @@ import { Icon } from '../icons'
 import MovesPanel from '../../components/moves/MovesPanel'
 import movesStrings from '../../components/moves/movesStrings'
 import { KeyStats, Performance, AnalystSnapshot, Peers } from '../QuoteSections'
+import summaryStrings from '../../components/quotepage/summaryStrings'
+import { extendedLabel, extendedSessionNow, extendedTime, statusLine } from '../../components/quotepage/session'
+import { fmtCompact, fmtPrice, fmtSignedPct, isNum } from '../../components/quotepage/format'
 
 const PERIODS = [['10', '10日'], ['30', '30日'], ['60', '60日'], ['120', '120日'], ['250', '1年']]
 const css = (name) => (typeof document === 'undefined' ? '#888' : getComputedStyle(document.querySelector('.m-app') || document.body).getPropertyValue(name).trim() || '#888')
@@ -87,7 +90,7 @@ function KLine({ all, count, market, indicator }) {
           <b style={{ color: changeColor(chg, market) }}>{pct(chg)}</b>
         </div>
       )}
-      <ReactECharts option={opt} notMerge style={{ height: sub ? 420 : 330, width: '100%' }} opts={{ renderer: 'canvas' }}
+      <LazyChart option={opt} notMerge height={sub ? 420 : 330} opts={{ renderer: 'canvas' }}
         onEvents={{ updateAxisPointer: (e) => { const v = e?.axesInfo?.[0]?.value; if (typeof v === 'number') setSel(v) }, globalout: () => setSel(null) }} />
     </div>
   )
@@ -218,7 +221,7 @@ function Fundamentals({ symbol }) {
               <b style={{ fontSize: 15 }}>{t('财务表现')}</b>
               {d.quarterly && <Segment value={freq} onChange={setFreq} options={[{ value: 'annual', label: t('年度') }, { value: 'quarterly', label: t('季度') }]} />}
             </div>
-            <ReactECharts option={option} notMerge style={{ height: 180, width: '100%' }} />
+            <LazyChart option={option} notMerge height={180} />
             <div style={{ overflowX: 'auto' }}>
               <table className="m-num" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead><tr><th />{f.periods.map((p) => <th key={p} style={{ textAlign: 'right', fontWeight: 600, color: 'var(--text-2)', padding: '4px 0 6px 6px' }}>{shortPeriod(p)}</th>)}</tr></thead>
@@ -268,6 +271,26 @@ function Fundamentals({ symbol }) {
   )
 }
 
+/** Under a US price: when it is from, and the pre-market, after-hours or overnight trade (as on the desktop page). */
+function SessionLines({ d, lang }) {
+  const S = summaryStrings(lang)
+  const ext = d.extended
+  const time = extendedTime(ext)
+  const digits = isNum(ext?.price) && Math.abs(ext.price) < 1 ? 4 : 2
+  return (
+    <div style={{ marginTop: 4, display: 'grid', gap: 2, fontSize: 12.5, lineHeight: 1.4, color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' }}>
+      <span>{statusLine(d, lang, S)}</span>
+      {ext && isNum(ext.price) && (
+        <span>
+          {extendedLabel(ext.session, S)} <b style={{ color: 'var(--text)', fontWeight: 600 }}>${fmtPrice(ext.price, lang, digits)}</b>
+          {isNum(ext.change_pct) && <span style={{ color: changeColor(ext.change_pct, 'us'), marginLeft: 6 }}>{fmtSignedPct(ext.change_pct)}</span>}
+          {time && <span style={{ marginLeft: 6 }}>{time} ET</span>}
+        </span>
+      )}
+    </div>
+  )
+}
+
 export default function StockDetail() {
   const { market, code } = useParams()
   const t = useT(); const nav = useNavigate()
@@ -279,7 +302,19 @@ export default function StockDetail() {
   const lang = useLangStore((s) => s.lang)
   const intl = market !== 'cn'             // US, Hong Kong, Japan: same quote/history shapes
   const hkjp = market === 'hk' || market === 'jp'
+  const us = market === 'us'
   const q = useAPI(quotePath(market, code), { refreshMs: 30000 })
+  // US pages: the live quote behind the line under the price ("At close ...", pre-market / after hours / overnight)
+  // and the key statistics. The quick answer comes first (about a second); the complete one fills in the rest.
+  const full = useAPI(`/us/quote/${code}/live`, { enabled: us, refreshMs: extendedSessionNow() ? 15000 : 60000 })
+  const quick = useAPI(`/us/quote/${code}/live?fast=1`, { enabled: us && !full.fresh, persist: false })
+  let liveData = full.data
+  if (!full.fresh && quick.data) {
+    // a copy kept from an earlier visit has the slow figures; today's quick answer has today's prices
+    const today = Object.fromEntries(Object.entries(quick.data).filter(([, v]) => v != null))
+    liveData = full.data ? { ...full.data, ...today, partial: false } : quick.data
+  }
+  const live = { data: liveData, error: full.error, reload: full.reload, now: full.fresh ? full.data : quick.data }
   const h = useAPI(historyPath(market, code, 250))
   const all = h.data ? (market === 'cn' ? h.data.candles : h.data.data) : null
   const candles = useMemo(() => (all ? all.slice(-Number(period)) : []), [all, period])
@@ -307,8 +342,9 @@ export default function StockDetail() {
   const myriad = ['zh', 'ja', 'ko'].includes(lang)   // 亿/万 read naturally only in these
   const money = (v) => {
     if (!(v > 0)) return '--'
-    if (intl || !myriad) return CUR[market] + (v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : (v / 1e6).toFixed(1) + 'M')
-    return v >= 1e8 ? (v / 1e8).toFixed(2) + t('亿') : (v / 1e4).toFixed(2) + t('万')
+    if (!myriad) return CUR[market] + (v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : (v / 1e6).toFixed(1) + 'M')
+    // the language's own words (3.19万亿, 22.8亿, 39.79兆), not T and B; the currency in front for markets abroad
+    return (intl ? CUR[market] : '') + fmtCompact(v, lang)
   }
   const fmtVol = (v) => {
     if (!(v > 0)) return '--'
@@ -323,7 +359,7 @@ export default function StockDetail() {
       <div className="m-nav">
         <button className="m-iconbtn" onClick={() => (window.history.length > 1 ? nav(-1) : nav('/'))} aria-label={t('返回')}>{Icon.back}</button>
         <div className="m-nav-title"><div style={{ fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
-          {price != null && <small className="m-num" style={{ color: c }}>{num(price)} {pct(p)}</small>}</div>
+          {price != null && <small className="m-num"><span className="m-muted">{num(price)}</span> <span style={{ color: c }}>{pct(p)}</span></small>}</div>
         <AlertButton variant="phone" market={market} code={code} name={name} price={price} lang={lang} />
         <button className="m-iconbtn" onClick={() => (watched ? remove(code) : add({ code, name, market }))} aria-label={watched ? t('移出自选') : t('加入自选')}>{watched ? Icon.starFill : Icon.star}</button>
       </div>
@@ -331,23 +367,25 @@ export default function StockDetail() {
       <div style={{ padding: '0 4px' }}>
         {price == null ? <Skeleton h={50} w={190} /> : (
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-            <span className="m-num m-serif-num" style={{ fontSize: 44, color: c }}>{num(price)}</span>
+            <span className="m-num m-serif-num" style={{ fontSize: 44 }}>{num(price)}</span>
             <span style={{ display: 'grid', gap: 3 }}><Pill value={p} market={market} width={86} /><span className="m-num" style={{ color: c, fontSize: 12.5, fontWeight: 600, paddingLeft: 4 }}>{d.change > 0 ? '+' : ''}{num(d.change)}</span></span>
           </div>
         )}
-        {price != null && delayNote(market, lang) && <div className="m-sub" style={{ marginTop: 2, color: 'var(--orange, #c2410c)' }}>{delayNote(market, lang)}</div>}
+        {price != null && delayNote(market, lang) && <div className="m-note" style={{ marginTop: 2 }}>{delayNote(market, lang)}</div>}
+        {us && live.now && <SessionLines d={live.now} lang={lang} />}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
-          <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span><span className="m-sub" style={{ flex: 'none' }}>{code}</span><span className="m-chip">{t(chipLabel(market))}</span>
+          <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span><span className="m-sub" style={{ flex: 'none' }}>{code}</span><span className="m-chip" style={{ flex: 'none', whiteSpace: 'nowrap' }}>{t(chipLabel(market))}</span>
           <button onClick={() => nav(`/paper?buy=${encodeURIComponent(code)}&market=${market}`)}
-            style={{ marginLeft: 'auto', flex: 'none', padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 600, color: '#fff', background: 'var(--accent)' }}>
+            style={{ marginLeft: 'auto', flex: 'none', padding: '7px 13px', borderRadius: 999, fontSize: 13, fontWeight: 600, color: '#fff', background: 'var(--accent-fill)' }}>
             {t('模拟买入')}
           </button>
         </div>
       </div>
 
-      {d && (intl || d.market_cap > 0) && (
+      {/* US pages have all of this in Key statistics below, from one source (two sources gave two market caps) */}
+      {d && !us && (hkjp || d.market_cap > 0) && (
         <div style={{ display: 'flex', alignItems: 'stretch', background: 'var(--surface-hi)', borderRadius: 14, padding: '12px 0' }}>
-          {(intl ? [[t('总市值'), money(d.market_cap)], [t('市盈率'), d.pe_ratio > 0 ? d.pe_ratio.toFixed(1) : '--'], [t('成交额'), money(d.amount)]]
+          {(hkjp ? [[t('总市值'), money(d.market_cap)], [t('市盈率'), d.pe_ratio > 0 ? d.pe_ratio.toFixed(1) : '--'], [t('成交额'), money(d.amount)]]
             // A-shares: turnover is already in the grid below, so P/B takes its place
             : [[t('总市值'), money(d.market_cap)], [t('市盈率'), d.pe_ttm > 0 ? d.pe_ttm.toFixed(1) : '--'], [t('市净率'), d.pb > 0 ? d.pb.toFixed(2) : '--']]
           ).map(([k, v], i) => (
@@ -361,12 +399,12 @@ export default function StockDetail() {
       <div className="m-card" style={{ padding: 12 }}>
         <Segment full value={period} onChange={setPeriod} options={PERIODS.map(([v, l]) => ({ value: v, label: t(l) }))} />
         <div style={{ height: 8 }} />
-        <Segment full value={indicator} onChange={setIndicator} options={[{ value: 'ma', label: t('指标') }, { value: 'macd', label: 'MACD' }, { value: 'rsi', label: 'RSI' }, { value: 'boll', label: 'BOLL' }]} />
+        <Segment full value={indicator} onChange={setIndicator} options={[{ value: 'ma', label: t('均线') }, { value: 'macd', label: 'MACD' }, { value: 'rsi', label: 'RSI' }, { value: 'boll', label: 'BOLL' }]} />
         <div style={{ height: 12 }} />
         {!all ? (h.error ? <ErrorBox onRetry={h.reload} /> : <Skeleton h={300} r={14} />) : <KLine all={all} count={Number(period)} market={market} indicator={indicator} />}
       </div>
 
-      <div className="m-card" style={{ display: 'grid', gap: 16 }}>
+      {!us && <div className="m-card" style={{ display: 'grid', gap: 16 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14 }}>
           {[...grid, [t('成交量'), fmtVol(vol)], intl
               ? [t('日内振幅'), high > 0 && low > 0 && prevClose > 0 ? ((high - low) / prevClose * 100).toFixed(2) + '%' : '--']
@@ -377,18 +415,19 @@ export default function StockDetail() {
         {pos != null && (
           <div>
             <div className="m-label" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}><span>{has52 ? t('52周最低') : t('区间最低')}</span><span>{has52 ? t('52周最高') : t('区间最高')}</span></div>
-            <div style={{ position: 'relative', height: 14 }}>
-              <span style={{ position: 'absolute', left: 0, right: 0, top: 4, height: 6, borderRadius: 3, background: `linear-gradient(90deg, ${changeColor(-1, market)}, ${changeColor(1, market)})`, opacity: .75 }} />
-              <span style={{ position: 'absolute', top: 0, width: 14, height: 14, borderRadius: 7, background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.35)', left: `calc((100% - 14px) * ${pos})` }} />
+            {/* where the price sits in the range: a plain track and one dot (a red-to-green band said "low is bad") */}
+            <div style={{ position: 'relative', height: 12 }}>
+              <span style={{ position: 'absolute', left: 0, right: 0, top: 4, height: 4, borderRadius: 2, background: 'var(--surface-hi)' }} />
+              <span style={{ position: 'absolute', top: 1, width: 10, height: 10, borderRadius: 5, background: 'var(--accent)', left: `calc((100% - 10px) * ${pos})` }} />
             </div>
             <div className="m-num" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7, fontSize: 12.5, fontWeight: 600 }}><span>{num(lo)}</span><span>{num(hi)}</span></div>
           </div>
         )}
-      </div>
+      </div>}
 
       {market === 'us' && (
         <>
-          <KeyStats symbol={code} />
+          <KeyStats symbol={code} live={live} />
           <Performance symbol={code} />
           <AnalystSnapshot symbol={code} />
           <Peers symbol={code} onOpen={(sym) => nav(`/stock/us/${encodeURIComponent(sym)}`)} />

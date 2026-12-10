@@ -368,7 +368,7 @@ export default function Market({ onSettings }) {
       </div>
       <QuoteOfDay />
       <SearchBox />
-      <div style={{ marginBottom: 20 }}><Segment full value={mode} onChange={setMode} options={[{ value: 'us', label: t('美股') }, { value: 'cn', label: t('A股') }, { value: 'hk', label: t('港股') }, { value: 'jp', label: t('日股') }]} /></div>
+      <div style={{ marginBottom: 20 }}><Segment full fit value={mode} onChange={setMode} options={[{ value: 'us', label: t('美股') }, { value: 'cn', label: t('A股') }, { value: 'hk', label: t('港股') }, { value: 'jp', label: t('日股') }]} /></div>
       <div className="m-stack">
         <LessonCard key={mode} market={mode} />
         <PracticeGames lang={lang} variant="phone" onOpen={(item) => homeNav(item.path)} />

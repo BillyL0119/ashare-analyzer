@@ -2,9 +2,10 @@
 //
 // Opens every main page in a real browser, each in a FRESH profile (no saved language, no login), the way a
 // first-time visitor sees it: on desktop, again on desktop as a returning visitor (language already chosen), and
-// on a phone. A page fails when it shows the error box ("出错了 / Something went wrong"), throws an uncaught
-// JavaScript error, gets a 4xx/5xx answer from the site itself, or is wider than the screen. A failing page is
-// tried once more after a pause, so one slow answer or a restart does not raise an alarm.
+// on a phone. A page fails when the app does not start, when it shows the error box ("出错了 / Something went
+// wrong") or one of the "could not load" notices, throws an uncaught JavaScript error, gets a 4xx/5xx answer from
+// the site itself, or is wider than the screen. A failing page is tried once more after a pause, so one slow
+// answer or a restart does not raise an alarm.
 //
 // Why: on 2026-11-25 a sweep found that every first-time desktop visitor had seen the error box for three weeks
 // (WelcomeModal) and that a Career tab crashed when clicked; nothing checked pages in a browser.
@@ -38,7 +39,9 @@ const PASSES = [
 ]
 const SETTLE_MS = 4000
 const RETRY_MS = 20000
-const ERROR_BOX = /出错了|Something went wrong/
+const START_MS = 30000
+// The error box, and the notices shown when a page's files could not be downloaded (ErrorBoundary.jsx, index.html)
+const ERROR_BOX = /(?:出错了|Something went wrong|没能下载完|could not finish downloading|页面文件没能加载|页面没能加载完|could not finish loading)[^\n]*\n?[^\n]*/
 
 async function visit(browser, pass, path) {
   const ctx = await browser.newContext({ ...pass.device, userAgent: `${pass.device.userAgent || 'Mozilla/5.0'} bfs-browser-check` })
@@ -53,6 +56,10 @@ async function visit(browser, pass, path) {
   })
   try {
     await page.goto(BASE + path, { waitUntil: 'load', timeout: 45000 })
+    // Since 2026-12-09 a script in the page downloads the app's files and only then starts it, so "load" no longer
+    // waits for the app: wait until it has drawn something.
+    await page.waitForFunction(() => !!document.getElementById('root')?.firstChild, null, { timeout: START_MS })
+      .catch(() => problems.push(`the app did not start within ${START_MS / 1000} s`))
     await page.waitForTimeout(SETTLE_MS)
     for (const [p, label] of CLICKS) {
       if (p !== path) continue
@@ -61,7 +68,8 @@ async function visit(browser, pass, path) {
       if (await button.count()) { await button.evaluate((b) => b.click()); await page.waitForTimeout(1500) } else problems.push(`button ${label} not found`)
     }
     const text = await page.evaluate(() => document.body.innerText)
-    if (ERROR_BOX.test(text)) problems.push(`error box: ${text.match(/出错了[^\n]*\n?[^\n]*|Something went wrong[^\n]*/)?.[0]?.slice(0, 160)}`)
+    const box = text.match(ERROR_BOX)
+    if (box) problems.push(`error box: ${box[0].replace(/\s+/g, ' ').slice(0, 160)}`)
     if (text.trim().length < 80) problems.push('page is almost empty')
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     if (over > 2) problems.push(`page is ${over}px wider than the screen`)

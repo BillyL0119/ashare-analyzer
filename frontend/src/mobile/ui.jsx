@@ -38,19 +38,37 @@ export function SkeletonRows({ rows = 4 }) {
   )
 }
 
+/** The place of a page whose files are still downloading: a title, a card and a few rows, in outline. After
+ * eight seconds a line says that the connection is slow, so that the outline is not taken for a frozen page. */
+export function PageSkeleton() {
+  const t = useT()
+  const [slow, setSlow] = useState(false)
+  useEffect(() => { const id = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(id) }, [])
+  return (
+    <div className="m-stack" style={{ gap: 18, paddingTop: 6 }} aria-busy="true">
+      {slow
+        ? <div role="status" style={{ minHeight: 26, fontSize: 13.5, lineHeight: '26px', color: 'var(--text-2)' }}>{t('网络较慢，仍在加载…')}</div>
+        : <Skeleton h={26} w={150} />}
+      <Skeleton h={132} r={20} />
+      <SkeletonRows rows={5} />
+    </div>
+  )
+}
+
 export function ErrorBox({ onRetry }) {
   const t = useT()
   return (
     <div className="m-card m-empty">
       <div style={{ marginBottom: 12 }}>{t('加载失败')}</div>
-      <button className="m-pill" style={{ background: 'var(--accent)', color: '#fff' }} onClick={onRetry}>{t('重试')}</button>
+      <button className="m-pill" style={{ background: 'var(--accent-fill)', color: '#fff' }} onClick={onRetry}>{t('重试')}</button>
     </div>
   )
 }
 
-export function Segment({ value, onChange, options, full }) {
+// `fit`: parts as wide as their own labels need (for names of unequal length), instead of equal parts
+export function Segment({ value, onChange, options, full, fit }) {
   return (
-    <div className={'m-seg' + (full ? ' full' : '')} role="group">
+    <div className={'m-seg' + (full ? ' full' : '') + (fit ? ' fit' : '')} role="group">
       {options.map((o) => (
         <button key={o.value} aria-pressed={value === o.value} onClick={() => { navigator.vibrate?.(8); onChange(o.value) }}>{o.label}</button>
       ))}
@@ -98,7 +116,10 @@ export function Gauge({ title, score = 0, label }) {
           strokeDasharray={len} strokeDashoffset={len * (1 - shown / 100)} style={{ transition: 'stroke-dashoffset .9s ease-out' }} />
         <text x={cx} y={cy - 4} textAnchor="middle" className="m-num" style={{ fontSize: 28, fontWeight: 600, fill: 'var(--text)' }}>{Math.round(score)}</text>
       </svg>
-      <div style={{ color: gaugeTint(score), fontWeight: 600, fontSize: 13 }}>{label}</div>
+      {/* the word wears the text colour (the yellow of "neutral" was unreadable on white); the dot carries the tint */}
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text)', fontWeight: 600, fontSize: 13 }}>
+        <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: gaugeTint(score), flex: 'none' }} />{label}
+      </div>
     </div>
   )
 }

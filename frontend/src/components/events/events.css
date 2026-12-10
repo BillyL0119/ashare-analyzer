@@ -14,7 +14,8 @@
 }
 .ev-nav button:hover { background: var(--bg-hover); color: var(--text-primary); }
 .ev-nav button:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 1px; }
-.ev-strip-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 16px; }
+/* max-width: the site-wide `* { max-width: 100% }` would keep this at the card's inner width, 32 px short of the card's right edge */
+.ev-strip-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 16px; max-width: none; }
 .ev-strip { display: grid; grid-template-columns: repeat(7, minmax(104px, 1fr)); min-width: 728px; border-top: 1px solid var(--border-primary); border-bottom: 1px solid var(--border-primary); }
 .ev-day {
   display: grid; gap: 2px; text-align: left; padding: 10px 12px 10px; border: none; border-left: 1px solid var(--border-primary);

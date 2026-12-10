@@ -265,7 +265,7 @@ export default function App() {
     const titlesEn = {
       analysis:     'Best Friend Stock | Free US & China Stock Analysis, Paper Trading and Economics',
       news:         'Best Friend Stock | Daily Market News',
-      paper:        'Best Friend Stock | Paper Trading with $1M Virtual Cash',
+      paper:        'Best Friend Stock | Paper Trading with US$100,000 of Virtual Cash',
       time_machine: 'Best Friend Stock | History Time Machine: Trade Through 2008, 2020 and 2022',
       kline_training: 'Best Friend Stock | K-line training: judge a hidden chart, then compare your score with a coin',
       cases:        'Best Friend Stock | Economics Case Library: Real-World Examples for IB, A-Level and AP Essays',

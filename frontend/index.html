@@ -10,6 +10,123 @@
     <meta name="description" content="BestFriendStock.com - 专为学生设计的免费股票分析平台。支持美股、A股K线图、AI智能分析、模拟炒股（美股10万美元、A股100万元虚拟资金）、A-Level/IB/AP/IGCSE经济学学习中心、全球商学院指南（QS前100）。完全免费，由高中生开发。" />
     <meta name="keywords" content="美股分析,A股分析,股票K线图,AI股票分析,模拟炒股,虚拟炒股,A-Level经济学,IB经济学,AP经济学,IGCSE经济学,商学院指南,QS排名,技术指标,MACD,RSI,bestfriendstock,免费股票,学生炒股,全球市场,情绪指数" />
     <meta name="theme-color" content="#0a111d" />
+    <!-- The first thing on screen, before the app's scripts have arrived: the page's own background and, if the
+         wait lasts, the site's name with a moving line under it. On a phone with a poor connection the scripts can
+         take many seconds (20 s and more were measured, on a blank white page). #boot sits right after #root and is
+         hidden as soon as #root has content, so nothing has to remove it. The reader's saved theme is applied
+         first (store/themeStore.js does the same later); without a saved one the site's default, dark, is used.
+         Without scripts #boot stays hidden and the text for readers without scripts (in the body) is the page.
+
+         The same script starts the app. The build takes the app's own script tags out of this page and lists the
+         files in the table below, under "@start" (vite.config.js, bfs-chunk-map). They are downloaded here first,
+         each with up to three attempts, and the app's script is added to the page only when all of them are in the
+         browser's cache. Why: a script file that does not arrive stays failed in Safari for as long as the page
+         lives, and one that was preloaded fails again, without a request, on a reload made right away (measured in
+         iOS 27.2 Safari, 2026-12-08). A plain download can simply be repeated. src/utils/lazyRetry.js does the
+         same for the pages opened later and holds the measurements: keep the two alike. In development there is
+         no table and the script tag at the end of the page starts the app.
+         (Do not spell the body or noscript tags out in a comment up here: backend/services/case_pages.py and
+         seo_stock.py find the page's body by the first occurrence of the tag.) -->
+    <!--bfs-chunks-->
+    <script>
+    (function() {
+      var doc = document.documentElement;
+      try { doc.setAttribute('data-theme', localStorage.getItem('bfs_theme') === 'light' ? 'light' : 'dark'); } catch (e) { /* storage blocked: the dark default */ }
+      doc.setAttribute('data-boot', '');
+      function waiting() { var root = document.getElementById('root'); return !root || !root.firstChild; }
+      // Open this page again as a new visit, not as a "reload": after location.reload() Safari takes every file
+      // from the network for as long as the page is loading, whatever its cache holds, so each file downloaded
+      // below would be downloaded a second time by the app's script (measured 2026-12-08). Going to the same
+      // address uses the cache. (With a #fragment that would only scroll, so then it is a reload after all.)
+      function fresh() { if (window.location.hash) window.location.reload(); else window.location.replace(window.location.href); }
+
+      // A line of help under the name: after 12 s "still loading", or "could not load" when it is so. Made here and
+      // not written in the page, so that search engines do not read it as the page's text.
+      var failed = false;
+      function hint(fail) {
+        failed = failed || fail;
+        var boot = document.getElementById('boot');
+        if (!boot) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function() { hint(false); }); return; }
+        if (!waiting()) return;
+        var box = document.getElementById('boot-hint');
+        if (!box) {
+          box = document.createElement('div'); box.id = 'boot-hint'; box.setAttribute('role', 'status');
+          box.appendChild(document.createElement('div')); box.appendChild(document.createElement('div'));
+          var again = document.createElement('button'); again.type = 'button'; again.textContent = '重新加载 / Reload';
+          again.onclick = fresh;
+          box.appendChild(again); boot.appendChild(box);
+        }
+        if (failed) boot.setAttribute('data-failed', '');
+        box.children[0].textContent = failed ? '页面没能加载完，请检查网络后重试' : '网络较慢，仍在加载…';
+        box.children[1].textContent = failed ? 'The page could not finish loading. Check your connection and try again.' : 'Still loading on a slow connection…';
+      }
+      setTimeout(function() { hint(false); }, 12000);
+
+      // Load the page again, but not twice within 30 s: the second time the reader is told instead.
+      function again() {
+        var now = Date.now(), last = now;
+        try { last = +sessionStorage.getItem('bfs_boot_reload') || 0; sessionStorage.setItem('bfs_boot_reload', String(now)); } catch (e) { /* cannot remember: do not reload */ }
+        if (now - last > 30000) fresh(); else hint(true);
+      }
+      // The app's script itself did not load although its files were downloaded (or, in development, at all)
+      window.addEventListener('error', function(e) {
+        var el = e.target;
+        if (el && el.tagName === 'SCRIPT' && el.type === 'module' && waiting()) again();
+      }, true);
+
+      var files = null;
+      try { files = JSON.parse(document.getElementById('bfs-chunks').textContent)['@start']; } catch (e) { /* development */ }
+      if (!files || !files.length) return;
+      function run() {
+        var s = document.createElement('script'); s.type = 'module'; s.crossOrigin = 'anonymous'; s.src = files[0];
+        document.head.appendChild(s);
+      }
+      // One file, to its last byte. An attempt is given up when no byte has come for 10 s; 404 means that a newer
+      // build has replaced the file (an address that does not exist answers with a page of HTML).
+      function get(url, left) {
+        var ctrl = new AbortController(), timer;
+        function arm() { clearTimeout(timer); timer = setTimeout(function() { ctrl.abort(); }, 10000); }
+        arm();
+        return fetch(url, { signal: ctrl.signal, credentials: 'same-origin' }).then(function(res) {
+          if (res.status === 404 || res.status === 410 || /text\/html/i.test(res.headers.get('content-type') || '')) throw { gone: true };
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          var reader = res.body && res.body.getReader ? res.body.getReader() : null;
+          if (!reader) return res.arrayBuffer();
+          return (function pump() { arm(); return reader.read().then(function(part) { return part.done ? null : pump(); }); })();
+        }).then(function() { clearTimeout(timer); }, function(err) {
+          clearTimeout(timer);
+          if ((err && err.gone) || left <= 1) throw err;
+          return new Promise(function(next) { setTimeout(next, 800 * (4 - left)); }).then(function() { return get(url, left - 1); });
+        });
+      }
+      try {
+        Promise.all(files.map(function(url) { return get(url, 3); })).then(run, function(err) { if (err && err.gone) again(); else hint(true); });
+      } catch (e) {
+        run();          // a browser without what the downloader needs: start as a plain page would
+      }
+    })();
+    </script>
+    <style>
+      /* --bg-primary of both themes, until the stylesheet arrives. :where() keeps these weaker than the
+         stylesheet's own `:root { background }`, which takes over from then on. */
+      html { background: #0e1625; }
+      html:where([data-theme="light"]) { background: #f3f6fb; }
+      #boot { display: none; }
+      html[data-boot] #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 14px; padding: 24px; font: 500 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: #dde3ee; text-align: center; opacity: 0; animation: boot-in .25s .45s forwards; }   /* a fast load never shows it */
+      html[data-boot][data-theme="light"] #boot { color: #0a1f44; }
+      html[data-boot] #root:not(:empty) + #boot { display: none; }
+      #boot i { display: block; width: 120px; height: 2px; border-radius: 1px; background: rgba(128, 150, 190, .25); overflow: hidden; }
+      #boot i::after { content: ""; display: block; width: 40%; height: 100%; background: #8ab7ff; animation: boot-slide 1.1s ease-in-out infinite alternate; }
+      html[data-theme="light"] #boot i::after { background: #143a80; }
+      #boot[data-failed] i { visibility: hidden; }
+      @keyframes boot-in { to { opacity: 1; } }
+      @keyframes boot-slide { to { transform: translateX(150%); } }
+      @media (prefers-reduced-motion: reduce) { #boot i::after { animation: none; width: 100%; opacity: .5; } }
+      #boot-hint { max-width: 300px; font-size: 14px; font-weight: 400; opacity: .85; }
+      #boot-hint button { margin-top: 12px; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 1px solid currentColor; background: none; color: inherit; font: inherit; }
+    </style>
     <meta name="author" content="Best Friend Stock - Billy &amp; Frank" />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
 
@@ -284,6 +401,7 @@
     </noscript>
 
     <div id="root"></div>
+    <div id="boot"><span>Best Friend Stock</span><i aria-hidden="true"></i></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

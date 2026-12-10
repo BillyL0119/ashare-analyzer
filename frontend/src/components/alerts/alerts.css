@@ -58,7 +58,7 @@
 .al-sheet { color: var(--text); }
 .al-sheet .al-panel { padding: 4px 0 8px; color: var(--text); }
 .al-sheet .al-inline input, .al-sheet .al-inline select { height: 44px; font-size: 16px; background: var(--surface); border-color: var(--stroke); color: var(--text); }
-.al-sheet .al-primary { height: 44px; background: var(--accent); }
+.al-sheet .al-primary { height: 44px; background: var(--accent-fill); }
 .al-sheet .al-push { background: var(--surface); border-color: var(--stroke); }
 .al-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 8px; }
 .al-sheet-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
@@ -139,12 +139,13 @@
 .alp.is-phone { padding: 4px 0 24px; color: var(--text); }
 .alp.is-phone .alp-head h1 { font-size: 26px; }
 .alp.is-phone .alp-lead, .alp.is-phone .alp-card p { color: var(--text-2); }
+.alp.is-phone .alp-lead { margin-top: 10px; font-size: 14px; line-height: 1.6; }   /* the phone UI resets paragraph margins: keep the gap under the title */
 .alp.is-phone .alp-card { background: var(--surface); border-color: var(--stroke); border-radius: var(--radius, 20px); }
 .alp.is-phone .alp-list, .alp.is-phone .alp-inbox, .alp.is-phone .alp-list li, .alp.is-phone .alp-inbox li { border-color: var(--stroke); }
-.alp.is-phone .al-primary { height: 44px; background: var(--accent); }
+.alp.is-phone .al-primary { height: 44px; background: var(--accent-fill); }
 .alp.is-phone .al-secondary { height: 40px; color: var(--text); border-color: var(--stroke); }
 .alp.is-phone .alp-switch { background: var(--surface-hi); border-color: var(--stroke); }
-.alp.is-phone .alp-switch.is-on { background: var(--accent); border-color: var(--accent); }
+.alp.is-phone .alp-switch.is-on { background: var(--accent-fill); border-color: var(--accent-fill); }
 .alp.is-phone .alp-stock, .alp.is-phone .alp-cond, .alp.is-phone .al-n-title { color: var(--text); }
 .alp.is-phone .alp-name, .alp.is-phone .al-n-body { color: var(--text-2); }
 .alp.is-phone .al-muted, .alp.is-phone .alp-state, .alp.is-phone .al-n-time { color: var(--text-3); }

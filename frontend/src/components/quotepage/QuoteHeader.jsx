@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import CompanyLogo from '../CompanyLogo'
 import { useQuoteLive } from './useQuoteApi'
-import { extendedSessionNow } from './session'
-import { isNum, fmtPrice, fmtSigned, fmtSignedPct, fmtShortDate, changeColor } from './format'
+import { extendedSessionNow, extendedLabel, extendedTime, statusLine } from './session'
+import { isNum, fmtPrice, fmtSigned, fmtSignedPct, changeColor } from './format'
 import summaryStrings, { fill } from './summaryStrings'
 import useWatchlistStore from '../../store/watchlistStore'
 import AlertButton from '../alerts/AlertButton'
@@ -13,14 +13,6 @@ import './summary.css'
 // The quote header every quote tab opens with, as Yahoo shows it above all its tabs: name, ticker, exchange,
 // price and change, when the price is from, and the pre-market, after-hours or overnight price.
 
-
-function statusLine(d, lang, S) {
-  const time = d.trade_time
-  if (d.market_status === 'open' && time) return fill(S.statusOpen, { time })
-  if (d.trade_date && time) return fill(S.statusClosed, { date: fmtShortDate(d.trade_date, lang), time })
-  if (d.trade_date) return fill(S.statusDateOnly, { date: fmtShortDate(d.trade_date, lang) })
-  return d.as_of_text || ''
-}
 
 /** A slim bar under the site header with the ticker, price and change. It appears once the big price has
  * scrolled out of view, so the number stays on screen while reading the rest of the page (as on Yahoo and
@@ -79,7 +71,7 @@ export function QuoteHeaderView({ d, lang }) {
   const digits = isNum(d.price) && Math.abs(d.price) < 1 ? 4 : 2
   const color = changeColor(d.change_pct)
   const ext = d.extended
-  const extTime = ext?.as_of_text?.match(/\d{1,2}:\d{2} [AP]M/)?.[0]
+  const extTime = extendedTime(ext)
   return (
     <header className="qs-head">
       <div className="qs-title-row">
@@ -103,7 +95,7 @@ export function QuoteHeaderView({ d, lang }) {
       <div className="qs-status">{statusLine(d, lang, S)}</div>
       {ext && isNum(ext.price) && (
         <div className="qs-ext">
-          {ext.session === 'pre' ? S.extPre : ext.session === 'overnight' ? S.extNight : S.extPost}
+          {extendedLabel(ext.session, S)}
           <b>${fmtPrice(ext.price, lang, digits)}</b>
           {isNum(ext.change_pct) && <span style={{ color: changeColor(ext.change_pct) }}>{fmtSignedPct(ext.change_pct)}</span>}
           {extTime && <span className="t">{extTime} ET</span>}

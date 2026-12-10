@@ -41,7 +41,7 @@ export const STR = {
   "Learning",
   "学習",
   "학습",
-  "Apprentissage"
+  "Apprendre"
  ],
  "AI老师": [
   "AI Teacher",
@@ -51,7 +51,7 @@ export const STR = {
  ],
  "模拟盘": [
   "Paper Trade",
-  "ペーパートレード",
+  "模擬取引",
   "모의투자",
   "Simulation"
  ],
@@ -127,6 +127,12 @@ export const STR = {
   "억",
   "Md"
  ],
+ "万亿": [
+  "T",
+  "兆",
+  "조",
+  "T"
+ ],
  "万": [
   "",
   "万",
@@ -180,6 +186,12 @@ export const STR = {
   "指標",
   "지표",
   "Indicateurs"
+ ],
+ "均线": [
+  "MA",
+  "移動平均",
+  "이동평균",
+  "MM"
  ],
  "超买:70": [
   "Overbought: 70",
@@ -909,7 +921,7 @@ export const STR = {
  ],
  "模拟盘数据和 AI 对话记录存储在服务器上，通过设备匿名 ID 关联，不绑定任何个人身份。重置账户将永久删除所有相关数据。": [
   "Paper-trading data and AI chats are stored on our server and linked to an anonymous device ID, not to any personal identity. Resetting the account permanently deletes the related data.",
-  "ペーパートレードのデータとAIとの会話は、端末の匿名IDに紐づけてサーバーに保存され、個人を特定する情報とは結びつきません。口座をリセットすると関連データは完全に削除されます。",
+  "模擬取引のデータとAIとの会話は、端末の匿名IDに紐づけてサーバーに保存され、個人を特定する情報とは結びつきません。口座をリセットすると関連データは完全に削除されます。",
   "모의투자 데이터와 AI 대화 기록은 기기 익명 ID로 서버에 저장되며 개인 신원과 연결되지 않습니다. 계좌를 초기화하면 관련 데이터가 영구 삭제됩니다.",
   "Les données de simulation et les conversations IA sont stockées sur le serveur, liées à un identifiant d'appareil anonyme, sans identité personnelle. Réinitialiser le compte supprime définitivement ces données."
  ],
@@ -1429,6 +1441,24 @@ export const STR = {
   "수업 언어",
   "Langue"
  ],
+ "英语": [
+  "English",
+  "英語",
+  "영어",
+  "Anglais"
+ ],
+ "双语": [
+  "Bilingual",
+  "バイリンガル",
+  "이중 언어",
+  "Bilingue"
+ ],
+ "中文": [
+  "Chinese",
+  "中国語",
+  "중국어",
+  "Chinois"
+ ],
  "接受": [
   "Accepted",
   "可",
@@ -1795,11 +1825,11 @@ export const STR = {
   "티커를 누르면 해당 기관의 주식 분석이 열립니다. '비상장'은 기관 자체가 상장되지 않았음을 뜻합니다(파트너십 또는 자회사).",
   "Touchez un symbole pour ouvrir l'analyse boursière. « Non coté » signifie que l'établissement lui-même n'est pas coté (partenariat ou filiale)."
  ],
- "对比 8 条职业路径的薪酬与工时，查看 70 家机构，还能模拟面试": [
-  "Compare pay and hours across 8 career tracks, browse 70 firms, practise mock interviews",
-  "8つのキャリアの報酬と労働時間を比較、70社を一覧、模擬面接も",
-  "8개 커리어의 보상과 근무시간 비교, 70개 기관 정보, 모의 면접까지",
-  "Comparez 8 carrières, parcourez 70 établissements et entraînez-vous aux entretiens"
+ "对比 8 条职业路径的薪酬与工时，查看 70 多家机构，还能模拟面试": [
+  "Compare pay and hours across 8 career tracks, browse more than 70 firms, practise mock interviews",
+  "8つのキャリアの報酬と労働時間を比較、70社以上を一覧、模擬面接も",
+  "8개 커리어의 보상과 근무시간 비교, 70여 개 기관 정보, 모의 면접까지",
+  "Comparez 8 carrières, parcourez plus de 70 établissements et entraînez-vous aux entretiens"
  ],
  "职业方向": [
   "Career track",
@@ -2924,10 +2954,10 @@ export const STR = {
   "Bilan du portefeuille"
  ],
  "搜索股票，查看走势或交易": [
-  "Search a stock to see its chart or trade it",
-  "銘柄を検索してチャートを見る・取引する",
-  "종목을 검색해 차트를 보거나 거래하세요",
-  "Cherchez une action pour voir son graphique ou la trader"
+  "Search a stock to trade",
+  "銘柄を検索して取引",
+  "종목을 검색해 거래",
+  "Rechercher une action"
  ],
  "交易": [
   "Trade",
@@ -3607,6 +3637,30 @@ export const STR = {
   "오류가 발생했습니다. 다시 시도해 주세요",
   "Une erreur est survenue, réessayez"
  ],
+ "没有网络连接，请检查网络后重试": [
+  "No internet connection. Check your network and retry.",
+  "インターネットに接続されていません。接続を確認してもう一度お試しください。",
+  "인터넷에 연결되어 있지 않습니다. 연결을 확인하고 다시 시도하세요.",
+  "Pas de connexion Internet. Vérifiez le réseau et réessayez."
+ ],
+ "连接不上服务器，请稍后再试": [
+  "Could not reach the server. Please try again later.",
+  "サーバーに接続できません。しばらくしてからもう一度お試しください。",
+  "서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.",
+  "Impossible de joindre le serveur. Réessayez plus tard."
+ ],
+ "服务器暂时出错，请稍后再试": [
+  "The server had a problem. Please try again later.",
+  "サーバーで問題が発生しました。しばらくしてからもう一度お試しください。",
+  "서버에 문제가 발생했습니다. 잠시 후 다시 시도하세요.",
+  "Le serveur a rencontré un problème. Réessayez plus tard."
+ ],
+ "请求太频繁，请稍后再试": [
+  "Too many requests. Please wait a moment and retry.",
+  "リクエストが多すぎます。少し待ってからもう一度お試しください。",
+  "요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
+  "Trop de requêtes. Patientez un instant puis réessayez."
+ ],
  "班级": [
   "Classes",
   "クラス",
@@ -3912,6 +3966,12 @@ export const STR = {
   "デスクトップ版でログインするとウォッチリストを同期できます",
   "PC 버전에서 로그인하면 관심종목이 동기화됩니다",
   "Connectez-vous sur la version bureau pour synchroniser"
+ ],
+ "网络较慢，仍在加载…": [
+  "Slow connection, still loading…",
+  "通信が遅いようです。読み込み中…",
+  "네트워크가 느립니다. 불러오는 중…",
+  "Connexion lente, chargement en cours…"
  ],
  "网络似乎不稳定，已显示上次的数据": [
   "Network looks unstable, showing your last data",

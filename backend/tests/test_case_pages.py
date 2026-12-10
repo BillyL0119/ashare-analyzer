@@ -82,6 +82,12 @@ def test_site_wide_crawler_text_is_dropped_and_the_app_still_loads():
     assert re.findall(r"<script>[\s\S]*?</script>", page) == re.findall(r"<script>[\s\S]*?</script>", INDEX)
 
 
+def test_the_page_shell_spells_its_body_tag_once():
+    # _prepare, and seo_stock.render, find the page's body by the first "<body>". A comment in <head> that spelled
+    # the tag was taken for it on 2026-12-09: everything from there to #root, scripts and styles included, was cut.
+    assert INDEX.count("<body>") == 1 and INDEX.count('<div id="root"></div>') == 1
+
+
 def test_case_text_is_escaped():
     case = make_case(title="Cut <script>alert(1)</script>")
     case["en"]["angle"] = "Prices rise </script><b>fast</b> & far"

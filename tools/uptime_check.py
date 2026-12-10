@@ -39,6 +39,7 @@ UA = "bestfriendstock-uptime/1.0 (+https://github.com/BillyL0119/ashare-analyzer
 LABEL = "uptime"
 MARK = re.compile(r"<!-- uptime-failing: (.*?) -->")     # which checks an issue text reports
 ASSET = re.compile(r'<(?:script|link)\b[^>]*?\b(?:src|href)="(/assets/[^"]+\.(?:js|css))"')
+TABLE = re.compile(r'<script type="application/json" id="bfs-chunks">(.*?)</script>', re.S)
 
 
 class Bad(Exception):
@@ -57,19 +58,24 @@ class Site:
         parts = urllib.parse.urlsplit(self.base)
         self.https, self.host = parts.scheme == "https", parts.hostname
 
-    def get(self, path: str):
-        """(body, content type) of a GET that answered 200 with a body in time; Bad otherwise."""
+    def fetch(self, path: str):
+        """(body, headers) of a GET that answered 200 with a body in time; Bad otherwise."""
         req = urllib.request.Request(self.base + path, headers={"User-Agent": UA})
         t0 = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                body, ctype = r.read(), r.headers.get("Content-Type", "")
+                body, headers = r.read(), r.headers
         except urllib.error.HTTPError as e:
             raise Bad(f"HTTP {e.code}") from None
         took = time.monotonic() - t0
         need(took <= self.timeout, f"took {took:.1f}s")
         need(body.strip(), "empty body")
-        return body, ctype
+        return body, headers
+
+    def get(self, path: str):
+        """(body, content type) of the same."""
+        body, headers = self.fetch(path)
+        return body, headers.get("Content-Type", "")
 
 
 # ── What a good answer looks like ─────────────────────────────────────────────
@@ -84,23 +90,49 @@ def _obj(body) -> dict:
     return d
 
 
+def start_files(html: str) -> list:
+    """The scripts and styles a page starts with. The scripts are listed in the page's own table under "@start"
+    (the inline script in index.html downloads them and then starts the app: frontend/vite.config.js); a build
+    from before 2026-12-09 has them as script tags, which this still reads."""
+    paths = ASSET.findall(html)
+    found = TABLE.search(html)
+    if found:
+        try:
+            listed = json.loads(found.group(1)).get("@start", [])
+        except (ValueError, AttributeError):
+            raise Bad("the page's file table is not valid JSON") from None
+        need(isinstance(listed, list) and all(isinstance(p, str) and p.startswith("/assets/") for p in listed), "the page's start list is malformed")
+        paths += [p for p in listed if p not in paths]
+    return paths
+
+
 def page(body, _site):
     html = body.decode("utf-8", "replace")
-    need('id="root"' in html and ASSET.search(html), "not the app's page (no root or script)")
+    need('id="root"' in html and any(p.endswith(".js") for p in start_files(html)), "not the app's page (no root or script)")
     return f"{len(body) // 1024} KB"
 
 
 def app_files(body, site):
-    """The scripts and styles the home page loads: a broken build leaves a blank page."""
-    paths = ASSET.findall(body.decode("utf-8", "replace"))
+    """The scripts and styles the home page loads: a broken build leaves a blank page.
+
+    Their caching headers are checked as well. The app downloads a page's files first and imports them from the
+    browser's cache afterwards (frontend/src/utils/lazyRetry.js): that needs a long-lived answer, and one that does
+    not vary by Origin (Safari sends that header with a module request and not with a download, so every file
+    would be fetched twice)."""
+    paths = start_files(body.decode("utf-8", "replace"))
     need(any(p.endswith(".js") for p in paths), "no app script in the home page")
     for p in paths:
         try:
-            ctype = site.get(p)[1]
+            headers = site.fetch(p)[1]
         except Bad as e:
             raise Bad(f"{p}: {e}") from None
+        ctype = headers.get("Content-Type", "")
         kind = "javascript" if p.endswith(".js") else "css"
         need(kind in ctype, f"{p} came back as {ctype or 'no type'}")
+        cache = (headers.get("Cache-Control") or "").lower()
+        age = re.search(r"max-age=(\d+)", cache)
+        need(age and int(age.group(1)) >= 86400 and "no-store" not in cache, f"{p} is not cached for long ({cache or 'no Cache-Control'})")
+        need("origin" not in (headers.get("Vary") or "").lower(), f"{p} varies by Origin: phones would download it twice")
     return f"{len(paths)} files"
 
 

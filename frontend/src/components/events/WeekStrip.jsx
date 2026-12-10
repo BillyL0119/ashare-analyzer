@@ -17,9 +17,10 @@ export default function WeekStrip({ t, lang, date, today, type, week, onPick }) 
     const sc = scRef.current
     const el = sc?.querySelector('[aria-pressed="true"]')
     if (!sc || !el) return
-    if (el.offsetLeft < sc.scrollLeft || el.offsetLeft + el.offsetWidth > sc.scrollLeft + sc.clientWidth) {
-      sc.scrollLeft = Math.max(0, el.offsetLeft - 16)
-    }
+    // Where the day starts, counted from the strip's left edge. It is put 10 px in: the edge of the day before
+    // shows (there is more to the left), its counts do not (numbers without their labels read as a mistake).
+    const from = el.getBoundingClientRect().left - sc.getBoundingClientRect().left
+    if (from < 0 || from + el.offsetWidth > sc.clientWidth) sc.scrollLeft = Math.max(0, sc.scrollLeft + from - 10)
   }, [date])
 
   const range = `${fmtDate(start, lang, { month: 'short', day: 'numeric' })} – ${fmtDate(days[6], lang)}`

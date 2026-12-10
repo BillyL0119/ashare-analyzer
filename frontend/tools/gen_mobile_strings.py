@@ -26,6 +26,7 @@ WEB_ONLY = {
     "月K": ("Monthly", "月足", "월봉", "Mois"),
     "近期搜索": ("Recent", "最近", "최근", "Récents"),
     "登录后可同步自选股": ("Sign in on the desktop site to sync your watchlist", "デスクトップ版でログインするとウォッチリストを同期できます", "PC 버전에서 로그인하면 관심종목이 동기화됩니다", "Connectez-vous sur la version bureau pour synchroniser"),
+    "网络较慢，仍在加载…": ("Slow connection, still loading…", "通信が遅いようです。読み込み中…", "네트워크가 느립니다. 불러오는 중…", "Connexion lente, chargement en cours…"),
     "网络似乎不稳定，已显示上次的数据": ("Network looks unstable, showing your last data", "ネットワークが不安定です。前回のデータを表示しています", "네트워크가 불안정합니다. 이전 데이터를 표시합니다", "Réseau instable, dernières données affichées"),
     "输入问题…": ("Ask a question…", "質問を入力…", "질문을 입력하세요…", "Posez une question…"),
     "在 App 内置浏览器中打开": ("Opened in an in-app browser", "アプリ内ブラウザで開いています", "앱 내 브라우저에서 열림", "Ouvert dans un navigateur intégré"),

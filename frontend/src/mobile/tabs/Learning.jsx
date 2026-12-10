@@ -82,7 +82,7 @@ function List() {
       <div className="m-strip" style={{ gap: 8 }}>
         {EXAM_ORDER.map((k) => (
           <button key={k} onClick={() => choose(k)} aria-pressed={exam === k} style={{ flex: 'none', padding: '8px 16px', borderRadius: 999, fontWeight: 600, fontSize: 14,
-            background: exam === k ? 'var(--accent)' : 'var(--surface-hi)', color: exam === k ? '#fff' : 'var(--text)' }}>{EXAM_LABEL[k].startsWith('股') ? t(EXAM_LABEL[k]) : EXAM_LABEL[k]}</button>
+            background: exam === k ? 'var(--accent-fill)' : 'var(--surface-hi)', color: exam === k ? '#fff' : 'var(--text)' }}>{EXAM_LABEL[k].startsWith('股') ? t(EXAM_LABEL[k]) : EXAM_LABEL[k]}</button>
         ))}
       </div>
       {!data ? (error ? <ErrorBox onRetry={reload} /> : <><Skeleton h={78} r={20} /><SkeletonRows rows={4} /></>) : !cur ? null : (

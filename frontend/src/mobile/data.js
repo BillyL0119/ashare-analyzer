@@ -30,6 +30,8 @@ export async function getJSON(path, { signal, timeout = 20000 } = {}) {
 /**
  * Stale-while-revalidate: paints the last good response at once, then refreshes it.
  * A failed refresh keeps the old data and only sets `error`.
+ * `fresh` is true once an answer has arrived during this visit: until then `data` is the copy kept from an
+ * earlier one (up to a day old), which is fine for a list and wrong for a line that says "as of 9:26 PM".
  */
 export function useAPI(path, { enabled = true, persist = true, refreshMs = 0 } = {}) {
   const key = path
@@ -37,6 +39,7 @@ export function useAPI(path, { enabled = true, persist = true, refreshMs = 0 } =
   const [error, setError] = useState(null)
   const [loading, setLoading] = useState(enabled)
   const [stale, setStale] = useState(false)
+  const [fresh, setFresh] = useState(false)
   const run = useRef(0)
 
   const load = useRef(null)
@@ -47,7 +50,7 @@ export function useAPI(path, { enabled = true, persist = true, refreshMs = 0 } =
     try {
       const v = await getJSON(path)
       if (id !== run.current) return
-      setData(v); setError(null); setStale(false)
+      setData(v); setError(null); setStale(false); setFresh(true)
       if (persist) writeCache(key, v)
     } catch (e) {
       if (id !== run.current) return
@@ -59,7 +62,7 @@ export function useAPI(path, { enabled = true, persist = true, refreshMs = 0 } =
 
   useEffect(() => {
     setData(enabled && persist ? readCache(key) : null)
-    setError(null)
+    setError(null); setFresh(false)
     load.current()
     const runs = run
     if (!refreshMs) return () => { runs.current++ }
@@ -67,7 +70,7 @@ export function useAPI(path, { enabled = true, persist = true, refreshMs = 0 } =
     return () => { stop(); runs.current++ }
   }, [key, enabled]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { data, error, loading, stale, reload: () => load.current() }
+  return { data, error, loading, stale, fresh, reload: () => load.current() }
 }
 
 export const pct = (v) => (v == null ? '--' : `${v > 0 ? '+' : ''}${Number(v).toFixed(2)}%`)

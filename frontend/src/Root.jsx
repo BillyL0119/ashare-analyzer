@@ -1,11 +1,13 @@
 import { lazy, Suspense } from 'react'
+import { lazyRetry } from './utils/lazyRetry'
 import SwitchToMobile from './components/SwitchToMobile'
 import { currentUI } from './utils/device'
 
 // Phones and in-app browsers (Instagram, TikTok, ...) get the app-style UI; everything else the full site.
 // Each UI is its own chunk, so phones never download the desktop app (and its chart library) up front.
-const MobileApp = lazy(() => import('./mobile/MobileApp.jsx'))
-const App = lazy(() => import('./App.jsx'))
+// Both download files first and with retries (utils/lazyRetry.js): a lost file must not leave a blank page.
+const MobileApp = lazyRetry(() => import('./mobile/MobileApp.jsx'))
+const App = lazyRetry(() => import('./App.jsx'))
 const NotFoundPage = lazy(() => import('./components/site/NotFoundPage.jsx'))
 // The web server answered 404 for this address and sent dist/_404.html, which carries this marker
 // (tools/route_pages.mjs). Neither app is loaded then: the visitor sees "page not found", not the home page.

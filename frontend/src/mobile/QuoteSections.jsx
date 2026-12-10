@@ -49,10 +49,14 @@ function values(d, lang, S) {
   }
 }
 
-export function KeyStats({ symbol }) {
+// the figures that need ten years of prices or a second source: a placeholder until the complete quote arrives
+const SLOW = new Set(['avg_volume_3m', 'beta_5y_monthly', 'pe_ttm', 'eps_ttm', 'earnings_date', 'forward_dividend_yield', 'ex_dividend_date'])
+
+/** `live` = { data, error, reload } of /us/quote/{symbol}/live, fetched by the page (its header reads it too). */
+export function KeyStats({ symbol, live }) {
   const lang = useLangStore((s) => s.lang)
   const S = summaryStrings(lang), Q = quoteStrings(lang)
-  const { data: d, error, reload } = useAPI(`/us/quote/${symbol}/live`, { refreshMs: 30000 })
+  const { data: d, error, reload } = live
   const [openAt, setOpen] = useState(null)   // {symbol, key}: a stale symbol means closed
   const open = openAt && openAt.symbol === symbol ? openAt.key : null
   useEffect(() => {
@@ -74,7 +78,7 @@ export function KeyStats({ symbol }) {
             <div key={k} className="m-qs-item">
               <div className="m-qs-row">
                 <button type="button" className="m-qs-term" aria-expanded={open === k} onClick={() => setOpen(open === k ? null : { symbol, key: k })}>{S[`lbl_${k}`]}</button>
-                <span className="m-qs-val m-num">{vals[k]}</span>
+                <span className="m-qs-val m-num">{d.partial && SLOW.has(k) ? <span className="m-skel m-qs-wait" aria-label="…" /> : vals[k]}</span>
               </div>
               {g && (
                 <div className="m-qs-explain" role="note">
@@ -95,7 +99,7 @@ function Failed({ onRetry, text }) {
   return (
     <div className="m-card m-empty">
       <div style={{ marginBottom: 12 }}>{text}</div>
-      <button className="m-pill" style={{ background: 'var(--accent)', color: '#fff' }} onClick={onRetry}>{summaryStrings(lang).retry}</button>
+      <button className="m-pill" style={{ background: 'var(--accent-fill)', color: '#fff' }} onClick={onRetry}>{summaryStrings(lang).retry}</button>
     </div>
   )
 }

@@ -74,8 +74,9 @@ export default function AITeacher() {
         <div style={{ textAlign: 'center', fontWeight: 600, margin: '4px 0 14px' }}>{t('AI老师')}</div>
         {msgs.length === 0 ? (
           <div className="m-stack" style={{ gap: 20, alignItems: 'center', paddingTop: 18 }}>
-            <div style={{ width: 72, height: 72, borderRadius: 22, display: 'grid', placeItems: 'center', color: '#fff', background: 'var(--accent)', boxShadow: '0 10px 28px color-mix(in srgb, var(--accent) 35%, transparent)' }}>
-              <span style={{ width: 34, height: 34 }}>{Icon.spark}</span>
+            {/* the same tile as the app: an outline glyph in the accent colour on the raised surface, no fill and no glow */}
+            <div style={{ width: 64, height: 64, borderRadius: 18, display: 'grid', placeItems: 'center', color: 'var(--accent)', background: 'var(--surface-hi)' }}>
+              <span style={{ width: 30, height: 30 }}>{Icon.spark}</span>
             </div>
             <div style={{ textAlign: 'center' }}><div style={{ fontSize: 22, fontWeight: 600 }}>{t('AI股票老师')}</div><div className="m-muted" style={{ marginTop: 5, fontSize: 14 }}>{t('股票、基金、经济学，有问必答')}</div></div>
             <div style={{ width: '100%' }}>
@@ -94,7 +95,7 @@ export default function AITeacher() {
         ) : (
           <div style={{ display: 'grid', gap: 12 }}>
             {msgs.map((m, i) => m.role === 'user' ? (
-              <div key={i} style={{ justifySelf: 'end', maxWidth: '85%', padding: '10px 14px', borderRadius: '18px 18px 4px 18px', color: '#fff', background: 'var(--accent)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.content}</div>
+              <div key={i} style={{ justifySelf: 'end', maxWidth: '85%', padding: '10px 14px', borderRadius: '18px 18px 4px 18px', color: '#fff', background: 'var(--accent-fill)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{m.content}</div>
             ) : (
               <div key={i} style={{ justifySelf: 'start', maxWidth: '92%', padding: '10px 14px', borderRadius: '18px 18px 18px 4px', background: 'var(--surface)', border: '1px solid var(--stroke)', fontSize: 15, lineHeight: 1.5 }}>
                 {m.content ? <Markdown text={m.content} /> : <span className="m-muted">● ● ●</span>}
@@ -111,7 +112,7 @@ export default function AITeacher() {
         {busy ? (
           <button onClick={() => ctrl.current?.abort()} aria-label={t('停止生成')} style={{ width: 40, height: 40, borderRadius: 20, background: '#e5484d', color: '#fff', display: 'grid', placeItems: 'center' }}><span style={{ width: 18, height: 18 }}>{Icon.stop}</span></button>
         ) : (
-          <button onClick={() => send()} disabled={!input.trim()} aria-label={t('发送')} style={{ width: 40, height: 40, borderRadius: 20, color: '#fff', display: 'grid', placeItems: 'center', background: input.trim() ? 'var(--accent)' : 'var(--text-3)', opacity: input.trim() ? 1 : .5 }}><span style={{ width: 20, height: 20 }}>{Icon.up}</span></button>
+          <button onClick={() => send()} disabled={!input.trim()} aria-label={t('发送')} style={{ width: 40, height: 40, borderRadius: 20, color: '#fff', display: 'grid', placeItems: 'center', background: input.trim() ? 'var(--accent-fill)' : 'var(--text-3)', opacity: input.trim() ? 1 : .5 }}><span style={{ width: 20, height: 20 }}>{Icon.up}</span></button>
         )}
       </div>
       <div className="m-tabbar-spacer" />
