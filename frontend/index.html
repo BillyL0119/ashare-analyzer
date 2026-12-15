@@ -88,7 +88,12 @@
       var files = null;
       try { files = JSON.parse(document.getElementById('bfs-chunks').textContent)['@start']; } catch (e) { /* development */ }
       if (!files || !files.length) return;
+      // Only once the page has been read to its end. A script added from here runs as soon as it is in, and on a
+      // refresh the files come from the cache within milliseconds while, on a slow connection, the page itself is
+      // still arriving: the app then started before its root element existed and the page stayed blank (React
+      // error #299; every refresh at 1.6 Mbit/s with 150 ms delay, measured 2026-12-16).
       function run() {
+        if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', run); return; }
         var s = document.createElement('script'); s.type = 'module'; s.crossOrigin = 'anonymous'; s.src = files[0];
         document.head.appendChild(s);
       }

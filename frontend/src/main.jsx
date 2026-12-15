@@ -29,15 +29,21 @@ if (fontsHref) {
   document.head.appendChild(fonts)
 }
 
-const render = () => createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <BrowserRouter>
-        <Root />
-      </BrowserRouter>
-    </ErrorBoundary>
-  </StrictMode>,
-)
+// index.html starts this script once its files are in and the page has been read; should the root element still be
+// missing (a page that starts the script some other way), wait for the page instead of failing with React error #299
+const render = () => {
+  const root = document.getElementById('root')
+  if (!root) { document.addEventListener('DOMContentLoaded', render, { once: true }); return }
+  createRoot(root).render(
+    <StrictMode>
+      <ErrorBoundary>
+        <BrowserRouter>
+          <Root />
+        </BrowserRouter>
+      </ErrorBoundary>
+    </StrictMode>,
+  )
+}
 
 // Normally the sign-in client loads after the first paint; a sign-in redirect waits for it so the URL is read first.
 if (urlHasAuthResult()) getAuth().then(render, render)
