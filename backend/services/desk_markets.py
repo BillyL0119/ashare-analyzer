@@ -454,7 +454,9 @@ def series(inst: str, interval: str = "1d", now: datetime = None):
         forming = last >= now.astimezone(ET).date().isoformat()
     else:
         forming = False                                         # Nasdaq's history holds completed sessions only
-    has_volume = sum(1 for b in bars if b[5] is not None) >= max(30, len(bars) // 2)
+    # Volume counts when it is known on most bars: at least half of them, and on 30 of them (on every one of a
+    # history shorter than that: a stock listed a few weeks ago has a volume, and before this its pane was missing)
+    has_volume = sum(1 for b in bars if b[5] is not None) >= max(min(30, len(bars)), len(bars) // 2)
     rows, forming = aggregate(bars, interval, forming, every_day=(kind == "crypto"))
     return {
         "inst": f"{kind}:{code}", "kind": kind, "code": code, **describe(kind, code), "interval": interval,

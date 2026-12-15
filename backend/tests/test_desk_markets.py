@@ -224,6 +224,14 @@ def test_a_crypto_series_and_a_stock_series(store, monkeypatch):
     assert s["adjusted"] == "splits" and s["source"] == "Nasdaq" and s["bars"][0][0] == "2026-10-01" and s["unit_en"] == "USD"
     assert M.series("us:NOPE", "1d") is None and M.series("fut:ZZ", "1d") is None and M.series("us:AAPL", "5m") is None
 
+    # A stock listed a few weeks ago (fewer than 30 sessions) has a volume when every session has one
+    young = [{"date": f"2026-11-{d:02d}", "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.5, "volume": 1000.0} for d in range(19, 28) if M.date(2026, 11, d).weekday() < 5]
+    monkeypatch.setattr(M.nq, "daily_history", lambda sym: young if sym == "NEW" else [])
+    s = M.series("us:NEW", "1wk")
+    assert len(young) == 7 and s["volume"] == "shares" and s["money_volume"] is True
+    young[3]["volume"] = None                                                          # one session unknown: not counted
+    assert M.series("us:NEW", "1d")["volume"] is None
+
 
 def test_a_long_history_is_cut_to_what_the_chart_needs(store, monkeypatch):
     start = M.date(1996, 1, 1)
