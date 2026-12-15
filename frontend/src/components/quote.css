@@ -96,82 +96,86 @@
 .m-quote .bfs-quote blockquote:lang(zh) { font-size: 21px; }
 
 /* Memorial block: takes the quote's place while the API marks the day's quote `memorial`.
-   A navy plate in both themes (like the header), the person's photograph in the same navy family at the right,
-   running off the bottom edge, and the words on the calm side: name, years, one of their own sentences.
-   Colours are fixed, not tokens, because the plate does not change with the theme. Selectors carry the block's
-   class twice over the phone UI's heading rule (.m-app :is(h1, h2, ...)). */
+   A navy plate in both themes (like the header), the person's photograph in the same navy family at the right, and
+   the words on the calm side: who, then one of their own sentences. A slim band, not a poster (Billy, 2026-12-15:
+   the first version took about half of the first screen, on a small phone nearly all of it): on a computer one row
+   about 130-150px tall; on a phone a short card (`.is-phone`, which QuoteBanner also gives the full site below
+   800px). Colours are fixed, not tokens, because the plate does not change with the theme. Selectors carry the
+   block's class twice over the phone UI's heading rule (.m-app :is(h1, h2, ...)). Padding and radius match the
+   market lesson panel below it, so the text of the two lines up. */
 .bfs-memorial {
   position: relative; isolation: isolate; overflow: hidden;
-  display: flex; align-items: center;
-  min-height: 336px; margin: 0; padding: 32px 40px;
-  border-radius: 16px;
+  margin: 0; padding: 20px 200px 20px 20px;          /* the right side is the photograph's */
+  border-radius: 14px;
   background: #09142a; border: 1px solid #1c2b49;
   color: #dde3ee;
 }
+/* Sized from the band and hung from its lower edge, so that edge always falls at the tie knot (row ~420 of 520: the
+   last 19% hang below): hair, face, chin and collar show at every height. A fixed size cut through the mouth on a
+   short band. Capped at 200px, so on a tall band (a long sentence in a narrow window) the photograph does not grow
+   into the words; navy shows above the head instead. */
 .bfs-memorial-photo {
   position: absolute; z-index: -1; right: 0; bottom: 0;
-  height: 95%; width: auto; max-width: none;
+  height: min(200px, calc((100% - 4px) * 1.24)); width: auto; max-width: none;
+  transform: translateY(19%);
 }
-.bfs-memorial-text { max-width: min(58%, 760px); }
-.bfs-memorial-label { margin: 0 0 12px; font-size: 13px; color: #8494b2; }
+.bfs-memorial-text { display: flex; align-items: center; gap: 28px; }
+.bfs-memorial-who { flex: none; }
+.bfs-memorial-words { min-width: 0; padding-left: 28px; border-left: 1px solid #22355a; }
+/* line-height set here: the page's 18px/150% would give these small lines 27px each and make the column tall */
+.bfs-memorial-label { margin: 0 0 6px; font-size: 12px; line-height: 1.35; color: #8494b2; }
 .bfs-memorial .bfs-memorial-name {
-  margin: 0; font-family: var(--display); font-size: 40px; font-weight: 500; line-height: 1.1; letter-spacing: -0.02em;
-  color: #f2f5fa;
+  margin: 0; font-family: var(--display); font-size: 28px; font-weight: 500; line-height: 1.15; letter-spacing: -0.015em;
+  color: #f2f5fa; white-space: nowrap;
 }
-.bfs-memorial-years { margin: 8px 0 0; font-size: 15px; color: #aebbd1; font-variant-numeric: tabular-nums; }
+.bfs-memorial-years { margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: #aebbd1; font-variant-numeric: tabular-nums; }
 .bfs-memorial blockquote {
-  margin: 26px 0 0; max-width: 30em;
-  font-family: var(--quote); font-style: italic; font-size: 27px; font-weight: 400; line-height: 1.3; letter-spacing: -0.005em;
+  margin: 0; max-width: none;
+  font-family: var(--quote); font-style: italic; font-size: 21px; font-weight: 400; line-height: 1.3; letter-spacing: -0.005em;
   color: #dde3ee; text-wrap: balance;
 }
-.bfs-memorial blockquote.is-long { font-size: 23px; }
-.bfs-memorial blockquote:lang(zh) { font-family: var(--quote-zh); font-style: normal; font-size: 31px; line-height: 1.4; letter-spacing: 0.02em; }
-.bfs-memorial blockquote.is-long:lang(zh) { font-size: 27px; }
+.bfs-memorial blockquote.is-long { font-size: 19px; }
+.bfs-memorial blockquote:lang(zh) { font-family: var(--quote-zh); font-style: normal; font-size: 25px; line-height: 1.35; letter-spacing: 0.02em; }
+.bfs-memorial blockquote.is-long:lang(zh) { font-size: 22px; }
 .bfs-memorial .mark { color: #8494b2; }
-.bfs-memorial-line { margin: 22px 0 0; font-size: 13px; line-height: 1.6; color: #8494b2; text-wrap: pretty; }
-.bfs-memorial-line span { display: block; color: #aebbd1; }
-.bfs-memorial-credit { margin: 14px 0 0; font-size: 11px; line-height: 1.5; color: #6f80a0; }
+.bfs-memorial-line { margin: 10px 0 0; font-size: 12px; line-height: 1.55; color: #aebbd1; text-wrap: balance; }
+.bfs-memorial-credit { margin: 4px 0 0; font-size: 11px; line-height: 1.5; color: #6f80a0; text-wrap: balance; }
+.bfs-memorial-line:lang(ko), .bfs-memorial-credit:lang(ko) { word-break: keep-all; }   /* Korean breaks between words */
 
-/* Phone, and narrow windows: the photograph keeps the lower right corner, the words the left column */
-.bfs-memorial.is-phone {
-  display: block; min-height: 0; margin: 0 0 16px; padding: 20px 20px 18px;
-  border-radius: var(--radius, 20px);
+/* Narrower windows (half a big screen, a tablet held sideways): the same row, smaller, so it does not grow taller
+   than on a wide screen */
+@media (max-width: 1100px) {
+  .bfs-memorial:not(.is-phone) { padding: 16px 180px 16px 20px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-text { gap: 20px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-words { padding-left: 20px; }
+  .bfs-memorial:not(.is-phone) .bfs-memorial-name { font-size: 23px; }
+  .bfs-memorial:not(.is-phone) blockquote, .bfs-memorial:not(.is-phone) blockquote.is-long { font-size: 18px; }
+  .bfs-memorial:not(.is-phone) blockquote:lang(zh), .bfs-memorial:not(.is-phone) blockquote.is-long:lang(zh) { font-size: 21px; }
 }
-.bfs-memorial.is-phone .bfs-memorial-photo { height: min(92%, 224px); right: -52px; }
-.bfs-memorial.is-phone .bfs-memorial-text { max-width: 57%; }
-.bfs-memorial.is-phone .bfs-memorial-label { margin-bottom: 8px; font-size: 12px; }
-.bfs-memorial.is-phone .bfs-memorial-name { font-size: 25px; }
-.bfs-memorial.is-phone .bfs-memorial-years { margin-top: 4px; font-size: 13px; }
-.bfs-memorial.is-phone blockquote { margin-top: 16px; font-size: 18px; text-wrap: pretty; }
-.bfs-memorial.is-phone blockquote.is-long { font-size: 16px; }
-.bfs-memorial.is-phone blockquote:lang(zh) { font-size: 21px; }
-.bfs-memorial.is-phone blockquote.is-long:lang(zh) { font-size: 19px; }
-.bfs-memorial.is-phone .bfs-memorial-line { margin-top: 14px; font-size: 12px; }
-.bfs-memorial.is-phone .bfs-memorial-credit { margin-top: 10px; font-size: 10px; }
-@media (max-width: 900px) {
-  .bfs-memorial:not(.is-phone) { min-height: 280px; padding: 24px; }
-  .bfs-memorial:not(.is-phone) .bfs-memorial-text { max-width: 56%; }
-  .bfs-memorial:not(.is-phone) .bfs-memorial-name { font-size: 30px; }
-  .bfs-memorial:not(.is-phone) blockquote, .bfs-memorial:not(.is-phone) blockquote.is-long { font-size: 20px; }
-  .bfs-memorial:not(.is-phone) blockquote:lang(zh), .bfs-memorial:not(.is-phone) blockquote.is-long:lang(zh) { font-size: 23px; }
-}
-/* The full site at a phone's width: a phone gets it on pages the phone UI does not have (news, screener, calendar)
-   and keeps it when the visitor goes on to the home page. The photograph is sized by the block's height, and with
-   the words in a narrow column the block grew so tall that the photograph was wider than the block and lay over
-   the words. Same arrangement as the phone card above (keep the two in step). */
-@media (max-width: 640px) {
-  .bfs-memorial:not(.is-phone) { display: block; min-height: 0; padding: 20px 20px 18px; }
-  .bfs-memorial:not(.is-phone) .bfs-memorial-photo { height: min(92%, 224px); right: -52px; }
-  .bfs-memorial:not(.is-phone) .bfs-memorial-text { max-width: 57%; }
-  .bfs-memorial:not(.is-phone) .bfs-memorial-label { margin-bottom: 8px; font-size: 12px; }
-  .bfs-memorial:not(.is-phone) .bfs-memorial-name { font-size: 25px; }
-  .bfs-memorial:not(.is-phone) .bfs-memorial-years { margin-top: 4px; font-size: 13px; }
-  .bfs-memorial:not(.is-phone) blockquote { margin-top: 16px; font-size: 18px; text-wrap: pretty; }
-  .bfs-memorial:not(.is-phone) blockquote.is-long { font-size: 16px; }
-  .bfs-memorial:not(.is-phone) blockquote:lang(zh) { font-size: 21px; }
-  .bfs-memorial:not(.is-phone) blockquote.is-long:lang(zh) { font-size: 19px; }
-  .bfs-memorial:not(.is-phone) .bfs-memorial-line { margin-top: 14px; font-size: 12px; }
-  .bfs-memorial:not(.is-phone) .bfs-memorial-credit { margin-top: 10px; font-size: 10px; }
+
+/* Phone, and the full site below 800px wide: a short card. The words keep the left column, the photograph the
+   lower right corner; the years share a line with the name. The "teacher" line is left out: with it the card was a
+   third of a phone's screen. The credit is 9.5px so that it stays one line in Chinese on most phones. */
+.bfs-memorial.is-phone { padding: 14px 16px 12px; }
+.m-quote .bfs-memorial { margin: 0 0 16px; border-radius: var(--radius, 20px); }
+/* The overhang is a share of the photograph's own width (translate), so the head stays inside the card at any height */
+.bfs-memorial.is-phone .bfs-memorial-photo { top: auto; bottom: 0; right: 0; height: min(94%, 160px); transform: translateX(17%); }
+.bfs-memorial.is-phone .bfs-memorial-text { display: block; max-width: 66%; }
+.bfs-memorial.is-phone .bfs-memorial-who { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.bfs-memorial.is-phone .bfs-memorial-label { flex-basis: 100%; margin: 0 0 2px; font-size: 11.5px; }
+.bfs-memorial.is-phone .bfs-memorial-name { font-size: 20px; white-space: normal; }
+.bfs-memorial.is-phone .bfs-memorial-years { margin: 0; font-size: 12px; }
+.bfs-memorial.is-phone .bfs-memorial-words { padding: 0; border: 0; }
+.bfs-memorial.is-phone blockquote { margin-top: 8px; font-size: 16px; text-wrap: pretty; }
+.bfs-memorial.is-phone blockquote.is-long { font-size: 15px; }
+.bfs-memorial.is-phone blockquote:lang(zh) { font-size: 18px; }
+.bfs-memorial.is-phone blockquote.is-long:lang(zh) { font-size: 17px; }
+.bfs-memorial.is-phone .bfs-memorial-line { display: none; }
+.bfs-memorial.is-phone .bfs-memorial-credit { margin-top: 8px; font-size: 9.5px; line-height: 1.4; }
+@media (max-width: 380px) {     /* small phones (SE, mini): a line more per sentence otherwise */
+  .bfs-memorial.is-phone .bfs-memorial-text { max-width: 68%; }
+  .bfs-memorial.is-phone blockquote, .bfs-memorial.is-phone blockquote.is-long { font-size: 14.5px; }
+  .bfs-memorial.is-phone blockquote:lang(zh), .bfs-memorial.is-phone blockquote.is-long:lang(zh) { font-size: 16px; }
 }
 
 /* A Chinese quote ends a line only between words: QuoteBanner draws each word (utils/wordPieces.js) as one run */

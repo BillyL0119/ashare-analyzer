@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useMobile } from '../hooks/useMobile'
 import { wordPieces, keepsTogether } from '../utils/wordPieces'
 import './quote.css'
 
@@ -19,16 +20,21 @@ const MEMORIAL = {
   en: { label: 'In memoriam', line: 'Asked how he wished to be remembered, he chose one word: teacher.', credit: 'Photo: U.S. International Trade Administration, 2015, public domain' },
   ja: { label: '追悼', line: 'どのように記憶されたいかと問われ、彼が選んだ言葉はひとつ、「教師」でした。', credit: '写真：米国国際貿易局、2015年、パブリックドメイン' },
   ko: { label: '추모', line: '어떻게 기억되고 싶으냐는 질문에 그는 한 단어를 골랐습니다. 선생님.', credit: '사진: 미국 국제무역청, 2015년, 퍼블릭 도메인' },
-  fr: { label: 'En mémoire', line: 'Quand on lui demandait quel souvenir il voulait laisser, il répondait d’un mot : professeur.', credit: 'Photo : U.S. International Trade Administration, 2015, domaine public' },
+  fr: { label: 'En mémoire', line: 'Quand on lui demandait quel souvenir il voulait laisser, il répondait d’un mot\u00a0: professeur.', credit: 'Photo\u00a0: U.S. International Trade Administration, 2015, domaine public' },
 }
 
-// A Chinese quote set this large reads badly when a line ends inside a word (了|解): it may only end between words
+// A Chinese quote set this large reads badly when a line ends inside a word (了|解): it may only end between words.
+// In English a line may end after a hyphen, which splits a measure in two (7-|foot bars): those stay whole.
 function Words({ text, lang }) {
-  if (lang !== 'zh-CN') return text
+  if (lang !== 'zh-CN') return text.split(/(\d+-\p{L}+)/u).map((p, i) => (i % 2 ? <span key={i} className="w">{p}</span> : p))
   return wordPieces(text).map((p, i) => (keepsTogether(p) ? <span key={i} className="w">{p}</span> : p))
 }
 
-function Memorial({ quote, lang, text, textLang, author, title, phone }) {
+// A slim band, not a poster: on a computer one row (who, then their sentence) with the photograph at the right; on a
+// phone, or the full site below 800px, a short card with the photograph in the lower right corner that shows only the
+// name, the years, the sentence and the photo credit. The quote's usual title line is left out everywhere (it exists
+// in English and Chinese only, and the band is meant to stay short).
+function Memorial({ quote, lang, text, textLang, author, phone }) {
   const M = MEMORIAL[lang] || MEMORIAL.en
   const m = quote.memorial
   const long = text.length > (textLang === 'en' ? 110 : 34)
@@ -38,17 +44,21 @@ function Memorial({ quote, lang, text, textLang, author, title, phone }) {
         className="bfs-memorial-photo" alt="" decoding="async"
         src={`/img/memorial/${m.photo}-sm.webp`}
         srcSet={`/img/memorial/${m.photo}-sm.webp 665w, /img/memorial/${m.photo}-lg.webp 1151w`}
-        sizes={phone ? '300px' : '440px'}
+        sizes={phone ? '200px' : '320px'}
       />
       <div className="bfs-memorial-text">
-        <p className="bfs-memorial-label">{M.label}</p>
-        <h2 className="bfs-memorial-name">{author}</h2>
-        <p className="bfs-memorial-years">{m.born}–{m.died}</p>
-        <blockquote className={long ? 'is-long' : ''} lang={textLang}>
-          <span className="mark" aria-hidden="true">“</span><Words text={text} lang={textLang} /><span className="mark" aria-hidden="true">”</span>
-        </blockquote>
-        <p className="bfs-memorial-line">{title && <span>{title}</span>}{M.line}</p>
-        <p className="bfs-memorial-credit">{M.credit}</p>
+        <div className="bfs-memorial-who">
+          <p className="bfs-memorial-label">{M.label}</p>
+          <h2 className="bfs-memorial-name">{author}</h2>
+          <p className="bfs-memorial-years">{m.born}–{m.died}</p>
+        </div>
+        <div className="bfs-memorial-words">
+          <blockquote className={long ? 'is-long' : ''} lang={textLang}>
+            <span className="mark" aria-hidden="true">“</span><Words text={text} lang={textLang} /><span className="mark" aria-hidden="true">”</span>
+          </blockquote>
+          <p className="bfs-memorial-line">{M.line}</p>
+          <p className="bfs-memorial-credit">{M.credit}</p>
+        </div>
       </div>
     </section>
   )
@@ -59,6 +69,7 @@ export default function QuoteBanner({ lang, variant }) {
   const [quote, setQuote] = useState(null)
   const [loading, setLoading] = useState(true)
   const [noFace, setNoFace] = useState(false)
+  const narrow = useMobile(800)     // the full site at a phone's or a narrow window's width gets the phone's memorial card
   const zh = lang === 'zh'
 
   useEffect(() => {
@@ -86,7 +97,7 @@ export default function QuoteBanner({ lang, variant }) {
   const title = zh ? (quote.title_cn || quote.title) : (quote.title || quote.title_cn)
 
   if (quote.memorial?.photo && Number.isFinite(quote.memorial.born) && Number.isFinite(quote.memorial.died)) {
-    return <Memorial quote={quote} lang={lang} text={text} textLang={textLang} author={author} title={title} phone={variant !== 'band'} />
+    return <Memorial quote={quote} lang={lang} text={text} textLang={textLang} author={author} phone={variant !== 'band' || narrow} />
   }
 
   const today = new Date().toLocaleDateString(LOCALE[lang] || 'en-US', { month: 'long', day: 'numeric' })
