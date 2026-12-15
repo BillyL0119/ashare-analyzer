@@ -10,6 +10,7 @@ What it writes
     frontend/public/img/portraits/<slug>.webp      the drawings, 320 x 320
     frontend/public/img/portraits/credits.html     file, author and licence of every source (the picture links here)
     frontend/public/img/memorial/<key>-lg.webp, -sm.webp     the memorial photograph, cut out and toned navy
+    frontend/src/assets/memorial/<key>.webp        a 616 px copy the site carries inside a script (QuoteBanner.jsx)
     backend/data/quotes.json                       "portrait": "<slug>" on every quote of a person who has a drawing
 
 How to run it (on a Mac: faces and cut-outs come from the Vision framework that ships with macOS)
@@ -43,6 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "frontend", "public", "img", "portraits")
 MEMORIAL_OUT = os.path.join(ROOT, "frontend", "public", "img", "memorial")
+MEMORIAL_SITE = os.path.join(ROOT, "frontend", "src", "assets", "memorial")
 CACHE = os.path.join(ROOT, "backend", "data", "portrait_cache")
 QUOTES = os.path.join(ROOT, "backend", "data", "quotes.json")
 UA = {"User-Agent": "portrait-build-script/1.0 (educational project; one-off download of free-licence photos)"}
@@ -759,6 +761,13 @@ def draw_memorial(key):
         dst = os.path.join(MEMORIAL_OUT, f"{key}-{name}.webp")
         small.save(dst, "WEBP", quality=84, method=6)
         print(f"  {key}-{name}.webp {small.size[0]} x {small.size[1]}, {os.path.getsize(dst) // 1024} KB")
+    # The copy inside a script: nginx sends files under /img/ with no-store, so a browser would fetch the photograph
+    # anew on every visit; a script under /assets/ is kept. 616 x 482 px: the phone card at 3 pixels per point.
+    os.makedirs(MEMORIAL_SITE, exist_ok=True)
+    site = im.resize((616, round(im.height * 616 / im.width)), Image.LANCZOS)
+    dst = os.path.join(MEMORIAL_SITE, f"{key}.webp")
+    site.save(dst, "WEBP", quality=80, method=6, alpha_quality=80)
+    print(f"  src/assets/memorial/{key}.webp {site.size[0]} x {site.size[1]}, {os.path.getsize(dst) // 1024} KB")
 
 
 # ---------------------------------------------------------------------------------------------------------------

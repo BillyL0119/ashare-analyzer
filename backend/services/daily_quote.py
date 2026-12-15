@@ -3,7 +3,8 @@ Which quote the home page shows on a given day (data/quotes.json; the route is r
 
 Normally the quotes take turns by the Beijing date. During a memorial every day's quote is one of that person's own,
 and the answer carries a `memorial` block; the home page then shows a memorial in place of the quote band
-(frontend/src/components/QuoteBanner.jsx, picture in frontend/public/img/memorial/<photo>-lg.webp and -sm.webp).
+(frontend/src/components/QuoteBanner.jsx; the picture is frontend/src/assets/memorial/<photo>.webp, with
+frontend/public/img/memorial/<photo>-lg.webp and -sm.webp beside it).
 
 A quote may name a `portrait`: the drawing in frontend/public/img/portraits/<portrait>.webp, written into the data by
 backend/tools/build_portraits.py. Pure Python on purpose: the tests run without the web framework.

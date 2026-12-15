@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useMobile } from '../hooks/useMobile'
 import { wordPieces, keepsTogether } from '../utils/wordPieces'
+import { beijingDay, readQuote, saveQuote } from './quoteCache'
 import './quote.css'
 
 // The day's quote from a business leader, pinned to the top of the home page and set large.
@@ -30,6 +31,51 @@ function Words({ text, lang }) {
   return wordPieces(text).map((p, i) => (keepsTogether(p) ? <span key={i} className="w">{p}</span> : p))
 }
 
+// The pictures travel inside scripts. nginx sends a picture under /img/ with no-store, so a browser fetched it anew
+// on every visit, and only after the quote had come back: the memorial photograph appeared well after the band
+// (Billy, 2026-12-16). A script under /assets/ is kept by the browser for a year. The build makes one small script
+// per picture, loaded only when that picture is wanted: the memorial photographs (616 x 482 copies written by
+// backend/tools/build_portraits.py memorial) and the portraits. When the quote kept in the browser (quoteCache.js)
+// names a picture, its script is asked for as soon as this file runs, so on a visit after the first the picture is
+// there when the band is drawn. A picture whose script is missing or cannot be loaded is shown from its file.
+const MEMORIAL_PHOTOS = import.meta.glob('../assets/memorial/*.webp', { query: '?inline', import: 'default' })
+const PORTRAITS = import.meta.glob('../../public/img/portraits/*.webp', { query: '?inline', import: 'default' })
+const PICTURE = {
+  memorial: (name) => [MEMORIAL_PHOTOS[`../assets/memorial/${name}.webp`], `/img/memorial/${name}-sm.webp`],
+  portrait: (name) => [PORTRAITS[`../../public/img/portraits/${name}.webp`], `/img/portraits/${name}.webp`],
+}
+const pictures = new Map()      // "<kind>/<name>" -> what the <img> shows: a data: address, or the file
+const goodName = (name) => typeof name === 'string' && /^[a-z0-9-]+$/.test(name)
+
+function loadPicture(kind, name) {
+  const key = `${kind}/${name}`
+  if (pictures.has(key)) return Promise.resolve(pictures.get(key))
+  const [load, file] = PICTURE[kind](name)
+  const keep = (src) => { pictures.set(key, src); return src }
+  return load ? load().then(keep, () => file) : Promise.resolve(keep(file))
+}
+
+if (typeof window !== 'undefined') {
+  const kept = readQuote()
+  if (goodName(kept?.memorial?.photo)) loadPicture('memorial', kept.memorial.photo).catch(() => {})
+  else if (goodName(kept?.portrait)) loadPicture('portrait', kept.portrait).catch(() => {})
+}
+
+// The picture to show: at once when its script came already, else once it comes; null until then and for no name
+function usePicture(kind, name) {
+  const key = goodName(name) ? `${kind}/${name}` : null
+  const ready = key ? pictures.get(key) : undefined
+  const [got, setGot] = useState(null)
+  useEffect(() => {
+    if (!key || ready) return undefined
+    let live = true
+    loadPicture(kind, name).then((src) => { if (live) setGot({ key, src }) })
+    return () => { live = false }
+  }, [kind, name, key, ready])
+  if (!key) return null
+  return ready || (got?.key === key ? got.src : null)
+}
+
 // A slim band, not a poster: on a computer one row (who, then their sentence) with the photograph at the right; on a
 // phone, or the full site below 800px, a short card with the photograph in the lower right corner that shows only the
 // name, the years, the sentence and the photo credit. The quote's usual title line is left out everywhere (it exists
@@ -38,14 +84,10 @@ function Memorial({ quote, lang, text, textLang, author, phone }) {
   const M = MEMORIAL[lang] || MEMORIAL.en
   const m = quote.memorial
   const long = text.length > (textLang === 'en' ? 110 : 34)
+  const photo = usePicture('memorial', m.photo)
   return (
     <section className={`bfs-memorial${phone ? ' is-phone' : ''}`} aria-label={`${M.label} ${author}`}>
-      <img
-        className="bfs-memorial-photo" alt="" decoding="async"
-        src={`/img/memorial/${m.photo}-sm.webp`}
-        srcSet={`/img/memorial/${m.photo}-sm.webp 665w, /img/memorial/${m.photo}-lg.webp 1151w`}
-        sizes={phone ? '200px' : '320px'}
-      />
+      {photo && <img className="bfs-memorial-photo" alt="" src={photo} />}
       <div className="bfs-memorial-text">
         <div className="bfs-memorial-who">
           <p className="bfs-memorial-label">{M.label}</p>
@@ -66,16 +108,27 @@ function Memorial({ quote, lang, text, textLang, author, phone }) {
 
 // variant: 'band' (one slim row at the top of the desktop home page) or the default stacked card (phone)
 export default function QuoteBanner({ lang, variant }) {
-  const [quote, setQuote] = useState(null)
-  const [loading, setLoading] = useState(true)
+  // Today's quote as kept in the browser (quoteCache.js): drawn at once, then replaced by the server's answer if it
+  // differs. A first visit of the day waits for the server, as before.
+  const [quote, setQuote] = useState(readQuote)
+  const [loading, setLoading] = useState(() => quote === null)
   const [noFace, setNoFace] = useState(false)
   const narrow = useMobile(800)     // the full site at a phone's or a narrow window's width gets the phone's memorial card
   const zh = lang === 'zh'
+  const memorial = quote?.memorial?.photo && Number.isFinite(quote.memorial.born) && Number.isFinite(quote.memorial.died)
+  const faceSrc = usePicture('portrait', !memorial && !noFace ? quote?.portrait : null)
 
   useEffect(() => {
+    const day = beijingDay()
     fetch('/api/quotes/today')
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { setQuote(d?.quote_en || d?.quote_cn ? d : null); setLoading(false) })
+      .then((d) => {
+        const fresh = d?.quote_en || d?.quote_cn ? d : null
+        if (fresh) saveQuote(fresh, day)
+        // the same quote again keeps the drawn one (no second drawing); no answer keeps the kept quote
+        setQuote((was) => (d === null && was ? was : JSON.stringify(was) === JSON.stringify(fresh) ? was : fresh))
+        setLoading(false)
+      })
       .catch(() => setLoading(false))
   }, [])
 
@@ -96,13 +149,13 @@ export default function QuoteBanner({ lang, variant }) {
   const author = zh ? (quote.author_cn || quote.author) : (quote.author || quote.author_cn)
   const title = zh ? (quote.title_cn || quote.title) : (quote.title || quote.title_cn)
 
-  if (quote.memorial?.photo && Number.isFinite(quote.memorial.born) && Number.isFinite(quote.memorial.died)) {
+  if (memorial) {
     return <Memorial quote={quote} lang={lang} text={text} textLang={textLang} author={author} phone={variant !== 'band' || narrow} />
   }
 
   const today = new Date().toLocaleDateString(LOCALE[lang] || 'en-US', { month: 'long', day: 'numeric' })
   const long = text.length > (zh ? 60 : 140)
-  const face = !noFace && typeof quote.portrait === 'string' && /^[a-z0-9-]+$/.test(quote.portrait) ? quote.portrait : null
+  const face = !noFace && goodName(quote.portrait) ? quote.portrait : null
 
   return (
     <figure className={`bfs-quote${variant === 'band' ? ' is-band' : ''}`}>
@@ -117,7 +170,7 @@ export default function QuoteBanner({ lang, variant }) {
         <div className="bfs-quote-who">
           {face && (
             <a className="face" href={`${CREDITS}#${face}`} target="_blank" rel="noopener" title={CREDIT_LABEL[lang] || CREDIT_LABEL.en} aria-label={`${CREDIT_LABEL[lang] || CREDIT_LABEL.en}: ${author}`}>
-              <img src={`/img/portraits/${face}.webp`} alt="" width="64" height="64" decoding="async" onError={() => setNoFace(true)} />
+              {faceSrc && <img src={faceSrc} alt="" width="64" height="64" onError={() => setNoFace(true)} />}
             </a>
           )}
           <span>

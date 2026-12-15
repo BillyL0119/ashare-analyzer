@@ -76,6 +76,9 @@ def test_the_memorial_in_force_is_sound():
     assert "memorial" not in quote_for(m["until"] + timedelta(days=1), QUOTES)
     for size in ("lg", "sm"):
         assert (IMG / "memorial" / f"{m['photo']}-{size}.webp").is_file()
+    # the copy the home page carries inside a script (QuoteBanner.jsx); without it the photograph is fetched anew on
+    # every visit and appears late
+    assert (ROOT / "frontend" / "src" / "assets" / "memorial" / f"{m['photo']}.webp").is_file()
     tool = _tool()
     assert m["photo"] in tool.MEMORIAL and tool.MEMORIAL[m["photo"]]["licence"] in tool.LICENCES
     assert f'id="memorial-{m["photo"]}"' in (IMG / "portraits" / "credits.html").read_text(encoding="utf-8")
