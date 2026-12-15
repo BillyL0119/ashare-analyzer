@@ -49,7 +49,7 @@ for (const lang of LANGS) {
   }
 }
 
-const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'quote-text.json')
+const out = join(dirname(fileURLToPath(import.meta.url)), '..', process.env.BFS_OUT || 'dist', 'quote-text.json')   // dist.next in `npm run build`
 mkdirSync(dirname(out), { recursive: true })
 writeFileSync(out, JSON.stringify({ generated: new Date().toISOString(), langs }))
 console.log(`quote text: ${Object.keys(langs.en.glossary).length} glossary terms, ${LANGS.length} languages`)

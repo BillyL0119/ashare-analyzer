@@ -10,7 +10,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ROUTE_ROOTS } from '../src/routes.js'
 
-const dist = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
+// The build's folder: dist.next during `npm run build` (tools/swap_dist.mjs then puts it in place of dist)
+const dist = join(dirname(fileURLToPath(import.meta.url)), '..', process.env.BFS_OUT || 'dist')
 const base = readFileSync(join(dist, 'index.html'), 'utf8')
 
 const PAGES = {
