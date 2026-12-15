@@ -901,11 +901,149 @@ export const STR = {
   "면책 조항",
   "Avertissement"
  ],
- "本应用仅供学习和教育目的，不构成任何投资建议。股市有风险，投资需谨慎。行情数据可能存在延迟。AI 老师内容由 AI 生成，仅供参考。": [
-  "This app is for learning and education only and does not constitute investment advice. Investing involves risk. Market data may be delayed. AI Teacher content is AI-generated and for reference only.",
-  "本アプリは学習・教育目的のみで、投資助言ではありません。投資にはリスクが伴います。相場データは遅延する場合があります。AI先生の内容はAIが生成したもので、参考情報です。",
-  "이 앱은 학습 및 교육 목적이며 투자 조언이 아닙니다. 투자에는 위험이 따르며 시세 데이터는 지연될 수 있습니다. AI 선생님의 내용은 AI가 생성한 참고용 정보입니다.",
-  "Cette application est à but éducatif et ne constitue pas un conseil en investissement. Investir comporte des risques. Les données peuvent être différées. Le contenu du Prof IA est généré par IA, à titre indicatif."
+ "使用 AI 功能前，请先看一下": [
+  "Before you use the AI features",
+  "AI機能を使う前に",
+  "AI 기능을 사용하기 전에",
+  "Avant d'utiliser les fonctions IA"
+ ],
+ "你在 AI 老师和模拟面试里输入的文字，会发给第三方 AI 服务 DeepSeek（服务器在中国）来生成回答。": [
+  "What you type in AI Teacher and the mock interview is sent to DeepSeek, a third-party AI service with servers in China, to write the answers.",
+  "AI先生と模擬面接で入力した文章は、回答を作るために第三者のAIサービスDeepSeek（サーバーは中国）に送信されます。",
+  "AI 선생님과 모의 면접에 입력한 내용은 답변 생성을 위해 제3자 AI 서비스 DeepSeek(서버: 중국)로 전송됩니다.",
+  "Ce que vous tapez dans le Prof IA et l'entretien simulé est envoyé à DeepSeek, un service d'IA tiers dont les serveurs sont en Chine, pour rédiger les réponses."
+ ],
+ "我们的服务器不保存这些对话，但 DeepSeek 可能按它自己的隐私政策保存。": [
+  "Our server does not keep these conversations, but DeepSeek may keep them under its own privacy policy.",
+  "当社のサーバーは会話を保存しませんが、DeepSeekは自社のプライバシーポリシーに基づき保存する場合があります。",
+  "저희 서버는 대화를 저장하지 않지만, DeepSeek는 자체 개인정보 처리방침에 따라 보관할 수 있습니다.",
+  "Notre serveur ne conserve pas ces conversations, mais DeepSeek peut les conserver selon sa propre politique de confidentialité."
+ ],
+ "请不要输入姓名、学校、电话、地址等个人信息。": [
+  "Please do not type personal information such as your name, school, phone number or address.",
+  "氏名・学校・電話番号・住所などの個人情報は入力しないでください。",
+  "이름, 학교, 전화번호, 주소 등 개인정보는 입력하지 마세요.",
+  "Ne saisissez pas d'informations personnelles comme votre nom, votre école, votre téléphone ou votre adresse."
+ ],
+ "AI 的回答可能出错，只用于学习，不构成投资建议。": [
+  "AI answers can be wrong. They are for learning only and are not investment advice.",
+  "AIの回答は誤っている場合があります。学習用であり、投資助言ではありません。",
+  "AI 답변은 틀릴 수 있으며 학습용일 뿐 투자 조언이 아닙니다.",
+  "Les réponses de l'IA peuvent être fausses. Elles servent à apprendre et ne sont pas des conseils en investissement."
+ ],
+ "同意并继续": [
+  "Agree and continue",
+  "同意して続ける",
+  "동의하고 계속",
+  "Accepter et continuer"
+ ],
+ "不同意也可以继续使用 App 的其他功能。之后可以在「关于」里撤回同意。": [
+  "If you don't agree, the rest of the app still works. You can withdraw consent later under About.",
+  "同意しなくても、アプリの他の機能は使えます。同意は「情報」画面でいつでも取り消せます。",
+  "동의하지 않아도 앱의 다른 기능은 사용할 수 있습니다. 동의는 나중에 '정보'에서 철회할 수 있습니다.",
+  "Sans votre accord, le reste de l'application fonctionne. Vous pourrez retirer votre accord plus tard dans « À propos »."
+ ],
+ "已屏蔽的用户": [
+  "Blocked user",
+  "ブロックしたユーザー",
+  "차단한 사용자",
+  "Utilisateur bloqué"
+ ],
+ "举报这个昵称": [
+  "Report this nickname",
+  "このニックネームを報告",
+  "이 닉네임 신고",
+  "Signaler ce pseudo"
+ ],
+ "屏蔽这个昵称": [
+  "Block this nickname",
+  "このニックネームをブロック",
+  "이 닉네임 차단",
+  "Bloquer ce pseudo"
+ ],
+ "屏蔽后，这个昵称在你的 App 里会显示为「已屏蔽的用户」。": [
+  "Once blocked, this nickname shows as “Blocked user” in your app.",
+  "ブロックすると、このニックネームはアプリ内で「ブロックしたユーザー」と表示されます。",
+  "차단하면 이 닉네임은 앱에서 '차단한 사용자'로 표시됩니다.",
+  "Une fois bloqué, ce pseudo s'affichera comme « Utilisateur bloqué » dans votre application."
+ ],
+ "屏蔽": [
+  "Block",
+  "ブロック",
+  "차단",
+  "Bloquer"
+ ],
+ "已收到举报，我们会尽快处理": [
+  "Thanks, we got your report and will look at it soon.",
+  "報告を受け付けました。早めに確認します。",
+  "신고가 접수되었습니다. 빠르게 확인하겠습니다.",
+  "Signalement reçu, nous allons l'examiner rapidement."
+ ],
+ "发送失败，请稍后再试": [
+  "Couldn't send. Please try again later.",
+  "送信できませんでした。後でもう一度お試しください。",
+  "전송하지 못했습니다. 잠시 후 다시 시도하세요.",
+  "Échec de l'envoi. Réessayez plus tard."
+ ],
+ "好": [
+  "OK",
+  "OK",
+  "확인",
+  "OK"
+ ],
+ "长按昵称可以举报或屏蔽": [
+  "Press and hold a nickname to report or block it",
+  "ニックネームを長押しすると報告・ブロックできます",
+  "닉네임을 길게 누르면 신고하거나 차단할 수 있습니다",
+  "Appuyez longuement sur un pseudo pour le signaler ou le bloquer"
+ ],
+ "用户协议与免责声明 / Terms": [
+  "Terms of use and disclaimer",
+  "利用規約と免責事項",
+  "이용약관 및 면책 조항",
+  "Conditions d'utilisation et avertissement"
+ ],
+ "数据来源与计算方法": [
+  "Data sources and methods",
+  "データの出典と計算方法",
+  "데이터 출처와 계산 방법",
+  "Sources de données et méthodes"
+ ],
+ "本应用仅供学习和教育目的，不构成投资、财务、税务或法律建议，也不是买卖任何证券的推荐。开发者不是持牌投资顾问，可能持有 App 中出现的股票。评分、信号和区间都是程序按公开数据算出来的，对所有人都一样，没有考虑你的个人情况。行情数据可能有延迟或错误。AI 内容由 AI 生成，可能出错。投资有风险，可能亏掉本金。": [
+  "This app is for learning only. It is not investment, financial, tax or legal advice, and not a recommendation to buy or sell any security. The developer is not a licensed adviser and may own shares of companies shown in the app. Scores, signals and ranges are calculated by a program from public data, are the same for everyone and do not take your situation into account. Market data can be delayed or wrong. AI content is written by AI and can be wrong. Investing carries risk, including losing the money you put in.",
+  "本アプリは学習専用であり、投資・財務・税務・法律の助言でも、証券の売買推奨でもありません。開発者は登録された投資助言者ではなく、アプリに表示される銘柄を保有している場合があります。スコア・シグナル・価格帯は公開データからプログラムが計算したもので、全員に同じ内容であり、あなたの状況は考慮していません。相場データは遅延や誤りがある場合があります。AIの内容は誤っている場合があります。投資にはリスクがあり、元本を失う可能性があります。",
+  "이 앱은 학습용이며 투자·재무·세무·법률 조언이나 증권 매매 권유가 아닙니다. 개발자는 등록된 투자자문업자가 아니며 앱에 나오는 종목을 보유할 수 있습니다. 점수·신호·가격 범위는 공개 데이터로 프로그램이 계산한 것으로 모두에게 같으며 개인 상황을 고려하지 않습니다. 시세 데이터는 지연되거나 틀릴 수 있고, AI 내용도 틀릴 수 있습니다. 투자에는 원금 손실 위험이 있습니다.",
+  "Cette application sert uniquement à apprendre. Elle ne fournit pas de conseils en investissement, financiers, fiscaux ou juridiques, ni de recommandation d'acheter ou de vendre un titre. Le développeur n'est pas un conseiller inscrit et peut détenir des actions présentées dans l'application. Les notes, signaux et fourchettes sont calculés par un programme à partir de données publiques, sont identiques pour tous et ne tiennent pas compte de votre situation. Les données de marché peuvent être différées ou erronées. Le contenu IA peut être faux. Investir comporte des risques, y compris la perte de votre mise."
+ ],
+ "数据与隐私": [
+  "Data and privacy",
+  "データとプライバシー",
+  "데이터와 개인정보",
+  "Données et confidentialité"
+ ],
+ "模拟盘记录、昵称和班级数据存储在我们的服务器上，通过设备匿名 ID 关联，不绑定任何个人身份。重置账户会删除相关的交易数据。AI 老师和模拟面试的对话不保存在我们的服务器上。": [
+  "Paper trades, nicknames and class data are kept on our server under an anonymous device ID, not linked to your identity. Resetting the account deletes its trading data. AI Teacher and mock-interview conversations are not kept on our server.",
+  "模擬取引の記録、ニックネーム、クラスのデータは端末の匿名IDでサーバーに保存され、個人の身元とは結びつきません。口座をリセットすると取引データは削除されます。AI先生と模擬面接の会話はサーバーに保存しません。",
+  "모의투자 기록, 닉네임, 반 데이터는 기기 익명 ID로 서버에 저장되며 신원과 연결되지 않습니다. 계좌를 초기화하면 거래 데이터가 삭제됩니다. AI 선생님과 모의 면접 대화는 서버에 저장하지 않습니다.",
+  "Les simulations, pseudos et données de classe sont conservés sur notre serveur sous un identifiant d'appareil anonyme, sans lien avec votre identité. Réinitialiser le compte supprime ses données. Les conversations du Prof IA et de l'entretien simulé ne sont pas conservées sur notre serveur."
+ ],
+ "允许把 AI 对话发给 DeepSeek": [
+  "Allow sending AI chats to DeepSeek",
+  "AIとの会話をDeepSeekに送信することを許可",
+  "AI 대화를 DeepSeek로 보내도록 허용",
+  "Autoriser l'envoi des échanges IA à DeepSeek"
+ ],
+ "关闭后，AI 老师和模拟面试会先请你重新同意": [
+  "When off, AI Teacher and the mock interview ask for your consent again",
+  "オフにすると、AI先生と模擬面接で再度同意を求めます",
+  "끄면 AI 선생님과 모의 면접에서 다시 동의를 요청합니다",
+  "Désactivé, le Prof IA et l'entretien simulé redemanderont votre accord"
+ ],
+ "取消屏蔽全部昵称（%d 个）": [
+  "Unblock all nicknames (%d)",
+  "すべてのブロックを解除（%d件）",
+  "모든 닉네임 차단 해제 (%d개)",
+  "Débloquer tous les pseudos (%d)"
  ],
  "数据": [
   "Data",
@@ -918,12 +1056,6 @@ export const STR = {
   "データについて",
   "데이터 안내",
   "À propos de vos données"
- ],
- "模拟盘数据和 AI 对话记录存储在服务器上，通过设备匿名 ID 关联，不绑定任何个人身份。重置账户将永久删除所有相关数据。": [
-  "Paper-trading data and AI chats are stored on our server and linked to an anonymous device ID, not to any personal identity. Resetting the account permanently deletes the related data.",
-  "模擬取引のデータとAIとの会話は、端末の匿名IDに紐づけてサーバーに保存され、個人を特定する情報とは結びつきません。口座をリセットすると関連データは完全に削除されます。",
-  "모의투자 데이터와 AI 대화 기록은 기기 익명 ID로 서버에 저장되며 개인 신원과 연결되지 않습니다. 계좌를 초기화하면 관련 데이터가 영구 삭제됩니다.",
-  "Les données de simulation et les conversations IA sont stockées sur le serveur, liées à un identifiant d'appareil anonyme, sans identité personnelle. Réinitialiser le compte supprime définitivement ces données."
  ],
  "联系 / 删除数据请求": [
   "Contact / data deletion request",

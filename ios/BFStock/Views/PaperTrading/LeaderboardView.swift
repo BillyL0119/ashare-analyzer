@@ -38,6 +38,7 @@ struct LeaderboardView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: DS.radius, style: .continuous))
                                 .card(padding: 0)
                             }
+                            ModerationHint()
                         }
                         .padding(16)
                     }
@@ -91,8 +92,9 @@ private struct PodiumCard: View {
             Text("\(entry.rank)")
                 .font(.system(size: isFirst ? 30 : 24, weight: .semibold))
                 .foregroundStyle(medal)
-            Text(entry.nickname + (entry.isMe ? L("（我）") : ""))
-                .font(.caption.weight(.semibold))
+            ModeratedName(nickname: entry.nickname, isMe: entry.isMe,
+                          context: "leaderboard \(market.rawValue) #\(entry.rank)",
+                          font: .caption.weight(.semibold), suffix: entry.isMe ? L("（我）") : "")
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             PctPill(pct: entry.returnPct, market: market, minWidth: 0)
@@ -130,8 +132,9 @@ private struct LeaderboardRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(entry.nickname)
-                        .font(.subheadline.weight(entry.isMe ? .semibold : .regular))
+                    ModeratedName(nickname: entry.nickname, isMe: entry.isMe,
+                                  context: "leaderboard \(market.rawValue) #\(entry.rank)",
+                                  font: .subheadline.weight(entry.isMe ? .semibold : .regular))
                     if entry.isMe {
                         Text("我")
                             .font(.caption2.weight(.semibold))

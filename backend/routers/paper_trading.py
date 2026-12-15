@@ -32,6 +32,7 @@ from typing import Optional
 
 from contextvars import ContextVar
 
+from services.name_filter import is_rude
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 
@@ -484,6 +485,8 @@ def _clean_nick(n: Optional[str]) -> Optional[str]:
         return None
     if not (2 <= len(n) <= 16) or not re.fullmatch(r"[\w぀-ヿ一-鿿가-힯 .\-#]+", n):
         raise HTTPException(400, "Nickname: 2–16 letters, numbers, spaces or - _ . #")
+    if is_rude(n):
+        raise HTTPException(400, "Please choose a different nickname / 请换一个昵称")
     return n
 
 
@@ -797,6 +800,8 @@ def create_game(body: GameCreateBody):
     name = re.sub(r"\s+", " ", clean_text(body.name)).strip()
     if not (2 <= len(name) <= 40):
         raise HTTPException(400, "Name: 2–40 characters")
+    if is_rude(name):
+        raise HTTPException(400, "Name: please choose a different name / 请换一个名字")
     lo, hi = _START_CASH[market]
     if not (lo <= body.start_cash <= hi):
         raise HTTPException(400, f"Starting cash must be between {CURRENCY[market]}{lo:,} and {CURRENCY[market]}{hi:,}")

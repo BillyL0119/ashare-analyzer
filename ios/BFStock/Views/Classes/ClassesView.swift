@@ -274,8 +274,8 @@ private struct ClassCard: View {
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
-                                Text(r.nickname)
-                                    .font(.subheadline.weight(r.me ? .semibold : .regular))
+                                ModeratedName(nickname: r.nickname, isMe: r.me, context: "class \(c.code) #\(i + 1)",
+                                              font: .subheadline.weight(r.me ? .semibold : .regular))
                                     .lineLimit(1)
                                 if r.me {
                                     Text("我")
@@ -306,6 +306,7 @@ private struct ClassCard: View {
             }
             .background(DS.surfaceHi.opacity(0.45))
             .clipShape(RoundedRectangle(cornerRadius: DS.tileRadius, style: .continuous))
+            ModerationHint()
         }
     }
 }

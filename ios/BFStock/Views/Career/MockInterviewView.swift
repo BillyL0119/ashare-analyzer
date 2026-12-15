@@ -19,6 +19,7 @@ struct MockInterviewView: View {
         VStack(spacing: 0) {
             if vm.started { chat } else { intro }
         }
+        .aiConsentGate()
         .background(DS.bg.ignoresSafeArea())
         .navigationTitle(L("模拟面试"))
         .navigationBarTitleDisplayMode(.inline)

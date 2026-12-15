@@ -21,6 +21,7 @@ struct AITeacherTabView: View {
                 messagesArea
                 inputBar
             }
+            .aiConsentGate()
             .background(DS.bg.ignoresSafeArea())
             .navigationTitle("tab.ai_teacher")
             .navigationBarTitleDisplayMode(.inline)

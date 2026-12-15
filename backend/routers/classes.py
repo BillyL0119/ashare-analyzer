@@ -19,6 +19,7 @@ import threading
 from datetime import datetime
 from typing import Optional
 
+from services.name_filter import is_rude
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
@@ -205,6 +206,8 @@ def _clean_name(n: Optional[str], lo: int, hi: int, what: str) -> str:
     n = re.sub(r"\s+", " ", (n or "")).strip()
     if not (lo <= len(n) <= hi) or re.search(r"[<>\x00-\x1f]", n):
         raise HTTPException(400, f"{what}: {lo}–{hi} characters")
+    if is_rude(n):
+        raise HTTPException(400, f"{what}: please choose a different name / 请换一个名字")
     return n
 
 

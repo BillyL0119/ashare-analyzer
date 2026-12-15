@@ -4,6 +4,8 @@ struct AboutSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appearance") private var appearance = AppearanceSetting.system.rawValue
     @AppStorage(Lang.storageKey) private var language = AppLanguage.system.rawValue
+    @AppStorage(AIConsent.storageKey) private var aiConsent = false
+    @ObservedObject private var moderation = ModerationStore.shared
 
     var body: some View {
         NavigationStack {
@@ -63,15 +65,40 @@ struct AboutSheet: View {
                     }
 
                     group(L("法律")) {
+                        linkRow(L("用户协议与免责声明 / Terms"), "doc.text", "https://bestfriendstock.com/terms")
+                        RowDivider()
                         linkRow(L("隐私政策 / Privacy Policy"), "hand.raised", "https://bestfriendstock.com/privacy")
                         RowDivider()
-                        note(L("免责声明"), L("本应用仅供学习和教育目的，不构成任何投资建议。股市有风险，投资需谨慎。行情数据可能存在延迟。AI 老师内容由 AI 生成，仅供参考。"))
+                        linkRow(L("数据来源与计算方法"), "function", "https://bestfriendstock.com/methodology")
+                        RowDivider()
+                        note(L("免责声明"), L("本应用仅供学习和教育目的，不构成投资、财务、税务或法律建议，也不是买卖任何证券的推荐。开发者不是持牌投资顾问，可能持有 App 中出现的股票。评分、信号和区间都是程序按公开数据算出来的，对所有人都一样，没有考虑你的个人情况。行情数据可能有延迟或错误。AI 内容由 AI 生成，可能出错。投资有风险，可能亏掉本金。"))
                     }
 
-                    group(L("数据")) {
-                        note(L("数据说明"), L("模拟盘数据和 AI 对话记录存储在服务器上，通过设备匿名 ID 关联，不绑定任何个人身份。重置账户将永久删除所有相关数据。"))
+                    group(L("数据与隐私")) {
+                        note(L("数据说明"), L("模拟盘记录、昵称和班级数据存储在我们的服务器上，通过设备匿名 ID 关联，不绑定任何个人身份。重置账户会删除相关的交易数据。AI 老师和模拟面试的对话不保存在我们的服务器上。"))
                         RowDivider()
-                        linkRow(L("联系 / 删除数据请求"), "envelope", "mailto:billyl090119@gmail.com")
+                        Toggle(isOn: $aiConsent) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(L("允许把 AI 对话发给 DeepSeek")).font(.subheadline)
+                                Text(L("关闭后，AI 老师和模拟面试会先请你重新同意")).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .tint(DS.accentFill)
+                        .padding(16)
+                        if !moderation.blocked.isEmpty {
+                            RowDivider()
+                            Button { moderation.unblockAll() } label: {
+                                HStack {
+                                    Text(L("取消屏蔽全部昵称（%d 个）", moderation.blocked.count)).font(.subheadline)
+                                    Spacer()
+                                }
+                                .padding(16)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        RowDivider()
+                        linkRow(L("联系 / 删除数据请求"), "envelope", "https://bestfriendstock.com/contact")
                     }
                 }
                 .padding(16)

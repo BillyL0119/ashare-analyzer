@@ -6,9 +6,9 @@ import './site.css'
 
 const S = {
   zh: { title: '用户留言', sub: (n) => `${n} 条未处理`, empty: '还没有留言。', done: '标为已处理', isDone: '已处理', signIn: '请先登录管理员账号', denied: '这个账号没有权限。', failed: '加载失败，请稍后重试。',
-    topics: { bug: '页面出错', data: '数据不对', idea: '建议', school: '老师和学校', privacy: '隐私/删除数据', other: '其他' } },
+    topics: { bug: '页面出错', data: '数据不对', idea: '建议', school: '老师和学校', privacy: '隐私/删除数据', report: 'App 举报昵称', other: '其他' } },
   en: { title: 'Messages', sub: (n) => `${n} open`, empty: 'No messages yet.', done: 'Mark as handled', isDone: 'Handled', signIn: 'Sign in with an admin account', denied: 'This account has no access.', failed: 'Could not load. Try again later.',
-    topics: { bug: 'Broken page', data: 'Wrong data', idea: 'Idea', school: 'Teachers and schools', privacy: 'Privacy / deletion', other: 'Other' } },
+    topics: { bug: 'Broken page', data: 'Wrong data', idea: 'Idea', school: 'Teachers and schools', privacy: 'Privacy / deletion', report: 'Nickname report (app)', other: 'Other' } },
 }
 
 export default function AdminMessages({ lang }) {

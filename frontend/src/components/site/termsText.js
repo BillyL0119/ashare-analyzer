@@ -1,7 +1,7 @@
 // "用户协议与免责声明" (/terms). Plain-language terms; Chinese and English, other languages show English.
 // Not reviewed by a lawyer: written to match what the site actually does (2026-12-01).
 
-export const TERMS_UPDATED = { zh: '更新日期：2026 年 12 月 1 日', en: 'Last updated: 1 December 2026' }
+export const TERMS_UPDATED = { zh: '更新日期：2026 年 12 月 15 日', en: 'Last updated: 15 December 2026' }
 
 export const TERMS = {
   zh: {
@@ -14,6 +14,7 @@ export const TERMS = {
       { h: '2. 仅供学习，不构成投资建议', body: [
         '本网站的所有内容，包括行情、评分、排名、价格区间、回测和模拟结果、AI 生成的解读和"今日大事"，都只用于学习，不是投资、财务、税务或法律建议，也不是买入或卖出任何证券的推荐。',
         '我们不是持牌的投资顾问。投资有风险，可能亏掉本金。做任何真实的投资决定之前，请自己判断，必要时请咨询持牌的专业人士。',
+        '评分、信号和价格区间都由程序按公开数据算出，对所有人都一样，没有考虑任何人的个人情况。开发者可能持有本网站上出现的股票。',
       ] },
       { h: '3. 数据可能有延迟或错误', body: [
         '数据来自第三方的免费来源，可能有延迟、中断或错误。我们不保证数据准确、完整或及时，请不要依靠本网站的数据进行真实交易。每个数字来自哪里、怎么算，写在[计算方法与数据来源](/methodology)里。',
@@ -59,6 +60,7 @@ export const TERMS = {
       { h: '2. For learning only, not investment advice', body: [
         'Everything on the site, including prices, scores, rankings, price ranges, back-tests and simulations, AI-written explanations and "Today’s big events", is for learning only. It is not investment, financial, tax or legal advice and not a recommendation to buy or sell any security.',
         'We are not licensed investment advisers. Investing carries risk, including losing the money you put in. Make your own decisions about real investments and, where needed, ask a licensed professional.',
+        'Scores, signals and price ranges are calculated by a program from public data and are the same for everyone; they do not take anyone’s personal situation into account. The developer may own shares of companies shown on the site.',
       ] },
       { h: '3. Data can be delayed or wrong', body: [
         'Data comes from free third-party sources and can be delayed, interrupted or wrong. We do not guarantee that it is accurate, complete or timely; please do not rely on it for real trading. Where each number comes from and how it is calculated is in [Methods and data sources](/methodology).',

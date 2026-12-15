@@ -370,7 +370,9 @@ struct PaperTradingTabView: View {
                             .foregroundStyle(i < 3 ? Color.primary : Color.secondary)
                             .frame(width: 24)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(r.nickname + (r.isMe ? L("（我）") : "")).font(.subheadline.weight(r.isMe ? .semibold : .regular))
+                            ModeratedName(nickname: r.nickname, isMe: r.isMe, context: "contest #\(i + 1)",
+                                          font: .subheadline.weight(r.isMe ? .semibold : .regular),
+                                          suffix: r.isMe ? L("（我）") : "")
                             Text("\(market.currencySymbol)\(Int(r.totalValue).formatted())").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                         }
                         Spacer()
@@ -382,6 +384,7 @@ struct PaperTradingTabView: View {
                 }
             }
             .card(padding: 0)
+            ModerationHint()
         }
     }
 
