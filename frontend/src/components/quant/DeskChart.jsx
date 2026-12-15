@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import ReactECharts from '../../lib/echarts'
 import useThemeStore from '../../store/themeStore'
 import { DASH, changeColor, fmtCompact, fmtDate, fmtPrice, fmtShortDate, fmtSignedPct, isNum } from '../quotepage/format'
-import { forgetChart, rememberChart } from '../quotepage/klineLook'
+import { firstSlot, forgetChart, rememberChart } from '../quotepage/klineLook'
 import './deskChart.css'
 import { buildOption, inkIndex, paneColors, slotColors } from './deskChartOption'
 import { OPENING, SIZE, layout, priceDecimals, shortNumber, windowFor } from './deskChartLayout'
@@ -224,14 +224,16 @@ export default function DeskChart({ lang, token }) {
   const len = rows.length
   const chartId = useId()              // names this chart for the date-label rule (quotepage/klineLook.js)
   useEffect(() => () => forgetChart(chartId), [chartId])
+  // Room for the opening window's candles: a short history keeps their width (klineLook.js firstSlot)
+  const openSlots = OPENING[interval] || 160
   const option = useMemo(() => (ok ? buildOption({
-    rows, interval, lang, theme, hasVolume, overlays: drawn.overlays, panes: drawn.panes, chartId, levels: marks,
-  }) : null), [ok, rows, interval, lang, theme, hasVolume, drawn, chartId, marks])
+    rows, interval, lang, theme, hasVolume, overlays: drawn.overlays, panes: drawn.panes, chartId, levels: marks, openSlots,
+  }) : null), [ok, rows, interval, lang, theme, hasVolume, drawn, chartId, marks, openSlots])
   // Runs each time the chart is drawn anew: the window the reader had on this instrument, else the latest bars
   const place = (chart) => {
     rememberChart(chartId, chart)      // before the window is set: that drawing is the first one with dates
     const z = zoom.current && zoom.current.key === barsKey ? zoom.current : null
-    const [from, to] = windowFor(len, z, OPENING[interval] || 160)
+    const [from, to] = windowFor(len, z, openSlots, firstSlot(len, openSlots))
     zoom.current = { key: barsKey, from, to, len }
     setSpan([from, to])
     chart.dispatchAction({ type: 'dataZoom', startValue: from, endValue: to })
@@ -241,10 +243,10 @@ export default function DeskChart({ lang, token }) {
     const chart = chartRef.current?.getEchartsInstance?.()
     const z = zoom.current
     if (!chart || !z || z.key !== barsKey || z.len === len || len < 2) return
-    const [from, to] = windowFor(len, z, 0)
+    const [from, to] = windowFor(len, z, 0, firstSlot(len, openSlots))
     zoom.current = { key: barsKey, from, to, len }
     chart.dispatchAction({ type: 'dataZoom', startValue: from, endValue: to })
-  }, [len, barsKey])
+  }, [len, barsKey, openSlots])
   const onEvents = useMemo(() => ({
     datazoom: (_e, chart) => {
       const o = chart.getOption()

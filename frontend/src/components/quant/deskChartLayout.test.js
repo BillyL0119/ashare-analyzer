@@ -26,6 +26,7 @@ test('the window on show', () => {
   assert.deepEqual(windowFor(1001, { from: 840, to: 999, len: 1000 }, 160), [841, 1000])     // at the right edge: moves on
   assert.deepEqual(windowFor(1001, { from: 100, to: 300, len: 1000 }, 160), [100, 300])      // looking back: stays
   assert.deepEqual(windowFor(200, { from: 500, to: 900, len: 1000 }, 160), [199, 199])
+  assert.deepEqual(windowFor(50, null, 160, -110), [-110, 49])                                    // room before a short history
 })
 
 test('lines of one overlay differ by stroke', () => {

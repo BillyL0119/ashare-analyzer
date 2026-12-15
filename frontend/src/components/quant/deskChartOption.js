@@ -1,7 +1,7 @@
 import { THEME, riseColor, fallColor } from '../../utils/chartHelpers'   // also installs the page-scroll wheel guard
 import { chartFont, maLineColors } from '../../utils/chartTheme'
 import { fmtCompact, fmtPrice } from '../quotepage/format'
-import { dateLabelRule, pixelOf, textWidth } from '../quotepage/klineLook'
+import { dateLabelRule, pixelOf, roomBefore, textWidth } from '../quotepage/klineLook'
 import { MIN_SPAN, SIZE, axisDigits, layout, overlayStroke, paneExtent, paneLevels, pointerDigits, shortNumber } from './deskChartLayout'
 
 // The desk's chart as an ECharts option: candles with the picked overlays, volume when the series has it, and
@@ -100,8 +100,9 @@ function levelMarks(levels, lang, light, chartId) {
   return { lines, bands, ink, reach: [r ? r.hi : null, sp ? sp.lo : null], covers }
 }
 
-export function buildOption({ rows, interval, lang, theme, hasVolume, overlays, panes, chartId, levels = null }) {
+export function buildOption({ rows, interval, lang, theme, hasVolume, overlays, panes, chartId, levels = null, openSlots = 0 }) {
   const light = theme === 'light'
+  const room = roomBefore(rows.length, openSlots)       // a short history keeps the room of an ordinary chart (klineLook.js)
   const up = riseColor('us')
   const down = fallColor('us')
   const dates = rows.map((r) => r[0])
@@ -191,7 +192,7 @@ export function buildOption({ rows, interval, lang, theme, hasVolume, overlays, 
     grid: grids,
     // One date axis per pane; only the lowest writes the dates and the date under the pointer
     xAxis: grids.map((_, i) => ({
-      type: 'category', gridIndex: i, data: dates, boundaryGap: true, axisLine, axisTick: { show: false },
+      type: 'category', gridIndex: i, data: dates, boundaryGap: true, axisLine, axisTick: { show: false }, ...room,
       ...(i === lowest
         // Which candles get their date: klineLook.js dateLabelRule (a date that would be cut by the canvas is left out)
         ? { axisLabel: {
@@ -218,6 +219,7 @@ export function buildOption({ rows, interval, lang, theme, hasVolume, overlays, 
       { type: 'inside', ...zoomOn, zoomOnMouseWheel: 'ctrl', moveOnMouseWheel: false },
       {
         type: 'slider', ...zoomOn, bottom: 4, height: 18, left: 8, right: SIZE.right + 4,
+        showDataShadow: !room.min,       // its outline would not sit under the candles of a short history
         borderColor: 'transparent', backgroundColor: 'transparent',
         fillerColor: light ? 'rgba(20, 58, 128, 0.10)' : 'rgba(138, 183, 255, 0.14)',
         dataBackground: { lineStyle: { color: THEME.border, width: 1 }, areaStyle: { color: THEME.border, opacity: 0.7 } },

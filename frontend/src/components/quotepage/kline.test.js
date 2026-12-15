@@ -1,7 +1,14 @@
 // Run with:  node --test frontend/src/components/quotepage/kline.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MA_PERIODS, sma, periodKey, withLiveBar, visibleWindow, ema, macd, rsi, boll } from './kline.js'
+import { MA_PERIODS, sma, periodKey, withLiveBar, visibleWindow, ema, macd, rsi, boll, dotLonePoints } from './kline.js'
+
+test('dotLonePoints: only a value with no neighbour gets a dot', () => {
+  assert.deepEqual(dotLonePoints([null, null, 3]), [null, null, { value: 3, symbol: 'circle', symbolSize: 5 }])
+  assert.deepEqual(dotLonePoints([null, 2, 3]), [null, 2, 3])
+  assert.deepEqual(dotLonePoints([1]), [{ value: 1, symbol: 'circle', symbolSize: 5 }])
+  assert.deepEqual(dotLonePoints([]), [])
+})
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`)
 
@@ -96,6 +103,10 @@ test('visibleWindow: opening view, the reader\'s own window, and following a new
   assert.deepEqual(visibleWindow(2517, { from: 100, to: 300, len: 2516 }, 120), [100, 300])       // was looking at the past: stays
   assert.deepEqual(visibleWindow(50, { from: 100, to: 300, len: 2516 }, 120), [49, 49])
   assert.deepEqual(visibleWindow(0, null, 120), [0, 0])
+  // A short history keeps room before its first bar (lowest = firstSlot): the opening view starts in that room
+  assert.deepEqual(visibleWindow(5, null, 104, -99), [-99, 4])
+  assert.deepEqual(visibleWindow(6, { from: -99, to: 4, len: 5 }, 104, -98), [-98, 5])             // a new bar at the edge
+  assert.deepEqual(visibleWindow(5, { from: -200, to: 4, len: 5 }, 104, -99), [-99, 4])            // never before the room
 })
 
 // ── Indicators ──

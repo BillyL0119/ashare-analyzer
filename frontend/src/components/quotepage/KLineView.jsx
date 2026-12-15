@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import ReactECharts from '../../lib/echarts'
 import useThemeStore from '../../store/themeStore'
 import { THEME, riseColor, fallColor } from '../../utils/chartHelpers'   // also installs the page-scroll wheel guard
@@ -6,8 +6,8 @@ import { chartFont, maLineColors } from '../../utils/chartTheme'
 import useChartChoice from './chartChoice'
 import useQuoteApi from './useQuoteApi'
 import { DASH, fmtCompact, fmtDate, fmtPrice, fmtShortDate, fmtSigned, fmtSignedPct, isNum, changeColor } from './format'
-import { MA_PERIODS, boll, macd, rsi, sma, visibleWindow, withLiveBar } from './kline'
-import { LINE_WIDTH, dateLabelRule, forgetChart, priceDigits, rememberChart, textWidth } from './klineLook'
+import { MA_PERIODS, boll, dotLonePoints, macd, rsi, sma, visibleWindow, withLiveBar } from './kline'
+import { LINE_WIDTH, dateLabelRule, firstSlot, forgetChart, priceDigits, rememberChart, roomBefore, textWidth } from './klineLook'
 import { RULES, parseRule, ruleUrl, tradeMarks } from './marks'
 import useCompareStore from '../../store/compareStore'
 import ChartStory from './ChartStory'
@@ -18,7 +18,8 @@ import summaryStrings, { fill } from './summaryStrings'
 // which would cover the candles being read; with no pointer on the chart the row shows the latest candle.
 
 // How many candles the chart opens with: about six months of days, two years of weeks, ten years of months,
-// and fewer on a narrow chart so that a candle keeps a readable width (about 6px).
+// and fewer on a narrow chart so that a candle keeps a readable width (about 6px). A stock with fewer candles
+// than that keeps the same room, the candles at the right and empty room before them (klineLook.js firstSlot).
 const OPENING_SPAN = { '1d': 120, '1wk': 104, '1mo': 120 }
 const MIN_SPAN = 20
 const openingSpan = (interval, width) => Math.min(OPENING_SPAN[interval] || 120, Math.max(40, Math.floor((width - 60) / 6)))
@@ -60,11 +61,12 @@ function paneSeries(pane, ind, at, colors) {
   return [{ ...line('rsi', ind, colors.ink), markLine: guide([70, 30], { type: 'dashed', color: colors.guide, width: 1 }) }]
 }
 
-function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId }) {
+function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId, slots }) {
   const light = theme === 'light'
   const up = riseColor('us')
   const down = fallColor('us')
   const dates = rows.map((r) => r[0])
+  const room = roomBefore(rows.length, slots)       // a short history: room before the first candle
   const axisLine = { lineStyle: { color: THEME.border } }
   const L = paneLayout(pane)
   // ECharts 6 narrows a grid by itself when one of its axis labels would leave the canvas. Only the lowest pane
@@ -93,7 +95,7 @@ function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, 
     grid: grids,
     // One date axis per pane; only the lowest one writes the dates and the date under the pointer
     xAxis: grids.map((_, i) => ({
-      type: 'category', gridIndex: i, data: dates, boundaryGap: true, axisLine, axisTick: { show: false },
+      type: 'category', gridIndex: i, data: dates, boundaryGap: true, axisLine, axisTick: { show: false }, ...room,
       ...(i === lowest
         // ISO dates: short, the same in every language, and never ambiguous about the year when the reader scrolls back
         // (which candles get their date: klineLook.js dateLabelRule; a date that would be cut by the canvas is left out)
@@ -122,6 +124,9 @@ function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, 
       { type: 'inside', ...zoomOn, zoomOnMouseWheel: 'ctrl', moveOnMouseWheel: false },
       {
         type: 'slider', ...zoomOn, ...SLIDER, left: 8, right: RIGHT + 4,
+        // The slider spreads its outline of the closes over its whole width, room or not: with room before a short
+        // history it would no longer sit under the candles, so it is left out then
+        showDataShadow: !room.min,
         borderColor: 'transparent', backgroundColor: 'transparent',
         fillerColor: light ? 'rgba(20, 58, 128, 0.10)' : 'rgba(138, 183, 255, 0.14)',
         dataBackground: { lineStyle: { color: THEME.border, width: 1 }, areaStyle: { color: THEME.border, opacity: 0.7 } },
@@ -138,10 +143,11 @@ function buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, 
         itemStyle: { color: up, color0: down, borderColor: up, borderColor0: down },
         barMaxWidth: 18, emphasis: { disabled: true },
       },
-      ...lines.map(({ n, values, color }) => ({
+      ...lines.filter((m) => m.has).map(({ n, values, color }) => ({
         id: `ma${n}`, name: `MA${n}`, type: 'line', xAxisIndex: 0, yAxisIndex: 0,
-        data: hidden.has(n) ? [] : values,
-        showSymbol: false, symbol: 'none', smooth: false, connectNulls: false, silent: true, z: 3,
+        data: hidden.has(n) ? [] : dotLonePoints(values),
+        // no dots, except on a lone value (dotLonePoints), which a line alone would not show
+        showSymbol: true, showAllSymbol: true, symbol: 'none', smooth: false, connectNulls: false, silent: true, z: 3,
         lineStyle: { width: LINE_WIDTH[n] || 1.25, color }, itemStyle: { color }, emphasis: { disabled: true },
       })),
       // Bollinger bands: dashed lines in the colour of MA20, which is their middle. Empty when switched off, so the
@@ -221,17 +227,26 @@ export default function KLineView({ code, lang, live, interval }) {
       mark: theme === 'light' ? '#0a1f44' : '#f2f6fd', card: theme === 'light' ? '#ffffff' : '#141e31',
     }
   }, [theme])
-  const lines = useMemo(() => MA_PERIODS.map((n) => ({ n, values: sma(closes, n), color: colors.ma[n] }))
-    .filter((m) => m.values.some((v) => v !== null)),           // ten years of months cannot hold a 200-month average
-  [closes, colors])
+  // All five averages are listed above the chart; one with no value yet (ten years of months cannot hold a
+  // 200-month average, a new listing has no 20-day one) is listed with a dash and has no line.
+  const lines = useMemo(() => MA_PERIODS.map((n) => {
+    const values = sma(closes, n)
+    return { n, values, color: colors.ma[n], has: values.some((v) => v !== null) }
+  }), [closes, colors])
   const bands = useMemo(() => (bollOn ? boll(closes) : null), [bollOn, closes])
   const ind = useMemo(() => (pane === 'macd' ? macd(closes) : pane === 'rsi' ? rsi(closes) : null), [pane, closes])
   const tested = bt.data
   const trades = useMemo(() => (tested ? tradeMarks(tested, rows) : null), [tested, rows])
   const chartId = useId()              // names this chart for the date-label rule (klineLook.js)
   useEffect(() => () => forgetChart(chartId), [chartId])
-  const option = useMemo(() => (ok ? buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId }) : null),
-    [ok, rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId])
+  // Room for how many candles: the opening window of an ordinary chart at this width, measured once when the
+  // chart's box is first laid out (a resize then keeps the candles the reader sees, as zooming does)
+  const [slots, setSlots] = useState(0)
+  const boxRef = useCallback((el) => {
+    if (el) setSlots((was) => was || openingSpan(interval, el.clientWidth || 0))
+  }, [interval])
+  const option = useMemo(() => (ok && slots ? buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId, slots }) : null),
+    [ok, rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId, slots])
 
   // When today's candle is added and the reader was at the right edge, move the window on with it
   const len = rows.length
@@ -239,16 +254,16 @@ export default function KLineView({ code, lang, live, interval }) {
     const chart = chartRef.current?.getEchartsInstance?.()
     const z = zoom.current
     if (!chart || !z || z.len === len) return
-    const [from, to] = visibleWindow(len, z, 0)
+    const [from, to] = visibleWindow(len, z, 0, firstSlot(len, slots))
     zoom.current = { from, to, len }
     chart.dispatchAction({ type: 'dataZoom', startValue: from, endValue: to })
-  }, [len])
+  }, [len, slots])
 
   // Also runs when a pane is added or taken away (the chart is drawn anew): the reader's window is kept then
   const onChartReady = (chart) => {
     rememberChart(chartId, chart)      // before the window is set: that drawing is the first one with dates
     const n = chart.getOption().xAxis[0].data.length
-    const [from, to] = visibleWindow(n, zoom.current, openingSpan(interval, chart.getWidth()))
+    const [from, to] = visibleWindow(n, zoom.current, slots, firstSlot(n, slots))
     zoom.current = { from, to, len: n }
     setSpan([from, to])
     chart.dispatchAction({ type: 'dataZoom', startValue: from, endValue: to })
@@ -293,13 +308,16 @@ export default function KLineView({ code, lang, live, interval }) {
   }
   const ruleText = !picked ? '' : picked.strategy === 'ma' ? fill(S.kRuleMa, { a: picked.fast, b: picked.slow })
     : { rsi: S.kRuleRsi, macd: S.kRuleMacd, boll: S.kRuleBoll }[picked.strategy]
+  // The candles in view; the window can start in the empty room before a short history (index below 0)
+  const firstIn = span ? Math.max(0, span[0]) : null
+  const lastIn = span && span[1] >= 0 ? span[1] : null
   // Marks can all lie outside the stretch on screen (a 50/200 crossing is rare): say so instead of showing nothing
-  const shown = (list) => (span && rows[span[0]] && rows[span[1]]
-    ? list.filter(([d]) => d >= rows[span[0]][0] && d <= rows[span[1]][0]).length : list.length)
+  const shown = (list) => (span && rows[firstIn] && rows[lastIn]
+    ? list.filter(([d]) => d >= rows[firstIn][0] && d <= rows[lastIn][0]).length : list.length)
   const marked = trades ? trades.buys.length + trades.sells.length : 0
   // The stretch on screen, for "explain this stretch": the first session of its first candle to the last of its last
-  const first = ok && span ? rows[span[0]] : null
-  const last = ok && span ? rows[span[1]] : null
+  const first = ok && span && lastIn !== null ? rows[firstIn] : null
+  const last = ok && span && lastIn !== null ? rows[lastIn] : null
   const outcome = !tested ? '' : [
     fill(S.kMarksCount, { from: tested.dates?.[0], to: tested.dates?.[tested.dates.length - 1], n: tested.total_trades }),
     fill(S.kMarksMoney, { rule: fmtSignedPct(tested.total_return, 1), hold: fmtSignedPct(tested.hold_return, 1) }),
@@ -334,10 +352,10 @@ export default function KLineView({ code, lang, live, interval }) {
         <span className="f"><i>{S.kVol}</i>{row && isNum(row[5]) ? fmtCompact(row[5], lang) : DASH}</span>
       </div>
       <div className="qs-k-ma" role="group" aria-label={S.kMaGroup}>
-        {(ok ? lines : MA_PERIODS.map((n) => ({ n, values: [], color: 'var(--border-glow)' }))).map(({ n, values, color }) => {
+        {(ok ? lines : MA_PERIODS.map((n) => ({ n, values: [], color: 'var(--border-glow)', has: false }))).map(({ n, values, color, has }) => {
           const v = at >= 0 ? values[at] : null
           return (
-            <button key={n} type="button" aria-pressed={!hidden.has(n)} disabled={!ok} onClick={() => toggle(n)}>
+            <button key={n} type="button" aria-pressed={has && !hidden.has(n)} disabled={!ok || !has} onClick={() => toggle(n)}>
               <span className="sw" style={{ '--c': color }} aria-hidden="true" />
               <span className="n">MA{n}</span>
               <span className="v">{isNum(v) ? fmtPrice(v, lang, Math.max(2, priceDigits(v))) : DASH}</span>
@@ -377,8 +395,8 @@ export default function KLineView({ code, lang, live, interval }) {
           </select>
         </label>
       </div>
-      <div className={`qs-chart is-k${pane ? ' has-pane' : ''}`}>
-        {ok && (
+      <div ref={boxRef} className={`qs-chart is-k${pane ? ' has-pane' : ''}`}>
+        {ok && option && (
           <>
             {/* A pane more or less is a different chart: it is drawn anew, on the window the reader had */}
             <ReactECharts

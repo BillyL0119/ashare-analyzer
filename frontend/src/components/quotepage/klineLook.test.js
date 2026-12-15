@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dateFits, dateLabelRule, dateStep, forgetChart, priceDigits, rememberChart, textWidth } from './klineLook.js'
+import { dateFits, dateLabelRule, dateStep, firstSlot, forgetChart, priceDigits, rememberChart, roomBefore, textWidth } from './klineLook.js'
+
+test('a short history keeps room before its first candle', () => {
+  assert.equal(firstSlot(5, 104), -99)       // five weekly candles of a new listing on a chart with room for 104
+  assert.equal(firstSlot(2516, 120), 0)      // a long history fills the chart
+  assert.equal(firstSlot(120, 120), 0)
+  assert.deepEqual(roomBefore(13, 40), { min: -27 })
+  assert.deepEqual(roomBefore(400, 40), {})
+})
 
 test('decimals of a price by its size', () => {
   assert.deepEqual([24186.78, 1000, 778.5, 5, 4.99, 0.5, 0].map(priceDigits), [0, 0, 2, 2, 3, 3, 2])
@@ -95,4 +103,14 @@ test('the rule writes nothing without a chart, on a chart that is gone, or when 
   rememberChart('f', { getWidth: () => 1000, convertToPixel: () => undefined })
   assert.equal(dateLabelRule('f', 62)(0), false)
   for (const id of ['d', 'e', 'f']) forgetChart(id)
+})
+
+test('the empty room before a short history gets no dates', () => {
+  // five candles on a chart with room for 104: the axis starts at -99, 8 px a candle
+  rememberChart('e', { getWidth: () => 1030, convertToPixel: (_f, k) => 4 + (k + 99 + 0.5) * 8 })
+  const rule = dateLabelRule('e', 62)
+  const out = []
+  for (let i = -99; i <= 4; i += 1) if (rule(i)) out.push(i)
+  assert.deepEqual(out, [0])
+  forgetChart('e')
 })

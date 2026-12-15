@@ -20,6 +20,7 @@ import { KeyStats, Performance, AnalystSnapshot, Peers } from '../QuoteSections'
 import summaryStrings from '../../components/quotepage/summaryStrings'
 import { extendedLabel, extendedSessionNow, extendedTime, statusLine } from '../../components/quotepage/session'
 import { fmtCompact, fmtPrice, fmtSignedPct, isNum } from '../../components/quotepage/format'
+import { roomBefore } from '../../components/quotepage/klineLook'
 
 const PERIODS = [['10', '10日'], ['30', '30日'], ['60', '60日'], ['120', '120日'], ['250', '1年']]
 const css = (name) => (typeof document === 'undefined' ? '#888' : getComputedStyle(document.querySelector('.m-app') || document.body).getPropertyValue(name).trim() || '#888')
@@ -42,7 +43,11 @@ function KLine({ all, count, market, indicator }) {
     const gridsDef = [{ left: 6, right: 46, top: 10, height: 222 }, { left: 6, right: 46, top: 252, height: 54 }]
     if (sub) gridsDef.push({ left: 6, right: 46, top: 328, height: 70 })
     const nGrid = gridsDef.length
-    const axisCommon = (i) => ({ type: 'category', data: dates, gridIndex: i, boundaryGap: true, axisLine: { lineStyle: { color: grid } }, axisTick: { show: false },
+    // A stock younger than the chosen window keeps room for the whole window: its candles stay at the width of
+    // any other stock's and sit at the right (klineLook.js firstSlot); before, 18 candles of a new listing filled
+    // the 60-day and the 1-year chart alike.
+    const room = roomBefore(candles.length, count)
+    const axisCommon = (i) => ({ type: 'category', data: dates, gridIndex: i, boundaryGap: true, ...room, axisLine: { lineStyle: { color: grid } }, axisTick: { show: false },
       axisLabel: { show: i === nGrid - 1, color: txt, fontSize: 10, hideOverlap: true }, splitLine: { show: false }, axisPointer: { label: { show: false } } })
     const series = [{ type: 'candlestick', data: candles.map((c) => [c.open, c.close, c.low, c.high]), xAxisIndex: 0, yAxisIndex: 0,
       itemStyle: { color: upC, color0: downC, borderColor: upC, borderColor0: downC }, barMaxWidth: 9 }]
@@ -93,7 +98,7 @@ function KLine({ all, count, market, indicator }) {
         </div>
       )}
       <LazyChart option={opt} notMerge height={sub ? 420 : 330} opts={{ renderer: 'canvas' }}
-        onEvents={{ updateAxisPointer: (e) => { const v = e?.axesInfo?.[0]?.value; if (typeof v === 'number') setSel(v) }, globalout: () => setSel(null) }} />
+        onEvents={{ updateAxisPointer: (e) => { const v = e?.axesInfo?.[0]?.value; if (typeof v === 'number') setSel(v >= 0 ? v : null) }, globalout: () => setSel(null) }} />
     </div>
   )
 }

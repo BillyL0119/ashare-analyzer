@@ -7,6 +7,21 @@ export const LINE_WIDTH = { 5: 1.25, 10: 1.25, 20: 1.25, 50: 1.5, 200: 1.75 }
 // Decimals for a price on an axis or in a readout: none from 1,000 up, three under 5.
 export const priceDigits = (v) => (Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 5 || v === 0 ? 2 : 3)
 
+// ── A short history ─────────────────────────────────────────────────────────────────────────────────────────
+// A chart with few candles (a new listing; a monthly chart of a few months) keeps the candle width of an ordinary
+// chart instead of spreading its candles over the whole width (Billy, 2026-12-16: five weekly candles of a new
+// listing stood 270px apart). The chart keeps room for `slots` candles, the newest sits next to the price scale,
+// and the room before the first candle stays empty. ECharts takes a negative minimum on a category axis for that
+// room (xAxis.min), so every candle keeps its index: series, readouts and marks are unchanged, and only an index
+// read back from the chart (the pointer, the zoom window) can be below 0, in the empty room.
+// The first slot of the axis: 0 when the candles fill the chart, negative when there is room before them.
+export const firstSlot = (count, slots) => Math.min(0, Math.floor(count) - Math.floor(slots))
+// The part of a category axis option that leaves that room (nothing when the candles fill the chart)
+export const roomBefore = (count, slots) => {
+  const min = firstSlot(count, slots)
+  return min < 0 ? { min } : {}
+}
+
 // ── Dates under a candle chart ──────────────────────────────────────────────────────────────────────────────
 // Each date is centred on its candle. Left to itself ECharts 6 makes room for a date near the left edge by
 // narrowing the pane that carries the dates, which moves that pane's bars away from the candles above it; with
@@ -64,6 +79,7 @@ export function dateLabelRule(id, labelWidth) {
   let step = 1
   let last = null
   return (i) => {
+    if (i < 0) return false             // the empty room before a short history has no dates
     try {
       const chart = charts.get(id)
       if (!chart || (chart.isDisposed && chart.isDisposed())) return false

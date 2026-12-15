@@ -28,10 +28,11 @@ export function layout(hasVolume, paneCount) {
 }
 
 // The stretch of bars to show: the one the reader had (moved along when bars were added at the right edge),
-// else the latest `span` bars.
-export function windowFor(len, zoom, span) {
+// else the latest `span` bars. `lowest` is the axis's first slot, below 0 when a short history leaves room before
+// its first bar (quotepage/klineLook.js firstSlot): the opening view then starts there.
+export function windowFor(len, zoom, span, lowest = 0) {
   if (len <= 0) return [0, 0]
-  const clamp = (i) => Math.max(0, Math.min(len - 1, i))
+  const clamp = (i) => Math.max(Math.min(0, lowest), Math.min(len - 1, i))
   if (!zoom) return [clamp(len - span), len - 1]
   let { from, to } = zoom
   if (zoom.len !== len && zoom.to >= zoom.len - 1) {

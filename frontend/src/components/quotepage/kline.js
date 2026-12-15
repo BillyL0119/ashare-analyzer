@@ -24,6 +24,18 @@ export function sma(closes, n) {
   return out
 }
 
+/**
+ * A line's values with each lone value (no value on either side) turned into a point that carries its own dot.
+ * A line drawn without dots shows nothing for a single value (MA5 on the fifth weekly candle of a new listing),
+ * while the figure above the chart already gives it; the dot makes the chart agree. Use with a series that has
+ * `showSymbol: true, showAllSymbol: true, symbol: 'none'`, so only these points get a dot.
+ */
+export function dotLonePoints(values, size = 5) {
+  return values.map((v, i) => (v !== null && v !== undefined && values[i - 1] == null && values[i + 1] == null
+    ? { value: v, symbol: 'circle', symbolSize: size }
+    : v))
+}
+
 /** The week (its Monday) or the month an ISO day belongs to: the same rule as the server's bars. */
 export function periodKey(iso, interval) {
   if (interval !== '1wk') return `${iso.slice(0, 7)}-01`
@@ -71,10 +83,12 @@ export function withLiveBar(rows, quote, interval = '1d') {
  * `zoom` is what the reader last chose ({ from, to, len }) or null for the opening view of `span` bars.
  * When a bar has been added since (today's session began) and the reader was at the right edge, the window
  * moves with it; elsewhere it stays on the same bars.
+ * `lowest` is the first slot of the axis: below 0 when a short history leaves room before its first bar
+ * (klineLook.js firstSlot); the opening view then starts there, so the bars keep their ordinary width.
  */
-export function visibleWindow(len, zoom, span) {
+export function visibleWindow(len, zoom, span, lowest = 0) {
   if (len <= 0) return [0, 0]
-  const clamp = (i) => Math.max(0, Math.min(len - 1, i))
+  const clamp = (i) => Math.max(Math.min(0, lowest), Math.min(len - 1, i))
   if (!zoom) return [clamp(len - span), len - 1]
   let { from, to } = zoom
   if (zoom.len !== len && zoom.to >= zoom.len - 1) {

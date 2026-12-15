@@ -16,17 +16,33 @@ if (typeof window !== 'undefined' && !window.__bfsWheelGuard) {
 }
 
 import { riseColor, fallColor, getChartTheme, THEME } from './chartTheme'
+import { firstSlot, roomBefore } from '../components/quotepage/klineLook'
 export { riseColor, fallColor, getChartTheme, THEME }
+
+// ── The window the older stock chart opens on ─────────────────────────────────
+// The latest 40% of the loaded range, at least MIN_SLOTS candles and at most a year of days. A range with
+// fewer candles than MIN_SLOTS (a new listing, or the monthly chart of the default one-year range: 13 candles)
+// keeps room for MIN_SLOTS, its candles at the right and the room before them empty (klineLook.js firstSlot),
+// instead of five or six fat candles across the whole width. The K-line, volume, MACD and RSI charts are given
+// the same number of days, so the same rule keeps them under one another.
+const MIN_SLOTS = 40
+const MAX_OPEN = 250
+function openingWindow(n) {
+  const want = Math.min(MAX_OPEN, Math.max(MIN_SLOTS, Math.round(n * 0.4)))
+  return { startValue: Math.max(firstSlot(n, MIN_SLOTS), n - want), endValue: Math.max(0, n - 1) }
+}
+const dateRoom = (n) => roomBefore(n, MIN_SLOTS)
 
 // ── Shared data zoom (built per call so colours are reactive) ─────────────────
 // Sub-charts (volume, MACD, RSI) are echarts.connect-ed to the K-line chart, so only the
 // main chart needs a visible slider; the others keep the inside zoom to stay in sync.
-function makeDataZoom(T, withSlider = true) {
+// n: the candles on the chart; without it (the overlay of several stocks' lines) the latest 40% as before
+function makeDataZoom(T, withSlider = true, n = null) {
+  const win = n === null ? { start: 60, end: 100 } : openingWindow(n)
   const inside = {
     type: 'inside',
     xAxisIndex: [0],
-    start: 60,
-    end: 100,
+    ...win,
     // Plain wheel scrolls the page; ctrl+wheel (or trackpad pinch) zooms, drag pans.
     zoomOnMouseWheel: 'ctrl',
     moveOnMouseWheel: false,
@@ -37,8 +53,9 @@ function makeDataZoom(T, withSlider = true) {
     {
       type: 'slider',
       xAxisIndex: [0],
-      start: 60,
-      end: 100,
+      ...win,
+      // its outline of the closes would not sit under the candles of a short history (room before them)
+      ...(n !== null && firstSlot(n, MIN_SLOTS) < 0 ? { showDataShadow: false } : {}),
       height: 20,
       bottom: 0,
       borderColor: T.border,
@@ -86,6 +103,7 @@ export function buildKLineOption(candles, maData, lang = 'zh', upColor, downColo
         borderColor: upColor,
         borderColor0: downColor,
       },
+      barMaxWidth: 18,
     },
   ]
 
@@ -148,6 +166,7 @@ export function buildKLineOption(candles, maData, lang = 'zh', upColor, downColo
     xAxis: {
       type: 'category',
       data: dates,
+      ...dateRoom(dates.length),
       axisLabel: dateAxisLabel(T),
       axisLine: { lineStyle: { color: T.border } },
       splitLine: { show: false },
@@ -158,7 +177,7 @@ export function buildKLineOption(candles, maData, lang = 'zh', upColor, downColo
       splitLine: { lineStyle: { color: T.border, type: 'dashed' } },
       axisLabel: { color: T.text, fontSize: 10 },
     },
-    dataZoom: makeDataZoom(T),
+    dataZoom: makeDataZoom(T, true, dates.length),
     series,
   }
 }
@@ -192,6 +211,7 @@ export function buildVolumeOption(candles, lang = 'zh', upColor, downColor) {
     xAxis: {
       type: 'category',
       data: dates,
+      ...dateRoom(dates.length),
       axisLabel: { show: false },
       axisLine: { lineStyle: { color: T.border } },
       axisTick: { show: false },
@@ -204,7 +224,7 @@ export function buildVolumeOption(candles, lang = 'zh', upColor, downColor) {
         formatter: (v) => formatVolume(v, lang),
       },
     },
-    dataZoom: makeDataZoom(T, false),
+    dataZoom: makeDataZoom(T, false, dates.length),
     series: [{ name: volLabel, type: 'bar', data: volumes, barMaxWidth: 8 }],
   }
 }
@@ -247,6 +267,7 @@ export function buildMACDOption(macdData) {
     xAxis: {
       type: 'category',
       data: dates,
+      ...dateRoom(dates.length),
       axisLabel: { show: false },
       axisLine: { lineStyle: { color: T.border } },
       axisTick: { show: false },
@@ -256,7 +277,7 @@ export function buildMACDOption(macdData) {
       splitLine: { lineStyle: { color: T.border, type: 'dashed' } },
       axisLabel: { color: T.text, fontSize: 9 },
     },
-    dataZoom: makeDataZoom(T, false),
+    dataZoom: makeDataZoom(T, false, dates.length),
     series: [
       // US convention: MACD line / Signal / Histogram; A-shares: DIF / DEA / MACD
       { name: us ? 'Hist' : 'MACD', type: 'bar',  data: histData, barMaxWidth: 6 },
@@ -288,6 +309,7 @@ export function buildRSIOption(rsiData) {
     xAxis: {
       type: 'category',
       data: dates,
+      ...dateRoom(dates.length),
       axisLabel: { color: T.text, fontSize: 10 },
       axisLine: { lineStyle: { color: T.border } },
       axisTick: { show: false },
@@ -297,7 +319,7 @@ export function buildRSIOption(rsiData) {
       splitLine: { lineStyle: { color: T.border, type: 'dashed' } },
       axisLabel: { color: T.text, fontSize: 9 },
     },
-    dataZoom: makeDataZoom(T, false),
+    dataZoom: makeDataZoom(T, false, dates.length),
     series: [
       {
         name: 'RSI6', type: 'line', data: rsiData.map((d) => d.rsi6),
