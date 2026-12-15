@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import ReactECharts from '../lib/echarts'
 import useCompareStore from '../store/compareStore'
 import useThemeStore from '../store/themeStore'
@@ -24,9 +24,12 @@ export default function OverlayView({ lang }) {
   const t = T[lang]
   const [dataMap, setDataMap] = useState({})
 
-  const handleData = (code, data) => {
-    setDataMap((prev) => ({ ...prev, [code]: data }))
-  }
+  // One function for the life of the view, and a slot's data is stored only when it changed. A new function on
+  // every render re-ran each slot's effect, which stored a new map, which rendered again, without end: the chart
+  // started its drawing over each time and the line crept across for a minute (site sweep, 2026-12-16).
+  const handleData = useCallback((code, data) => {
+    setDataMap((prev) => (prev[code] === data ? prev : { ...prev, [code]: data }))
+  }, [])
 
   const allLoaded = selectedSymbols.length > 0 &&
     selectedSymbols.every((s) => dataMap[s.code])
