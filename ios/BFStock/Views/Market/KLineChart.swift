@@ -11,6 +11,8 @@ struct KLineChart: View {
     var bollUpper:  [Double?] = []
     var bollMiddle: [Double?] = []
     var bollLower:  [Double?] = []
+    /// Room for this many candles (the chosen period); 0 = as many as there are. See `indexDomain(slots:)`.
+    var slots: Int = 0
 
     @State private var selectedIndex: Int?
     private let haptic = UISelectionFeedbackGenerator()
@@ -108,7 +110,7 @@ struct KLineChart: View {
             }
         }
         .chartYScale(domain: priceRange)
-        .chartXScale(domain: candles.indexDomain)
+        .chartXScale(domain: candles.indexDomain(slots: slots))
         .chartXAxis {
             AxisMarks(values: candles.monthStarts.map(Double.init)) { v in
                 AxisGridLine()
@@ -139,8 +141,10 @@ struct KLineChart: View {
                                       let frame = proxy.plotFrame else { return }
                                 let x = drag.location.x - geo[frame].origin.x
                                 guard let pos: Double = proxy.value(atX: x), !candles.isEmpty else { return }
-                                let i = min(max(Int(pos.rounded()), 0), candles.count - 1)
-                                if i != selectedIndex { haptic.selectionChanged() }
+                                // left of the first candle is the empty room before a short history: no candle
+                                let raw = Int(pos.rounded())
+                                let i: Int? = raw < 0 ? nil : min(raw, candles.count - 1)
+                                if let i, i != selectedIndex { haptic.selectionChanged() }
                                 selectedIndex = i
                             }
                             .onEnded { _ in selectedIndex = nil }
@@ -193,7 +197,7 @@ struct KLineChart: View {
     }
 
     private var bodyWidth: CGFloat {
-        switch candles.count {
+        switch Swift.max(candles.count, slots) {
         case ...30:  return 5
         case ...60:  return 3
         case ...120: return 2
@@ -207,6 +211,7 @@ struct KLineChart: View {
 struct VolumeChart: View {
     let candles: [Candle]
     let market: Market
+    var slots: Int = 0
 
     var body: some View {
         Chart(Array(candles.enumerated()), id: \.element.id) { i, c in
@@ -218,7 +223,7 @@ struct VolumeChart: View {
             .foregroundStyle(Theme.changeColor(c.isUp ? 1 : -1, market: market).opacity(0.8))
         }
         .chartXAxis(.hidden)
-        .chartXScale(domain: candles.indexDomain)
+        .chartXScale(domain: candles.indexDomain(slots: slots))
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 2)) { v in
                 AxisGridLine()
@@ -230,7 +235,7 @@ struct VolumeChart: View {
     }
 
     private var bodyWidth: CGFloat {
-        switch candles.count {
+        switch Swift.max(candles.count, slots) {
         case ...30:  return 5
         case ...60:  return 3
         case ...120: return 2
@@ -247,6 +252,7 @@ struct MACDChart: View {
     let signalLine: [Double?]
     let histogram:  [Double?]
     let market:     Market
+    var slots:      Int = 0
 
     var body: some View {
         Chart {
@@ -288,7 +294,7 @@ struct MACDChart: View {
             }
         }
         .chartXAxis(.hidden)
-        .chartXScale(domain: candles.indexDomain)
+        .chartXScale(domain: candles.indexDomain(slots: slots))
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in
                 AxisGridLine()
@@ -300,7 +306,7 @@ struct MACDChart: View {
     }
 
     private var barWidth: CGFloat {
-        switch candles.count {
+        switch Swift.max(candles.count, slots) {
         case ...30:  return 5
         case ...60:  return 3
         case ...120: return 2
@@ -314,6 +320,7 @@ struct MACDChart: View {
 struct RSIChart: View {
     let candles: [Candle]
     let values:  [Double?]
+    var slots:   Int = 0
 
     var body: some View {
         Chart {
@@ -334,7 +341,7 @@ struct RSIChart: View {
             }
         }
         .chartXAxis(.hidden)
-        .chartXScale(domain: candles.indexDomain)
+        .chartXScale(domain: candles.indexDomain(slots: slots))
         .chartYScale(domain: 0...100)
         .chartYAxis {
             AxisMarks(position: .trailing, values: [30, 50, 70]) { v in
@@ -365,8 +372,13 @@ struct ChartAxisLabel: View {
 
 
 extension [Candle] {
-    /// Candles are plotted by position so weekends and holidays leave no gaps.
-    var indexDomain: ClosedRange<Double> { -0.6...(Double(Swift.max(count, 1)) - 0.4) }
+    /// Candles are plotted by position so weekends and holidays leave no gaps. `slots` is the room the chart
+    /// keeps (the chosen period): a stock younger than that keeps the candle width of any other stock's, its
+    /// candles at the right and the room before them empty, as on the website (klineLook.js firstSlot).
+    func indexDomain(slots: Int = 0) -> ClosedRange<Double> {
+        let first = Double(Swift.min(0, count - slots))
+        return (first - 0.6)...(Double(Swift.max(count, 1)) - 0.4)
+    }
 
     /// Positions of the first trading day of each month, thinned to at most six labels.
     var monthStarts: [Int] {

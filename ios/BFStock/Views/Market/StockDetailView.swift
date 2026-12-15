@@ -324,7 +324,8 @@ struct StockDetailView: View {
                     priceRange: vm.chartPriceRange,
                     bollUpper:  boll.upper,
                     bollMiddle: boll.middle,
-                    bollLower:  boll.lower
+                    bollLower:  boll.lower,
+                    slots:      vm.period.count
                 )
                 .frame(height: 240)
                 .padding(.horizontal, 4)
@@ -335,7 +336,7 @@ struct StockDetailView: View {
     private var volumeSection: some View {
         Group {
             if !vm.candles.isEmpty {
-                VolumeChart(candles: vm.candles, market: market)
+                VolumeChart(candles: vm.candles, market: market, slots: vm.period.count)
                     .frame(height: 70)
                     .padding(.horizontal, 4)
                     .padding(.top, 4)
@@ -360,7 +361,8 @@ struct StockDetailView: View {
                         macdLine:   m.macdLine,
                         signalLine: m.signalLine,
                         histogram:  m.histogram,
-                        market:     market
+                        market:     market,
+                        slots:      vm.period.count
                     )
                     .frame(height: 90)
                     .padding(.horizontal, 4)
@@ -370,7 +372,7 @@ struct StockDetailView: View {
                     rsiLegendRow
                         .padding(.horizontal, 8)
                         .padding(.top, 4)
-                    RSIChart(candles: vm.candles, values: vm.rsi14)
+                    RSIChart(candles: vm.candles, values: vm.rsi14, slots: vm.period.count)
                         .frame(height: 90)
                         .padding(.horizontal, 4)
                 }
