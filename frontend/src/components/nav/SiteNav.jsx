@@ -25,6 +25,25 @@ export default function SiteNav({ appTab, lang, paths, onTabChange, isMobile, sc
   const open = menu.path === pathname ? menu.key : null
   const setOpen = (key) => setMenu({ key, path: pathname })
   const navRef = useRef(null)
+  // On a phone the row may be wider than the screen: say which side has more (a fade at that edge, drawn over the
+  // nav and not as a mask on the row, which would also hide the menus inside it), so a hidden section is not missed
+  const rowRef = useRef(null)
+  const [more, setMore] = useState('')
+  const edges = () => {
+    const el = rowRef.current
+    if (!el || !isMobile) return
+    const left = el.scrollLeft > 2, right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+    setMore([left && 'left', right && 'right'].filter(Boolean).join(' '))
+  }
+  useEffect(() => {
+    if (!isMobile || typeof ResizeObserver === 'undefined') return undefined
+    // the row's own width rarely changes; its buttons' do (language, fonts arriving), so watch those too
+    const ro = new ResizeObserver(edges)
+    const el = rowRef.current
+    if (el) { ro.observe(el); for (const child of el.children) ro.observe(child) }
+    const first = setTimeout(edges, 0)   // a page in a background tab gets no observer callback until it is shown
+    return () => { ro.disconnect(); clearTimeout(first) }
+  }, [isMobile, lang]) // eslint-disable-line react-hooks/exhaustive-deps
   const triggers = useRef({})
   const menus = useRef({})
   const hover = useRef({ timer: null, by: null, at: 0 })
@@ -139,6 +158,7 @@ export default function SiteNav({ appTab, lang, paths, onTabChange, isMobile, sc
   return (
     <nav
       ref={navRef}
+      data-more={more || undefined}
       aria-label={s.label}
       className={`bfs-site-nav${isMobile ? ' is-mobile' : ''}${showTicker && !isMobile ? ' with-ticker' : ''}`}
       style={{ background: scrolled ? 'var(--nav-bg)' : 'var(--nav-bg-dim)' }}
@@ -146,7 +166,7 @@ export default function SiteNav({ appTab, lang, paths, onTabChange, isMobile, sc
     >
       {/* Each menu follows its button, so Tab goes from the button into the open menu. The menus are
           positioned against the nav, outside this row, so a row that scrolls sideways doesn't cut them off. */}
-      <div className="bfs-site-nav-row" onScroll={() => { if (open) close() }}>
+      <div className="bfs-site-nav-row" ref={rowRef} onScroll={() => { if (open) close(); edges() }}>
         {SECTIONS.map(({ key, items }, i) => {
           const name = key === 'class' ? classStrings(lang).nav : s.sections[key]
           const common = {

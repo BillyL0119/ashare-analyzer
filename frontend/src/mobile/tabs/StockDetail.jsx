@@ -1,5 +1,6 @@
 import { delayNote } from '../../utils/quoteDelay'
 import useLangStore from '../../store/langStore'
+import useThemeStore from '../../store/themeStore'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import LazyChart from '../LazyChart'
@@ -25,6 +26,7 @@ const css = (name) => (typeof document === 'undefined' ? '#888' : getComputedSty
 
 function KLine({ all, count, market, indicator }) {
   const t = useT()
+  useThemeStore((s) => s.theme)   // redraw in the new colours when the theme changes (a phone follows its device live)
   const [sel, setSel] = useState(null)
   const up = css('--cn-up'), down = css('--cn-down')
   const upC = market === 'cn' ? up : down, downC = market === 'cn' ? down : up
@@ -170,6 +172,7 @@ function Moves({ symbol, market }) {
 
 function Fundamentals({ symbol }) {
   const t = useT()
+  useThemeStore((s) => s.theme)   // the chart below reads its colours at render: render again on a theme change
   const { data: d, error, reload } = useAPI(`/us/fundamentals/${symbol}`)
   const [freq, setFreq] = useState('annual')
   const [more, setMore] = useState(false)

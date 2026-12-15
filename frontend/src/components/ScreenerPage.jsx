@@ -157,7 +157,7 @@ const CSS = `
 .sc-in:focus { border-color: ${ACCENT}; }
 .sc-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .sc-chip { padding: 6px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer; border: 1px solid var(--border-primary); background: var(--bg-secondary); color: var(--text-secondary); white-space: nowrap; }
-.sc-chip.on { background: color-mix(in srgb, ${ACCENT} 14%, transparent); border-color: color-mix(in srgb, ${ACCENT} 55%, transparent); color: ${ACCENT}; font-weight: 600; }
+.sc-chip.on { background: color-mix(in srgb, ${ACCENT} 14%, transparent); border-color: color-mix(in srgb, ${ACCENT} 55%, transparent); color: var(--accent-blue); font-weight: 600; }
 .sc-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); cursor: pointer; padding: 3px 0; }
 .sc-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .sc-table th { position: sticky; top: 112px; z-index: 2; background: var(--bg-secondary); text-align: right; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--text-muted); padding: 10px 10px; border-bottom: 1px solid var(--border-primary); white-space: nowrap; user-select: none; }

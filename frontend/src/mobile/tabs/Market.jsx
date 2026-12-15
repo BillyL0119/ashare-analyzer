@@ -114,7 +114,7 @@ function IndexTile({ name, q, hero }) {
           <div className="m-big m-num m-serif-num" style={{ marginTop: 4, fontSize: 34, lineHeight: 1.1 }}>{q ? num(q.value) : '--'}</div>
         </div>
         <div style={{ display: 'grid', gap: 4, justifyItems: 'end' }}>
-          <Pill value={p} market="cn" width={84} />
+          <Pill value={p} market="cn" width={84} onTint />
           {q && <span className="m-num" style={{ color: c, fontWeight: 600, fontSize: 12.5 }}>{q.change > 0 ? '+' : ''}{num(q.change)}</span>}
         </div>
       </div>

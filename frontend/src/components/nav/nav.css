@@ -8,7 +8,6 @@
   border-bottom: 1px solid var(--border-primary);
   background: var(--nav-bg);
 }
-.bfs-site-nav.is-mobile { padding: 0 12px; }
 
 .bfs-site-nav-row {
   display: flex;
@@ -23,6 +22,17 @@
   -webkit-overflow-scrolling: touch;
 }
 .bfs-site-nav.is-mobile .bfs-site-nav-row::-webkit-scrollbar { display: none; }
+/* Tighter on a phone, so the five sections fit across from 375px (Chinese); a fade marks a side with more */
+.bfs-site-nav.is-mobile { padding: 0 6px; }
+.bfs-site-nav.is-mobile .bfs-site-nav-btn { padding-left: 8px; padding-right: 8px; gap: 4px; }
+/* the fades lie over the row's ends and let taps through; the menus hang below the nav, outside them */
+.bfs-site-nav.is-mobile::before, .bfs-site-nav.is-mobile::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 32px; z-index: 1; pointer-events: none;
+  opacity: 0; transition: opacity .15s;
+}
+.bfs-site-nav.is-mobile::before { left: 0; background: linear-gradient(to right, var(--nav-bg), rgba(10, 17, 29, 0)); }
+.bfs-site-nav.is-mobile::after { right: 0; background: linear-gradient(to left, var(--nav-bg), rgba(10, 17, 29, 0)); }
+.bfs-site-nav.is-mobile[data-more~="left"]::before, .bfs-site-nav.is-mobile[data-more~="right"]::after { opacity: 1; }
 
 .bfs-site-nav-btn {
   display: inline-flex;

@@ -272,8 +272,8 @@ export default function KLineLesson({ zh }) {
             <button key={s.id} onClick={() => setSection(s.id)} style={{
               padding: '8px 20px', borderRadius: '8px 8px 0 0',
               border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: active ? 600 : 500,
-              background: active ? '#0b0f1a' : 'transparent',
-              color: active ? ACCENT : MUTED,
+              background: active ? 'var(--bg-primary)' : 'transparent',
+              color: active ? `color-mix(in srgb, ${ACCENT} 75%, var(--text-primary))` : MUTED,   // pink text alone was 3.3:1 on the light page
               borderTop: active ? `2px solid ${ACCENT}` : '2px solid transparent',
               borderLeft: active ? `1px solid ${BDR}` : '1px solid transparent',
               borderRight: active ? `1px solid ${BDR}` : '1px solid transparent',
@@ -285,7 +285,7 @@ export default function KLineLesson({ zh }) {
         })}
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', background: '#0b0f1a', padding: '24px 28px 40px' }}>
+      <div style={{ flex: 1, overflowY: 'auto', background: 'var(--bg-primary)', padding: '24px 28px 40px' }}>
 
         {/* ── ANATOMY ── */}
         {section === 'anatomy' && (

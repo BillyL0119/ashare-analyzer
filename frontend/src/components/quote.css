@@ -173,3 +173,6 @@
   .bfs-memorial:not(.is-phone) .bfs-memorial-line { margin-top: 14px; font-size: 12px; }
   .bfs-memorial:not(.is-phone) .bfs-memorial-credit { margin-top: 10px; font-size: 10px; }
 }
+
+/* A Chinese quote ends a line only between words: QuoteBanner draws each word (utils/wordPieces.js) as one run */
+.bfs-quote blockquote .w, .bfs-memorial blockquote .w { white-space: nowrap; }

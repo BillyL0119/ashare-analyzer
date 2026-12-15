@@ -185,7 +185,7 @@ export default function AITeacherFloat({ lang, open, onClose }) {
       <div style={{
           position: 'fixed', top: 56, right: 16, zIndex: 950,
           width: 350, height: 480,
-          background: '#0b0f1a',
+          background: 'var(--bg-primary)',
           border: `1px solid ${BDR}`,
           borderRadius: 16,
           boxShadow: 'var(--shadow-pop)',

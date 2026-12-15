@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { T } from '../i18n/translations'
 import { newDeviceId } from '../utils/deviceId'
 import Icon from './Icon'
+import { useMobile } from '../hooks/useMobile'
 import Markdown from '../mobile/Markdown'
 
 const ACCENT  = '#4f86f7'
@@ -126,6 +127,8 @@ export default function AITeacherPage({ lang, initialQuestion, embedded }) {
   const inputRef  = useRef(null)
   const zh = lang === 'zh'
   const t  = T[lang] || T.en
+  // A phone that asked for the full site: the topics go above the chat (side by side, the chat had no room left)
+  const narrow = useMobile(600)
 
   // Welcome message
   useEffect(() => {
@@ -270,13 +273,13 @@ export default function AITeacherPage({ lang, initialQuestion, embedded }) {
       </div>
 
       {/* ── Main body ── */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div style={{ display: 'flex', flexDirection: narrow ? 'column' : 'row', flex: 1, overflow: 'hidden' }}>
 
-        {/* ── Left sidebar ── */}
+        {/* ── Left sidebar (on a narrow screen: a short list above the chat) ── */}
         <div style={{
-          width: 240, flexShrink: 0,
+          width: narrow ? 'auto' : 240, maxHeight: narrow ? 196 : undefined, flexShrink: 0,
           background: 'var(--bg-tertiary)',
-          borderRight: `1px solid ${BDR}`,
+          ...(narrow ? { borderBottom: `1px solid ${BDR}` } : { borderRight: `1px solid ${BDR}` }),
           display: 'flex', flexDirection: 'column',
           overflowY: 'auto',
         }}>
@@ -340,7 +343,7 @@ export default function AITeacherPage({ lang, initialQuestion, embedded }) {
         {/* ── Chat area ── */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           {/* Messages */}
-          <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px 12px' }}>
+          <div style={{ flex: 1, overflowY: 'auto', padding: narrow ? '14px 14px 10px' : '20px 24px 12px' }}>
             {messages.map((m, i) => <Bubble key={i} msg={m} />)}
             {busy && messages[messages.length - 1]?.streaming && messages[messages.length - 1]?.content === '' && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>

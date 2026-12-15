@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { wordPieces, keepsTogether } from '../utils/wordPieces'
 import './quote.css'
 
 // The day's quote from a business leader, pinned to the top of the home page and set large.
@@ -21,6 +22,12 @@ const MEMORIAL = {
   fr: { label: 'En mémoire', line: 'Quand on lui demandait quel souvenir il voulait laisser, il répondait d’un mot : professeur.', credit: 'Photo : U.S. International Trade Administration, 2015, domaine public' },
 }
 
+// A Chinese quote set this large reads badly when a line ends inside a word (了|解): it may only end between words
+function Words({ text, lang }) {
+  if (lang !== 'zh-CN') return text
+  return wordPieces(text).map((p, i) => (keepsTogether(p) ? <span key={i} className="w">{p}</span> : p))
+}
+
 function Memorial({ quote, lang, text, textLang, author, title, phone }) {
   const M = MEMORIAL[lang] || MEMORIAL.en
   const m = quote.memorial
@@ -38,7 +45,7 @@ function Memorial({ quote, lang, text, textLang, author, title, phone }) {
         <h2 className="bfs-memorial-name">{author}</h2>
         <p className="bfs-memorial-years">{m.born}–{m.died}</p>
         <blockquote className={long ? 'is-long' : ''} lang={textLang}>
-          <span className="mark" aria-hidden="true">“</span>{text}<span className="mark" aria-hidden="true">”</span>
+          <span className="mark" aria-hidden="true">“</span><Words text={text} lang={textLang} /><span className="mark" aria-hidden="true">”</span>
         </blockquote>
         <p className="bfs-memorial-line">{title && <span>{title}</span>}{M.line}</p>
         <p className="bfs-memorial-credit">{M.credit}</p>
@@ -93,7 +100,7 @@ export default function QuoteBanner({ lang, variant }) {
         <span>{today}</span>
       </figcaption>
       <blockquote className={long ? 'is-long' : ''} lang={textLang}>
-        <span className="mark" aria-hidden="true">“</span>{text}<span className="mark-end" aria-hidden="true">”</span>
+        <span className="mark" aria-hidden="true">“</span><Words text={text} lang={textLang} /><span className="mark-end" aria-hidden="true">”</span>
       </blockquote>
       {author && (
         <div className="bfs-quote-who">

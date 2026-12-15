@@ -67,7 +67,7 @@ function IndexCard({ i, hero }) {
           <div className="m-big m-num m-serif-num" style={{ marginTop: 4, fontSize: 34, lineHeight: 1.1 }}>{num(i.price)}</div>
         </div>
         <div style={{ display: 'grid', gap: 4, justifyItems: 'end' }}>
-          <Pill value={i.pct} market="us" width={84} />
+          <Pill value={i.pct} market="us" width={84} onTint />
           {i.change != null && <span className="m-num" style={{ color: c, fontWeight: 600, fontSize: 12.5 }}>{i.change > 0 ? '+' : ''}{num(i.change)}</span>}
         </div>
       </div>
@@ -146,8 +146,10 @@ function Sectors({ d }) {
             <button key={s.symbol} onClick={() => nav(`/stock/us/${s.symbol}`)} style={{ padding: '12px 10px', borderRadius: 14, textAlign: 'left', border: '1px solid var(--stroke)',
               background: `color-mix(in srgb, ${c} ${a}%, var(--surface))` }}>
               <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.2, minHeight: 29 }}>{t(SECTOR_ZH[s.name] || s.name)}</div>
-              <div className="m-num" style={{ color: c, fontWeight: 600, fontSize: 15, marginTop: 6 }}>{pct(s.pct)}</div>
-              <div className="m-label m-num" style={{ marginTop: 1 }}>{s.symbol}</div>
+              {/* the tile's tint carries up/down; text stays in the text colours (coloured text on a tile up
+                  to 44% of the same colour fell to 2.5-2.8:1 in both themes) */}
+              <div className="m-num" style={{ fontWeight: 600, fontSize: 15, marginTop: 6 }}>{pct(s.pct)}</div>
+              <div className="m-label m-num" style={{ marginTop: 1, color: 'var(--text)', opacity: 0.8 }}>{s.symbol}</div>
             </button>
           )
         })}

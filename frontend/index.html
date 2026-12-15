@@ -31,7 +31,18 @@
     <script>
     (function() {
       var doc = document.documentElement;
-      try { doc.setAttribute('data-theme', localStorage.getItem('bfs_theme') === 'light' ? 'light' : 'dark'); } catch (e) { /* storage blocked: the dark default */ }
+      // theme:start
+      // The theme, before the first paint: the reader's saved choice; else, on a phone, the device's own light/dark
+      // setting; else dark. src/utils/themeChoice.js holds the same rule for the app, and its test runs these lines.
+      var saved = null, old = null, ua = navigator.userAgent || '';
+      try { saved = localStorage.getItem('bfs_theme_choice'); old = localStorage.getItem('bfs_theme'); } catch (e) { /* storage blocked */ }
+      if (saved !== 'light' && saved !== 'dark' && saved !== 'system') {
+        saved = old === 'light' ? 'light'
+          : /iPhone|iPod|Windows Phone|BlackBerry|Opera Mini/i.test(ua) || (/Android/i.test(ua) && /Mobile/i.test(ua)) ? 'system' : 'dark';
+      }
+      if (saved === 'system') saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      doc.setAttribute('data-theme', saved);
+      // theme:end
       doc.setAttribute('data-boot', '');
       function waiting() { var root = document.getElementById('root'); return !root || !root.firstChild; }
       // Open this page again as a new visit, not as a "reload": after location.reload() Safari takes every file

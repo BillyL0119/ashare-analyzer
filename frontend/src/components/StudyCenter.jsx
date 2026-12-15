@@ -792,7 +792,8 @@ function EventTimeline({ zh }) {
   const [events, setEvents]       = useState([])
   const [loading, setLoading]     = useState(false)
   const [activeId, setActiveId]   = useState(null)
-  const ACCENT = '#4a9cab'
+  // the site's accent and text tokens, so the list reads in both themes (the old teal at half strength did not)
+  const ACCENT = 'var(--accent-blue)'
 
   useEffect(() => {
     setLoading(true)
@@ -819,7 +820,7 @@ function EventTimeline({ zh }) {
         overflowY: 'auto',
         padding: narrow ? '14px 0 8px' : '20px 0',
       }}>
-        <div style={{ padding: '0 16px 12px', fontSize: 11, fontWeight: 600, color: `rgba(74,156,171,0.7)`, letterSpacing: 0 }}>
+        <div style={{ padding: '0 16px 12px', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: 0 }}>
           {zh ? '历史大事件' : 'Major Events'}
         </div>
 
@@ -834,7 +835,7 @@ function EventTimeline({ zh }) {
           {/* Vertical line */}
           <div style={{
             position: 'absolute', left: 28, top: 8, bottom: 8,
-            width: 2, background: 'rgba(74,156,171,0.15)', borderRadius: 1,
+            width: 2, background: 'var(--border-primary)', borderRadius: 1,
           }} />
 
           {events.map((ev) => {
@@ -848,7 +849,7 @@ function EventTimeline({ zh }) {
                   padding: '10px 12px 10px 0', cursor: 'pointer',
                   position: 'relative',
                   borderRadius: 8,
-                  background: isActive ? 'rgba(74,156,171,0.08)' : 'transparent',
+                  background: isActive ? 'var(--accent-blue-soft)' : 'transparent',
                   marginBottom: 4,
                   transition: 'background 0.15s',
                 }}
@@ -857,18 +858,18 @@ function EventTimeline({ zh }) {
                 <div style={{
                   width: 12, height: 12, borderRadius: '50%', flexShrink: 0,
                   marginTop: 3, zIndex: 1,
-                  background: isActive ? ACCENT : 'rgba(74,156,171,0.3)',
-                  border: isActive ? `2px solid ${ACCENT}` : '2px solid rgba(74,156,171,0.2)',
+                  background: isActive ? ACCENT : 'var(--border-glow)',
+                  border: isActive ? `2px solid ${ACCENT}` : '2px solid var(--border-primary)',
                   transition: 'all 0.15s',
                 }} />
                 <div>
-                  <div style={{ fontSize: 11, color: isActive ? ACCENT : 'rgba(74,156,171,0.5)', fontWeight: 600, marginBottom: 2 }}>
+                  <div style={{ fontSize: 11, color: isActive ? ACCENT : 'var(--text-muted)', fontWeight: 600, marginBottom: 2 }}>
                     {ev.year}
                   </div>
                   <div style={{ fontSize: 12, color: isActive ? 'var(--text-primary)' : MUTED, lineHeight: 1.4, fontWeight: isActive ? 600 : 400 }}>
                     {zh ? ev.title : ev.title_en}
                   </div>
-                  <div style={{ fontSize: 10, color: 'rgba(154,160,166,0.45)', marginTop: 2 }}>
+                  <div style={{ fontSize: 10, color: isActive ? 'var(--text-secondary)' : 'var(--text-muted)', marginTop: 2 }}>
                     {ev.date_range}
                   </div>
                 </div>
@@ -892,8 +893,8 @@ function EventTimeline({ zh }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 6 }}>
                 <span style={{
                   fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 12,
-                  background: 'rgba(74,156,171,0.12)', color: ACCENT,
-                  border: '1px solid rgba(74,156,171,0.2)',
+                  background: 'var(--accent-blue-soft)', color: ACCENT,
+                  border: '1px solid var(--border-primary)',
                 }}>
                   {active.date_range}
                 </span>

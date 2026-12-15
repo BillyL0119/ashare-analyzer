@@ -2,11 +2,13 @@ import { useEffect, useId, useState } from 'react'
 import { useT } from './i18n'
 import { changeColor } from './helpers'
 
-export function Pill({ value, market = 'cn', width }) {
+// `onTint`: the pill sits on a tile already tinted with the same colour; a plain surface keeps the
+// number readable there (its own tint on top of the tile's dropped red text to 3.7:1 in the light theme)
+export function Pill({ value, market = 'cn', width, onTint }) {
   const c = changeColor(value, market)
   const text = value == null ? '--' : `${value > 0 ? '+' : ''}${Number(value).toFixed(2)}%`
   return (
-    <span className="m-pill m-num" style={{ color: c, background: `color-mix(in srgb, ${c} 14%, transparent)`, ...(width ? { width, minWidth: 0 } : {}) }}>
+    <span className="m-pill m-num" style={{ color: c, background: onTint ? 'var(--surface)' : `color-mix(in srgb, ${c} 12%, transparent)`, ...(width ? { width, minWidth: 0 } : {}) }}>
       {text}
     </span>
   )

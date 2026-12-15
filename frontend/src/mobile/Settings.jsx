@@ -12,8 +12,11 @@ import { useNavigate } from 'react-router-dom'
 export default function Settings({ onClose }) {
   const t = useT()
   const { lang, setLang } = useLangStore()
-  const { theme, setTheme } = useThemeStore()
+  const { choice, setTheme } = useThemeStore()
+  const { user, setThemePreference } = useAuthStore()
   const inApp = inAppName()
+  // like the full site's switch: a signed-in reader's choice goes to the account too, so the two never disagree
+  const changeTheme = (next) => { setTheme(next); if (user) setThemePreference(next) }
 
   const changeLang = (code) => { setLang(code); rememberLang(code) }
   const desktop = () => { setUIOverride('desktop'); freshLoad() }
@@ -29,7 +32,8 @@ export default function Settings({ onClose }) {
           </div>
           <div>
             <div className="m-sec"><span>{t('外观')}</span></div>
-            <Segment full value={theme} onChange={setTheme} options={[{ value: 'dark', label: t('深色') }, { value: 'light', label: t('浅色') }]} />
+            <Segment full value={choice} onChange={changeTheme}
+              options={[{ value: 'system', label: t('跟随系统') }, { value: 'light', label: t('浅色') }, { value: 'dark', label: t('深色') }]} />
           </div>
           <div>
             <div className="m-sec"><span>{t('语言')}</span></div>

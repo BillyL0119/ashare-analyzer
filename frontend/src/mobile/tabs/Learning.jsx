@@ -26,13 +26,38 @@ function useProgress() {
   return { has: (exam, id) => done.has(`${exam}/${id}`), toggle }
 }
 
+// The study centre's chart lesson and history timeline (full site: /study/kline, /study/events): title, one line
+const FULL_SITE = {
+  kline: {
+    zh: ['K线图入门', '开盘、收盘、最高、最低，常见形态和小测验'],
+    en: ['Reading candlestick charts', 'Open, close, high and low, the common patterns, a short quiz'],
+    ja: ['ローソク足の読み方', '始値・終値・高値・安値、よくある形と小テスト'],
+    ko: ['캔들 차트 읽기', '시가·종가·고가·저가, 자주 보는 모양과 짧은 퀴즈'],
+    fr: ['Lire les chandeliers', 'Ouverture, clôture, plus haut, plus bas, les figures courantes, un petit quiz'],
+  },
+  events: {
+    zh: ['经济事件时间轴', '亚洲金融危机、2008 年、新冠冲击……和当时的市场走势'],
+    en: ['Economic event timeline', 'The Asian crisis, 2008, the Covid crash, with the markets at the time'],
+    ja: ['経済イベント年表', 'アジア通貨危機、2008年、コロナ・ショックと当時の相場'],
+    ko: ['경제 사건 연표', '아시아 금융위기, 2008년, 코로나 충격과 당시의 시장'],
+    fr: ['Chronologie économique', 'La crise asiatique, 2008, le krach du Covid, avec les marchés de l’époque'],
+  },
+}
+
 function List() {
   const t = useT(); const nav = useNavigate(); const lang = useLangStore((s) => s.lang)
   const { data, error, reload } = useAPI('/study/curriculum')
   const asked = useLocation().state?.exam   // the address named an exam (ExamAddress below)
   const [exam, setExam] = useState(() => (EXAM_ORDER.includes(asked) ? asked : localStorage.getItem('bfs_m_exam') || 'stocks'))
   const progress = useProgress()
-  useEffect(() => { document.querySelector('.m-strip [aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [exam])
+  useEffect(() => {
+    // centre the chosen exam in its strip; only the strip moves (scrollIntoView also scrolled the tab itself
+    // down on a short phone, cutting off the title)
+    const btn = document.querySelector('.m-strip [aria-pressed="true"]'), strip = btn?.closest('.m-strip')
+    if (!strip) return
+    const b = btn.getBoundingClientRect(), r = strip.getBoundingClientRect()
+    strip.scrollLeft += b.left - r.left - (r.width - b.width) / 2
+  }, [exam])
   const cur = data?.curricula?.find((c) => c.key === exam)
   const all = useMemo(() => (cur ? (cur.papers ? cur.papers.flatMap((p) => p.topics) : cur.topics || []) : []), [cur])
   const done = all.filter((x) => progress.has(exam, x.id)).length
@@ -81,6 +106,19 @@ function List() {
         </span>
         <span className="m-muted" aria-hidden="true" style={{ marginLeft: 'auto', flex: 'none' }}>›</span>
       </button>
+      {/* two parts of the study centre the phone UI does not draw itself: they open the full site's page */}
+      <div className="m-card flush">
+        {['kline', 'events'].map((k) => (
+          <button key={k} className="m-row" style={{ padding: '12px 16px', gap: 12 }} onClick={() => nav(`/study/${k}`)}>
+            <LineIcon name={k === 'kline' ? 'candles' : 'clock'} size={22} style={{ color: 'var(--accent)', flex: 'none' }} />
+            <div className="m-grow">
+              <div style={{ fontWeight: 600, fontSize: 15 }}>{(FULL_SITE[k][lang] || FULL_SITE[k].en)[0]}</div>
+              <div className="m-label" style={{ marginTop: 3, lineHeight: 1.4 }}>{(FULL_SITE[k][lang] || FULL_SITE[k].en)[1]}</div>
+            </div>
+            <span style={{ width: 16, flex: 'none', color: 'var(--text-3)' }}>{Icon.chevron}</span>
+          </button>
+        ))}
+      </div>
       <div className="m-strip" style={{ gap: 8 }}>
         {EXAM_ORDER.map((k) => (
           <button key={k} onClick={() => choose(k)} aria-pressed={exam === k} style={{ flex: 'none', padding: '8px 16px', borderRadius: 999, fontWeight: 600, fontSize: 14,

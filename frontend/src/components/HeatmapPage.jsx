@@ -21,7 +21,7 @@ const L = {
 const CSS = `
 .hm-card { background: var(--bg-secondary); border: 1px solid var(--border-primary); border-radius: 12px; }
 .hm-chip { padding: 6px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer; border: 1px solid var(--border-primary); background: var(--bg-secondary); color: var(--text-secondary); }
-.hm-chip.on { background: color-mix(in srgb, #4f86f7 14%, transparent); border-color: color-mix(in srgb, #4f86f7 55%, transparent); color: #4f86f7; font-weight: 600; }
+.hm-chip.on { background: color-mix(in srgb, #4f86f7 14%, transparent); border-color: color-mix(in srgb, #4f86f7 55%, transparent); color: var(--accent-blue); font-weight: 600; }
 .hm-sec { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 64px; gap: 10px; align-items: center; font-size: 12.5px; padding: 5px 0; color: var(--text-secondary); }
 .hm-sec span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-axis { position: relative; height: 6px; background: var(--bg-tertiary); border-radius: 3px; }
