@@ -8,6 +8,7 @@ import { T } from '../i18n/translations'
 import { trackSearch } from '../utils/analytics'
 import { riseColor, fallColor } from '../utils/chartTheme'
 import { MARKET_TINT, marketLabel, localName } from '../utils/markets'
+import { exactFirst } from '../utils/searchRank'
 
 // HK / Japan rows from /api/{hk,jp}/search and /hot, in the shape the rest of the bar uses
 const intlRow = (s, m, lang) => ({ ...s, code: s.symbol, name: localName(s, lang, m), _market: m })
@@ -105,9 +106,9 @@ export default function SearchBar({ fullWidth = false, autoFocus = false }) {
         hk: hkRes.status === 'fulfilled' ? hkRes.value.data.slice(0, 6).map((s) => intlRow(s, 'hk', langRef.current)) : [],
         jp: jpRes.status === 'fulfilled' ? jpRes.value.data.slice(0, 6).map((s) => intlRow(s, 'jp', langRef.current)) : [],
       }
-      // The market being browsed comes first
+      // The market being browsed comes first; a ticker or code typed exactly goes above all of them
       const order = [marketRef.current, ...['cn', 'us', 'hk', 'jp'].filter((m) => m !== marketRef.current)]
-      setResults(order.flatMap((m) => lists[m]))
+      setResults(exactFirst(order.flatMap((m) => lists[m]), q))
     } catch {
       setResults([])
     } finally {
