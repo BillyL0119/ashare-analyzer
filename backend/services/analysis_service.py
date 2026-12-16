@@ -22,7 +22,7 @@ def _detect_trend(closes: list, lang: str = 'zh') -> str:
     y = np.array(closes, dtype=float)
     slope = np.polyfit(x, y, 1)[0]
     pct_slope = slope / y[0] * 100
-    if lang == 'en':
+    if lang != 'zh':                       # Chinese for zh, English for every other language
         if pct_slope > 0.05:
             return 'Uptrend'
         elif pct_slope < -0.05:
@@ -60,7 +60,7 @@ def _detect_patterns(closes: list, lang: str = 'zh') -> list:
     window = max(5, n // 20)
     peaks, troughs = _find_peaks_troughs(arr, window)
 
-    if lang == 'en':
+    if lang != 'zh':
         names = {
             'double_top': 'Double Top',
             'double_bottom': 'Double Bottom',
@@ -337,7 +337,7 @@ def analyze_pair(
     common_dates = df1.index.intersection(df2.index)
 
     if len(common_dates) < 10:
-        msg = "Insufficient shared trading days (< 10) for analysis." if lang == 'en' else "共同交易日不足（少于10天），无法进行有效分析"
+        msg = "共同交易日不足（少于10天），无法进行有效分析" if lang == 'zh' else "Insufficient shared trading days (< 10) for analysis."
         return {"error": msg}
 
     df1a = df1.loc[common_dates].sort_index()
@@ -357,7 +357,7 @@ def analyze_pair(
     stats1 = _stock_stats(closes1, df1a, lang)
     stats2 = _stock_stats(closes2, df2a, lang)
 
-    if lang == 'en':
+    if lang != 'zh':                       # ja, ko and fr read the English text, as elsewhere on the site
         interpretation = _generate_interpretation_en(name1, stats1, name2, stats2, correlation, price_similarity, len(common_dates))
     else:
         interpretation = _generate_interpretation_zh(name1, stats1, name2, stats2, correlation, price_similarity, len(common_dates))

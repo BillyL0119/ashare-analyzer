@@ -48,6 +48,11 @@ class StockHistoryResponse(BaseModel):
     ma: List[MAIndicator]
     macd: List[MACDData]
     rsi: List[RSIData]
+    # Set only when the requested dates hold no bars: "no_trading_days" (candles is empty) or "last_trade" (the
+    # stock stopped trading before them; candles is its last stretch). first/last_date span the whole history.
+    notice: Optional[str] = None
+    first_date: Optional[str] = None
+    last_date: Optional[str] = None
 
 
 class RealtimeQuote(BaseModel):

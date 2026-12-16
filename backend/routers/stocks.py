@@ -227,6 +227,38 @@ def _with_live_bar(symbol: str, df, end_date: str):
     return pd.concat([df, pd.DataFrame([bar])], ignore_index=True)
 
 
+def _iso_day(d: str) -> str:
+    """'20261213' (or '2026-12-13') -> '2026-12-13', the form candle dates take."""
+    d = d.replace("-", "")
+    return f"{d[:4]}-{d[4:6]}-{d[6:8]}"
+
+
+_STOPPED_DAYS = 30      # no trade for this long: delisted or suspended, not a weekend or a holiday week
+
+
+def _empty_range(symbol: str, period: str, lo: str, hi: str, adjust: str):
+    """The requested dates hold no bars: look at the stock's whole history (cached) to tell why.
+    -> (frame, notice, first_date, last_date). The route used to answer with the whole history since 1990,
+    meant for a delisted stock opened with the default one-year range; a weekend, a holiday or a range
+    before the listing then drew 25 years of candles (2.4 MB) under date boxes showing one day.
+      - no history at all: 404, as before
+      - the stock stopped trading before the range (delisted, long suspension): its last stretch of
+        trading, as long as the range asked for (a year at least), with notice "last_trade"
+      - otherwise the range simply has no trading days: notice "no_trading_days" and the bars up to the
+        range's end (the route adds today's live bar, if any, then cuts them to the range)."""
+    full = get_stock_history(symbol, period, "19900101", "20991231", adjust)
+    if full is None or full.empty:
+        raise HTTPException(status_code=404, detail=f"{symbol} 暂无数据（可能已退市、转板或数据源不支持该时段）")
+    days = full["date"].astype(str).str[:10]
+    first_date, last_date = days.iloc[0], days.iloc[-1]
+    last = datetime.strptime(last_date, "%Y-%m-%d")
+    if last_date < lo and (datetime.now() - last).days > _STOPPED_DAYS:
+        span = max((datetime.strptime(hi, "%Y-%m-%d") - datetime.strptime(lo, "%Y-%m-%d")).days, 365)
+        since = (last - timedelta(days=span)).strftime("%Y-%m-%d")
+        return full[days >= since].reset_index(drop=True), "last_trade", first_date, last_date
+    return full[days <= hi].reset_index(drop=True), "no_trading_days", first_date, last_date
+
+
 @router.get("/{symbol}/history", response_model=StockHistoryResponse)
 def stock_history(
     symbol: str,
@@ -241,24 +273,21 @@ def stock_history(
         end_date = datetime.now().strftime("%Y%m%d")
     if not start_date:
         start_date = (datetime.now() - timedelta(days=365)).strftime("%Y%m%d")
+    lo, hi = _iso_day(start_date), _iso_day(end_date)
+    if lo > hi:
+        raise HTTPException(status_code=400, detail="start_date is after end_date")
 
     df = get_stock_history(symbol, period, start_date, end_date, adjust)
-
-    # If no data in the requested range, try the full history (handles delisted/B-share stocks)
+    notice, first_date, last_date = None, None, None
     if df is None or df.empty:
-        df = get_stock_history(symbol, period, "19900101", end_date, adjust)
+        df, notice, first_date, last_date = _empty_range(symbol, period, lo, hi, adjust)
 
-    if df is None or df.empty:
-        raise HTTPException(
-            status_code=404,
-            detail=f"{symbol} 暂无数据（可能已退市、转板或数据源不支持该时段）"
-        )
-
-    # If we got data but it falls entirely before the requested start_date, keep it anyway
-    # so the user sees the last available trading data
-
-    if period == "daily" and adjust != "hfq":
+    if period == "daily" and adjust != "hfq" and not df.empty and notice != "last_trade":
         df = _with_live_bar(symbol, df, end_date)
+    if notice == "no_trading_days":
+        df = df[df["date"].astype(str) >= lo].reset_index(drop=True)   # today's live bar may fill the range
+        if not df.empty:
+            notice = first_date = last_date = None
 
     name = get_stock_name(symbol)
     indicators = calc_all_indicators(df)
@@ -290,6 +319,9 @@ def stock_history(
         ma=ma_list,
         macd=macd_list,
         rsi=rsi_list,
+        notice=notice,
+        first_date=first_date,
+        last_date=last_date,
     )
 
 
@@ -357,7 +389,7 @@ def pair_analysis(
         df1, df2 = pool.map(load, (symbol1, symbol2))
     for sym, df in ((symbol1, df1), (symbol2, df2)):
         if df is None or df.empty:
-            raise HTTPException(status_code=404, detail=f"No data for {sym}" if lang == "en" else f"{sym} 暂无数据")
+            raise HTTPException(status_code=404, detail=f"{sym} 暂无数据" if lang == "zh" else f"No data for {sym}")
 
     name1 = _us_name(symbol1) if _is_us_symbol(symbol1) else get_stock_name(symbol1)
     name2 = _us_name(symbol2) if _is_us_symbol(symbol2) else get_stock_name(symbol2)
