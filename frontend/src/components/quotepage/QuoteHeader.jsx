@@ -76,7 +76,8 @@ export function QuoteHeaderView({ d, lang }) {
     <header className="qs-head">
       <div className="qs-title-row">
         <CompanyLogo symbol={d.symbol} size={36} className="qs-logo" wide placeholder={false} />
-        <h1 className="qs-name">{d.name || d.symbol}<span className="sym">{d.symbol}</span></h1>
+        {/* a space between name and ticker: without it the heading reads "Apple Inc.AAPL" to search engines and screen readers */}
+        <h1 className="qs-name">{d.name || d.symbol} <span className="sym">{d.symbol}</span></h1>
         <div className="qs-head-actions">
           <AlertButton market="us" code={d.symbol} name={d.name} price={d.price} lang={lang} />
           <WatchButton symbol={d.symbol} name={d.name} lang={lang} />
