@@ -3,9 +3,11 @@ import json
 import os
 import re
 
-# The main pages exist in Chinese (the plain URL) and English (?lang=en): see frontend/tools/route_pages.mjs
+# The main pages exist in Chinese (the plain URL) and English (?lang=en): see frontend/tools/route_pages.mjs (the trust
+# pages too: about, methodology, terms, privacy and contact declare both versions in their own hreflang links)
 BILINGUAL = {"", "screener", "heatmap", "macro", "factors", "news", "bank_views", "class", "cases", "diagrams", "governor",
-             "time-machine", "kline-training", "paper", "study", "universities", "career", "ai-teacher"}
+             "time-machine", "kline-training", "paper", "study", "universities", "career", "ai-teacher",
+             "about", "methodology", "terms", "privacy", "contact"}
 
 
 def with_language_versions(xml: str) -> str:

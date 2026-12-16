@@ -41,3 +41,30 @@ def test_stock_pages_are_bilingual_and_sp500_members_are_added():
     assert out.count("<loc>https://bestfriendstock.com/stock/us/MSFT?lang=en</loc>") == 1
     import xml.dom.minidom
     xml.dom.minidom.parseString(out)
+
+
+def test_trust_pages_are_listed_in_both_languages():
+    # /about, /terms, /methodology, /privacy and /contact declare zh / en / x-default alternates on their own pages
+    # (frontend/tools/route_pages.mjs), so the sitemap lists both versions too; /contact was missing (2026-12-16)
+    xml = XML.replace("</urlset>", "".join(f"  <url>\n    <loc>https://bestfriendstock.com/{p}</loc>\n  </url>\n"
+                                           for p in ("about", "terms", "methodology", "privacy", "contact")) + "</urlset>")
+    out = with_language_versions(xml)
+    for p in ("about", "terms", "methodology", "privacy", "contact"):
+        assert out.count(f"<loc>https://bestfriendstock.com/{p}?lang=en</loc>") == 1
+        assert out.count(f'hreflang="zh" href="https://bestfriendstock.com/{p}"') == 2
+
+
+def test_the_sitemap_lists_every_page_with_an_english_version():
+    # The hand-written list in main.py: every page tools/route_pages.mjs writes in two languages must be in it
+    import os
+    import re
+    from services.seo_lang import BILINGUAL
+    here = os.path.dirname(__file__)
+    with open(os.path.join(here, "..", "main.py"), encoding="utf-8") as fh:
+        listed = set(re.findall(r"<loc>https://bestfriendstock\.com/([^<?]*)</loc>", fh.read()))
+    with open(os.path.join(here, "..", "..", "frontend", "tools", "route_pages.mjs"), encoding="utf-8") as fh:
+        pages = fh.read().split("const PAGES = {", 1)[1].split("\n}\n", 1)[0]
+    written = set(re.findall(r"^  '?([a-z_-]+)'?: \[", pages, flags=re.M))
+    assert {"about", "contact", "privacy", "screener", "time-machine"} <= written
+    assert written | {""} == BILINGUAL
+    assert BILINGUAL - {"factors"} <= listed           # factors is added by with_language_versions()

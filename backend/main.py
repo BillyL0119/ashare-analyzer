@@ -203,6 +203,12 @@ async def sitemap():
     <priority>0.3</priority>
   </url>
   <url>
+    <loc>https://bestfriendstock.com/contact</loc>
+    <lastmod>2026-12-01</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
     <loc>https://bestfriendstock.com/ai-teacher</loc>
     <lastmod>{today}</lastmod>
     <changefreq>weekly</changefreq>
