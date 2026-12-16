@@ -49,15 +49,30 @@ function SemiGauge({ score, id }) {
   )
 }
 
-// What each part of the index measures (0 = fear, 100 = greed)
+// What each part of the index measures (0 = fear, 100 = greed): name, and tip<Lang> for the tooltip
 const PART_LABEL = {
-  rsi:      { zh: 'RSI', en: 'RSI', tipZh: '14日相对强弱指数', tipEn: '14-day relative strength index' },
-  range52w: { zh: '52周位置', en: '52-wk', tipZh: '指数距一年高点的距离', tipEn: 'How close the index is to its 52-week high' },
-  vix:      { zh: 'VIX', en: 'VIX', tipZh: '波动率指数，越低越贪婪', tipEn: 'Volatility index: lower means greedier' },
-  breadth:  { zh: '涨跌家数', en: 'Breadth', tipZh: '上涨股票占比', tipEn: 'Share of stocks that rose' },
+  rsi:      { zh: 'RSI', en: 'RSI', tipZh: '14日相对强弱指数', tipEn: '14-day relative strength index',
+    tipJa: '14日間の相対力指数', tipKo: '14일 상대강도지수', tipFr: 'Indice de force relative sur 14 jours' },
+  range52w: { zh: '52周位置', en: '52-wk', ja: '52週位置', ko: '52주 위치', fr: '52 sem.',
+    tipZh: '指数距一年高点的距离', tipEn: 'How close the index is to its 52-week high',
+    tipJa: '指数が52週高値にどれだけ近いか', tipKo: '지수가 52주 최고치에 얼마나 가까운지', tipFr: 'Proximité de l’indice avec son plus haut sur 52 semaines' },
+  vix:      { zh: 'VIX', en: 'VIX', tipZh: '波动率指数，越低越贪婪', tipEn: 'Volatility index: lower means greedier',
+    tipJa: '変動性指数：低いほど強欲寄り', tipKo: '변동성 지수: 낮을수록 탐욕 쪽', tipFr: 'Indice de volatilité : plus il est bas, plus le marché est avide' },
+  breadth:  { zh: '涨跌家数', en: 'Breadth', ja: '騰落', ko: '등락', fr: 'Ampleur',
+    tipZh: '上涨股票占比', tipEn: 'Share of stocks that rose', tipJa: '値上がりした銘柄の割合', tipKo: '오른 종목의 비율', tipFr: 'Part des actions en hausse' },
+}
+const partName = (l, lang) => l[lang] || l.en
+const partTip = (l, lang) => l[`tip${lang.charAt(0).toUpperCase()}${lang.slice(1)}`] || l.tipEn
+// The note beside the two gauges
+const SCALE_NOTE = {
+  zh: '0 = 极度恐慌，100 = 极度贪婪。由 RSI、距 52 周高点、VIX 和涨跌家数合成，仅供学习。',
+  en: '0 = extreme fear, 100 = extreme greed. Built from RSI, distance to the 52-week high, VIX and market breadth. For learning only.',
+  ja: '0 = 極度の恐怖、100 = 極度の強欲。RSI、52週高値からの距離、VIX、騰落銘柄数から算出しています。学習用です。',
+  ko: '0 = 극도의 공포, 100 = 극도의 탐욕. RSI, 52주 최고치와의 거리, VIX, 등락 종목 수로 계산합니다. 학습용입니다.',
+  fr: '0 = peur extrême, 100 = avidité extrême. Calculé à partir du RSI, de l’écart au plus haut sur 52 semaines, du VIX et de l’ampleur du marché. À but pédagogique.',
 }
 
-function GaugeCard({ title, score, labelZh, labelEn, vix, zh, parts, id }) {
+function GaugeCard({ title, score, labelZh, labelEn, vix, zh, lang, parts, id }) {
   const label = zh ? labelZh : labelEn
   const color = scoreColor(score)
   return (
@@ -89,10 +104,10 @@ function GaugeCard({ title, score, labelZh, labelEn, vix, zh, parts, id }) {
             const l = PART_LABEL[p.key] || { zh: p.key, en: p.key }
             const raw = p.key === 'vix' && (p.value ?? vix) != null ? Number(p.value ?? vix).toFixed(1) : null
             return (
-              <div key={p.key} title={zh ? l.tipZh : l.tipEn}
+              <div key={p.key} title={partTip(l, lang)}
                 style={{ borderLeft: i ? '1px solid var(--border-primary)' : 'none', padding: '0 4px', minWidth: 0 }}>
                 <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {zh ? l.zh : l.en}
+                  {partName(l, lang)}
                 </div>
                 <div style={{ fontSize: 16, fontWeight: 600, marginTop: 2, color: scoreInk(p.score), fontVariantNumeric: 'tabular-nums' }}>
                   {Math.round(p.score)}
@@ -331,6 +346,7 @@ export default function GlobalSentiment({ lang }) {
                       vix={data?.us_sentiment?.vix}
                       parts={data?.us_sentiment?.components}
                       zh={zh}
+                      lang={lang}
                       id="us"
                     />
                   </div>
@@ -342,6 +358,7 @@ export default function GlobalSentiment({ lang }) {
                       labelEn={data?.cn_sentiment?.label_en}
                       parts={data?.cn_sentiment?.components}
                       zh={zh}
+                      lang={lang}
                       id="cn"
                     />
                   </div>
@@ -352,9 +369,7 @@ export default function GlobalSentiment({ lang }) {
                       background: 'var(--bg-secondary)',
                       borderRadius: 8, border: '1px solid var(--border-primary)',
                     }}>
-                      {zh
-                        ? '0 = 极度恐慌，100 = 极度贪婪。由 RSI、距 52 周高点、VIX 和涨跌家数合成，仅供学习。'
-                        : '0 = extreme fear, 100 = extreme greed. Built from RSI, distance to the 52-week high, VIX and market breadth. For learning only.'}
+                      {SCALE_NOTE[lang] || SCALE_NOTE.en}
                     </div>
                   )}
                 </div>

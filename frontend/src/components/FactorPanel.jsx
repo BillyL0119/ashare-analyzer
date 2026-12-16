@@ -110,8 +110,8 @@ function RiskDecompositionBar({ pctSys, pctIdio, t }) {
         <div style={{ width: `${pctIdio}%`, background: '#4cc38a', transition: 'width 0.5s' }} />
       </div>
       <div style={{ display: 'flex', gap: 16, marginTop: 4 }}>
-        <span style={{ color: '#6c9cff', fontSize: 11 }}>■ Systematic</span>
-        <span style={{ color: 'var(--green-bright)', fontSize: 11 }}>■ Idiosyncratic</span>
+        <span style={{ color: '#6c9cff', fontSize: 11 }}>■ {t.factorSysLegend}</span>
+        <span style={{ color: 'var(--green-bright)', fontSize: 11 }}>■ {t.factorIdioLegend}</span>
       </div>
     </div>
   )

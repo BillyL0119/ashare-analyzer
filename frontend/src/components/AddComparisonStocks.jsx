@@ -21,6 +21,9 @@ const CN_POPULAR = [
 const COPY = {
   zh: { title: '对比分析需要至少两只股票', body: '相关性、价差和走势对比都需要一组股票。可以从下面直接添加，或用顶部搜索框加入任意股票。', add: '添加' },
   en: { title: 'Comparison analysis needs at least two stocks', body: 'Correlation, spread and trend comparisons work on a pair. Add one below, or search for any stock at the top.', add: 'Add' },
+  ja: { title: '比較分析には2銘柄以上が必要です', body: '相関、スプレッド、値動きの比較は2つの銘柄で行います。下から追加するか、上の検索欄で好きな銘柄を探してください。', add: '追加' },
+  ko: { title: '비교 분석에는 두 종목 이상이 필요합니다', body: '상관관계, 스프레드, 추세 비교는 두 종목으로 합니다. 아래에서 추가하거나 위쪽 검색창에서 원하는 종목을 찾으세요.', add: '추가' },
+  fr: { title: 'L’analyse comparative demande au moins deux actions', body: 'Corrélation, écart et comparaison des tendances portent sur une paire. Ajoutez-en une ci-dessous, ou cherchez une action en haut de la page.', add: 'Ajouter' },
 }
 
 export default function AddComparisonStocks({ lang = 'zh' }) {

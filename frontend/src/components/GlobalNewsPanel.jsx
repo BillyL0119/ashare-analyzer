@@ -160,7 +160,7 @@ export default function GlobalNewsPanel({ lang = 'zh' }) {
 
       {/* Disclaimer */}
       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 10 }}>
-        {lang === 'zh' ? '仅供学习，不构成投资建议。数据来源可能存在延迟。' : 'For learning only. Not investment advice. Data may be delayed.'}
+        {t.gnDisclaimer}
       </div>
 
       {/* Filters */}
@@ -186,7 +186,7 @@ export default function GlobalNewsPanel({ lang = 'zh' }) {
           <>
             <div style={{ width: 1, background: 'var(--border-primary)', margin: '0 4px' }} />
             {/* Source */}
-            <select aria-label={lang === 'zh' ? '新闻来源' : 'News source'}
+            <select aria-label={t.gnSourceLabel}
               value={filters.source}
               onChange={e => applyFilter({ ...filters, source: e.target.value })}
               style={{
