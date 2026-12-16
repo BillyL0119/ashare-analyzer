@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getMaGrid } from '../../api/stockApi'
+import { isShortHistory, shortHistoryText } from '../../utils/shortHistory'
 import './maGrid.css'
 
 // Under the moving-average back-test: the same rule with every window pair of a grid, and the honest experiment
@@ -39,11 +40,13 @@ export default function MaGrid({ symbol, market, period, lang, active, short }) 
   useEffect(() => {
     let live = true
     getMaGrid(symbol, period, market).then((r) => { if (live) setRes({ key, data: r.data, failed: false }) })
-      .catch(() => { if (live) setRes({ key, data: null, failed: true }) })
+      .catch((e) => { if (live) setRes({ key, data: null, failed: true, body: e.response?.data }) })
     return () => { live = false }
   }, [symbol, market, period, key])
   const g = res.key === key ? res.data : null
-  if (res.key === key && res.failed) return <p className="mg-note" role="status">{L.failed}</p>
+  if (res.key === key && res.failed) {
+    return <p className="mg-note" role="status">{isShortHistory(res.body) ? shortHistoryText(res.body, lang) : L.failed}</p>
+  }
   if (!g) return <p className="mg-note" role="status">{L.loading}</p>
   if (!g.cells?.length) return null
   const slows = g.slow_windows.filter((s) => g.cells.some((c) => c.slow === s))

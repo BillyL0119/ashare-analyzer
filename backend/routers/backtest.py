@@ -22,6 +22,7 @@ Cache: 1 hour per request.
 """
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse
 import time
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -43,6 +44,17 @@ BENCHMARK = {"us": ("标普500", "S&P 500"), "cn": ("沪深300", "CSI 300")}
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
+MIN_CLOSES = 30          # fewer daily closes than this and there is nothing to test
+
+
+def short_history(days: int, need: int) -> JSONResponse:
+    """The answer when a stock has too few daily closes for the test (a stock listed a few weeks ago). "detail" stays
+    the text it always was; "code" and the two counts are added so the page can say it in the reader's language
+    ("only 18 trading days so far; the test needs 30") and not suggest that trying again will help."""
+    return JSONResponse(status_code=400, content={"detail": "Insufficient price data for backtest",
+                                                  "code": "short_history", "days": int(days), "need": int(need)})
+
 
 def _is_cn(symbol: str) -> bool:
     return symbol.isdigit()
@@ -139,7 +151,7 @@ def ma_grid(symbol: str, period: str = Query("5y"), market: str = Query(None)):
     try:
         dates, closes, fund, src = _load(symbol, mk, limit + max(be.GRID_SLOW) + 5)
         if len(closes) < 120:
-            raise HTTPException(status_code=400, detail="Insufficient price data for backtest")
+            return short_history(len(closes), 120)
         st = _settings(mk, fund, dates, False)
         st.pop("allow_short")
         result = be.ma_grid(dates, closes, mk == "cn", fund, _window(len(closes), limit, max(be.GRID_SLOW) + 1),
@@ -190,8 +202,8 @@ def backtest(
 
     try:
         dates, closes, fund, src = _load(symbol, mk, limit + warm)
-        if len(closes) < 30:
-            raise HTTPException(status_code=400, detail="Insufficient price data for backtest")
+        if len(closes) < MIN_CLOSES:
+            return short_history(len(closes), MIN_CLOSES)
         start = _window(len(closes), limit, warm)
         pool = ThreadPoolExecutor(max_workers=1)      # the benchmark downloads while the simulation runs
         bm_job = pool.submit(_benchmark_closes, mk, dates[start:])

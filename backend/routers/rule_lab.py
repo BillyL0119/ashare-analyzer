@@ -108,8 +108,8 @@ def rule_backtest(symbol: str, body: RuleBody):
     limit, warm = bt.PERIODS[body.period], rules.warm_days(rule)
     try:
         dates, closes, fund, src = bt._load(symbol, mk, limit + warm)
-        if len(closes) < 30:
-            raise HTTPException(400, "Insufficient price data for backtest")
+        if len(closes) < bt.MIN_CLOSES:
+            return bt.short_history(len(closes), bt.MIN_CLOSES)
         start = bt._window(len(closes), limit, warm)
         st = bt._settings(mk, fund, dates, False)
         seen = bt._seen(src, closes)

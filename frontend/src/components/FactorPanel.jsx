@@ -4,6 +4,7 @@ import useCompareStore from '../store/compareStore'
 import useLangStore from '../store/langStore'
 import { T } from '../i18n/translations'
 import { getStockFactor } from '../api/stockApi'
+import { isShortHistory, shortHistoryText } from '../utils/shortHistory'
 import { THEME } from '../utils/chartHelpers'
 import useThemeStore from '../store/themeStore'
 
@@ -168,7 +169,8 @@ function StockFactor({ stock, color, t, lang, params }) {
     getStockFactor(stock.code, params)
       .then(res => { setData(res.data); setLoading(false) })
       .catch(err => {
-        setError(err.response?.data?.detail || 'Error')
+        const body = err.response?.data      // too few prices: {code, days, need} beside the detail text, worded below
+        setError(isShortHistory(body) ? { short: body } : body?.detail || 'Error')
         setLoading(false)
       })
   }, [stock.code, params.period, params.start_date, params.end_date, params.adjust])
@@ -195,7 +197,9 @@ function StockFactor({ stock, color, t, lang, params }) {
   if (error) return (
     <div style={cardStyle}>
       <div style={{ color, fontWeight: 600, marginBottom: 12 }}>{heading}</div>
-      <div style={{ color: 'var(--red-bright)', fontSize: 13 }}>{error}</div>
+      {error.short
+        ? <div role="status" style={{ color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.6 }}>{shortHistoryText(error.short, lang, 'analysis')}</div>
+        : <div style={{ color: 'var(--red-bright)', fontSize: 13 }}>{error}</div>}
     </div>
   )
 

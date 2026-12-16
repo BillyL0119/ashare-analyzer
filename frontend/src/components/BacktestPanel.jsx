@@ -13,6 +13,7 @@ import RuleEvidence from './backtest/RuleEvidence'
 import RuleToPaper from './backtest/RuleToPaper'
 import { backtestOpensWith } from './backtest/openWith'
 import { canonical, defaultRule, errorText, hasPositionExit, ruleKey, ruleProblem } from './backtest/ruleKinds'
+import { isShortHistory, shortHistoryText } from '../utils/shortHistory'
 import { CUR } from '../utils/markets'
 import useChartChoice from './quotepage/chartChoice'
 import { parseRule } from './quotepage/marks'
@@ -276,8 +277,11 @@ export default function BacktestPanel({ stocks }) {
       }
     } catch (e) {
       if (id !== asked.current) return
-      const detail = e.response?.data?.detail       // a refused rule comes as {code, where, detail}: worded when shown
-      setError(detail && typeof detail === 'object' ? { detail } : detail || e.message)
+      // A refused rule ({code, where, detail} as the detail) or too short a history ({code, days, need} beside the
+      // detail text): both are worded when shown
+      const body = e.response?.data
+      const detail = body?.detail
+      setError(isShortHistory(body) ? { short: body } : detail && typeof detail === 'object' ? { detail } : detail || e.message)
     } finally {
       if (id === asked.current) setLoading(false)
     }
@@ -421,13 +425,18 @@ export default function BacktestPanel({ stocks }) {
         )}
       </div>
 
-      {/* Error */}
-      {error && (
+      {/* Error; too short a history is no failure, so it is said as a plain note */}
+      {error && (error.short ? (
+        <div role="status" style={{ fontSize: 13, lineHeight: 1.6, color: 'var(--text-secondary)', padding: '10px 14px',
+          borderRadius: 10, border: `1px solid ${THEME.border}`, background: THEME.gridBg }}>
+          {shortHistoryText(error.short, lang)}
+        </div>
+      ) : (
         <div style={{ color: 'var(--red-bright)', fontSize: 13, padding: '10px 16px',
           background: 'rgba(229,72,77,0.08)', borderRadius: 8, border: '1px solid rgba(229,72,77,0.2)' }}>
           {typeof error === 'object' ? errorText(error.detail, lang) : error}
         </div>
-      )}
+      ))}
 
       {/* Results */}
       {result && (

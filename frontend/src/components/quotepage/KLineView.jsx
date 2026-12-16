@@ -12,6 +12,7 @@ import { RULES, parseRule, ruleUrl, tradeMarks } from './marks'
 import useCompareStore from '../../store/compareStore'
 import ChartStory from './ChartStory'
 import summaryStrings, { fill } from './summaryStrings'
+import { isShortHistory, shortHistoryText } from '../../utils/shortHistory'
 
 // The K-line (candlestick) view of the summary chart: candles, five moving averages, volume underneath.
 // The figures of the candle under the pointer are written in a row above the chart instead of a floating box,
@@ -433,7 +434,8 @@ export default function KLineView({ code, lang, live, interval }) {
       {picked && (
         <p className="qs-k-tested" aria-live="polite">
           {ruleText}{gap}
-          {!daily ? S.kMarksDaily : tested ? outcome : bt.error ? S.kMarksError : S.kMarksLoading}
+          {!daily ? S.kMarksDaily : tested ? outcome
+            : bt.error ? (isShortHistory(bt.error.body) ? shortHistoryText(bt.error.body, lang) : S.kMarksError) : S.kMarksLoading}
           {daily && tested && <>{' '}<button type="button" className="qp-link" onClick={() => openView('backtest')}>{S.kMarksMore}</button></>}
         </p>
       )}

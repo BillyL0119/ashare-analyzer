@@ -453,6 +453,25 @@ def stock_risk(
     return result
 
 
+def _factor_too_short(symbol: str, period: str, end_date: str, adjust: str, df, result: dict, whole: bool):
+    """The answer when the factor analysis has too few closes. "detail" stays the service's text; "code" and the counts
+    are for the page to word in the reader's language. "short_history": that is all the stock has (listed after the
+    chosen start). "short_window": the stock has older prices and the chosen dates hold too few of them (the page
+    suggests an earlier start). When the whole history cannot be read, "short_window" is the sentence that stays
+    true either way."""
+    from fastapi.responses import JSONResponse
+    code = "short_history" if whole else "short_window"
+    if not whole:
+        try:
+            full = get_stock_history(symbol, period, "19900101", end_date, adjust)
+            if full is not None and not full.empty and len(full) <= len(df):
+                code = "short_history"
+        except Exception:
+            pass
+    return JSONResponse(status_code=400, content={"detail": result["error"], "code": code, "days": result["days"],
+                                                  "need": result["need"], "period": period})
+
+
 @router.get("/{symbol}/factor")
 def stock_factor(
     symbol: str,
@@ -468,12 +487,15 @@ def stock_factor(
         start_date = (datetime.now() - timedelta(days=365 * 2)).strftime("%Y%m%d")
 
     df = get_stock_history(symbol, period, start_date, end_date, adjust)
-    if df is None or df.empty:
+    whole = df is None or df.empty
+    if whole:
         df = get_stock_history(symbol, period, "19900101", end_date, adjust)
     if df is None or df.empty:
         raise HTTPException(status_code=404, detail=f"{symbol} 暂无数据")
 
     result = analyze_factors(df)
+    if result.get("code") == "short_history":
+        return _factor_too_short(symbol, period, end_date, adjust, df, result, whole)
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
     return result

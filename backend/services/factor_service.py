@@ -117,7 +117,8 @@ def analyze_factors(df: pd.DataFrame) -> dict:
     n = len(closes)
 
     if n < 30:
-        return {"error": "Insufficient data for factor analysis"}
+        # code + counts: the route and the page word it in the reader's language ("only 18 trading days so far")
+        return {"error": "Insufficient data for factor analysis", "code": "short_history", "days": n, "need": 30}
 
     stock_log_rets = np.diff(np.log(closes))
 
