@@ -90,6 +90,9 @@ const MESSAGES_LINK = { en: 'Messages', zh: '用户留言', ja: 'メッセージ
 const FOOTER_LINKS = {
   zh: { about: '关于我们', terms: '用户协议', privacy: '隐私政策', methodology: '计算方法', contact: '联系我们', stats: '访问统计', credits: '图片来源' },
   en: { about: 'About', terms: 'Terms', privacy: 'Privacy', methodology: 'Methods', contact: 'Contact', stats: 'Site stats', credits: 'Image credits' },
+  ja: { about: 'サイトについて', terms: '利用規約', privacy: 'プライバシーポリシー', methodology: '計算方法', contact: 'お問い合わせ', stats: 'アクセス統計', credits: '画像クレジット' },
+  ko: { about: '소개', terms: '이용약관', privacy: '개인정보 처리방침', methodology: '계산 방법', contact: '문의하기', stats: '방문 통계', credits: '이미지 출처' },
+  fr: { about: 'À propos', terms: 'Conditions', privacy: 'Confidentialité', methodology: 'Méthodes', contact: 'Contact', stats: 'Statistiques du site', credits: 'Crédits des images' },
 }
 const ADMIN_LINK = { en: 'Admin dashboard', zh: '管理员看板', ja: '管理ダッシュボード', ko: '관리자 대시보드', fr: 'Tableau de bord admin' }
 const PATH_TABS = Object.fromEntries(Object.entries(TAB_PATHS).map(([k, v]) => [v, k]))

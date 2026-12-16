@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
+import useLangStore from '../../store/langStore'
 import './lessonChart.css'
+
+// Month names in the site's language, not the browser's (an English browser showed "Sep Oct" on the Chinese site)
+const LOCALE = { zh: 'zh-CN', en: 'en-US', ja: 'ja-JP', ko: 'ko-KR', fr: 'fr-FR' }
 
 // The home page's small three-month line (desktop top panel and the phone home card).
 // Drawn in real pixels: the plot box is sized by the layout (it grows to fill the section) and
 // the svg is placed inside it absolutely, so labels and the end dot keep their size at any size
 export default function LessonChart({ rows, dir, label }) {
   const PAD_B = 20, PAD_T = 6, PAD_R = 6
+  const locale = LOCALE[useLangStore((s) => s.lang)] || 'en-US'
   const [box, setBox] = useState(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
   useEffect(() => {
@@ -42,7 +47,7 @@ export default function LessonChart({ rows, dir, label }) {
             <circle cx={geo.x(geo.n - 1)} cy={geo.y(geo.last)} r="3.5" className={`dot is-${dir}`} />
             {geo.months.filter((m) => geo.x(m.i) < W - 36).map((m) => (
               <text key={m.date} x={geo.x(m.i)} y={H - 4} className="axis">
-                {new Date(m.date + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', timeZone: 'UTC' })}
+                {new Date(m.date + 'T12:00:00Z').toLocaleDateString(locale, { month: 'short', timeZone: 'UTC' })}
               </text>
             ))}
           </svg>

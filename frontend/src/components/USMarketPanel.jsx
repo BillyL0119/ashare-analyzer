@@ -18,6 +18,10 @@ const L = {
 }
 const SECTOR = {
   zh: { Technology: '科技', Financials: '金融', Energy: '能源', 'Health Care': '医疗保健', 'Consumer Discretionary': '非必需消费', 'Consumer Staples': '必需消费', Industrials: '工业', Utilities: '公用事业', Materials: '原材料', 'Real Estate': '房地产', Communication: '通信服务' },
+  // ja and ko as the home page's market lesson names them (home/lessonStrings.js)
+  ja: { Technology: 'テクノロジー', Financials: '金融', Energy: 'エネルギー', 'Health Care': 'ヘルスケア', 'Consumer Discretionary': '一般消費財', 'Consumer Staples': '生活必需品', Industrials: '資本財', Utilities: '公益事業', Materials: '素材', 'Real Estate': '不動産', Communication: '通信サービス' },
+  ko: { Technology: '기술', Financials: '금융', Energy: '에너지', 'Health Care': '헬스케어', 'Consumer Discretionary': '경기소비재', 'Consumer Staples': '필수소비재', Industrials: '산업재', Utilities: '유틸리티', Materials: '소재', 'Real Estate': '부동산', Communication: '커뮤니케이션' },
+  fr: { Technology: 'Technologie', Financials: 'Finance', Energy: 'Énergie', 'Health Care': 'Santé', 'Consumer Discretionary': 'Consommation discrétionnaire', 'Consumer Staples': 'Consommation de base', Industrials: 'Industrie', Utilities: 'Services publics', Materials: 'Matériaux', 'Real Estate': 'Immobilier', Communication: 'Communications' },
 }
 const INDEX_ZH = { 'S&P 500': '标普500', Nasdaq: '纳斯达克', 'Dow Jones': '道琼斯', 'Russell 2000': '罗素2000' }
 
@@ -148,7 +152,7 @@ export default function USMarketPanel({ lang, hideIndices = false }) {
             return (
               <button key={x.symbol} className="usp-hit" onClick={() => openUS({ symbol: x.symbol, name: x.name })} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 1fr) 62px', alignItems: 'center', gap: 10, width: '100%', padding: '7px 6px', borderRadius: 6, background: 'none', border: 'none', borderBottom: '1px solid var(--border-primary)', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}>
                 <span style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {(zh && SECTOR.zh[x.name]) || x.name}<span style={{ marginLeft: 6, fontSize: 11, color: 'var(--text-muted)' }}>{x.symbol}</span>
+                  {(SECTOR[lang] || {})[x.name] || x.name}<span style={{ marginLeft: 6, fontSize: 11, color: 'var(--text-muted)' }}>{x.symbol}</span>
                 </span>
                 <span style={{ position: 'relative', height: 8, borderRadius: 4, background: 'var(--bg-tertiary)' }}>
                   <span style={{ position: 'absolute', left: '50%', top: -2, bottom: -2, width: 1, background: 'var(--border-glow)' }} />
