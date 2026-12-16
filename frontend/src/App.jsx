@@ -45,6 +45,7 @@ import MarketLesson from './components/home/MarketLesson'
 import PracticeGames from './components/home/PracticeGames'
 import QuoteBanner from './components/QuoteBanner'
 import useCompareStore, { VIEW_KEYS, defaultView } from './store/compareStore'
+import { nameFromQuote } from './utils/stockName'
 import useChartChoice from './components/quotepage/chartChoice'
 import useLangStore, { rememberLang } from './store/langStore'
 import { TAB_PATHS } from './routes'
@@ -207,7 +208,7 @@ export default function App() {
     // When stocks are selected in the analysis tab, show a stock-specific title
     // A stock opened from a URL only knows its code at first: keep the server-rendered title (it carries the company name)
     if (location.pathname.startsWith('/stock/') && (selectedSymbols.length === 0 ||
-        (selectedSymbols.length === 1 && (!selectedSymbols[0].name || selectedSymbols[0].name === selectedSymbols[0].code)))) {
+        (selectedSymbols.length === 1 && (!selectedSymbols[0].name || selectedSymbols[0].name === selectedSymbols[0].code || selectedSymbols[0].fromAddress)))) {
       // The server-rendered title is Chinese ("Apple Inc. (AAPL) 美股行情 · K线 · AI分析 | ..."): keep the name part for other languages
       if (lang !== 'zh') document.title = document.title.replace(/\s*(美股|A股|港股|日股)行情[^|]*\|\s*BestFriendStock/, ' | Best Friend Stock')
       // Only US pages get a server-rendered title; the others look the name up here
@@ -324,7 +325,9 @@ export default function App() {
     const shown = useCompareStore.getState()
     const first = shown.selectedSymbols[0]
     if (shown.market !== urlMarket || !first || String(first.code).toUpperCase() !== code) {
-      switchMarketAndAddSymbol(urlMarket, { code, name: code })
+      // The address carries only the code: the quote then names the stock (fromAddress keeps the page title below)
+      switchMarketAndAddSymbol(urlMarket, { code, name: code, fromAddress: true })
+      nameFromQuote(urlMarket, code, lang)
     }
     const params = new URLSearchParams(location.search)
     const wantK = urlMarket === 'us' && params.get('chart') === 'k'

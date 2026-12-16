@@ -76,6 +76,7 @@ export default function AnalysisPanel({ stocks }) {
   const { period, startDate, endDate, adjust } = useCompareStore()
   const lang = useLangStore((s) => s.lang)
   const t = T[lang]
+  const listSep = lang === 'zh' ? '、' : ', '          // pattern names come in English for every language but Chinese
   const [pairs, setPairs] = useState([])
   const [loading, setLoading] = useState(false)
 
@@ -89,6 +90,7 @@ export default function AnalysisPanel({ stocks }) {
     }
 
     setLoading(true)
+    let current = true            // an older answer arriving last must not replace a newer one
     Promise.all(
       pairList.map(([a, b]) =>
         getPairAnalysis(a.code, b.code, { period, start_date: startDate, end_date: endDate, adjust, lang })
@@ -96,9 +98,11 @@ export default function AnalysisPanel({ stocks }) {
           .catch((err) => ({ a, b, error: err?.response?.data?.detail || (lang === 'zh' ? '分析失败' : 'Analysis failed') }))
       )
     ).then((results) => {
+      if (!current) return
       setPairs(results)
       setLoading(false)
     })
+    return () => { current = false }
   }, [stocks, period, startDate, endDate, adjust, lang])
 
   if (stocks.length < 2) {
@@ -163,10 +167,10 @@ export default function AnalysisPanel({ stocks }) {
                       <tr style={{ borderBottom: `1px solid ${THEME.border}` }}>
                         <td style={{ padding: '7px 10px', color: 'var(--text-muted)', fontSize: 12 }}>{t.patterns}</td>
                         <td style={{ padding: '7px 10px', textAlign: 'right', fontSize: 12, color: THEME.text }}>
-                          {data.stock1.patterns.length ? data.stock1.patterns.join('、') : t.none}
+                          {data.stock1.patterns.length ? data.stock1.patterns.join(listSep) : t.none}
                         </td>
                         <td style={{ padding: '7px 10px', textAlign: 'right', fontSize: 12, color: THEME.text }}>
-                          {data.stock2.patterns.length ? data.stock2.patterns.join('、') : t.none}
+                          {data.stock2.patterns.length ? data.stock2.patterns.join(listSep) : t.none}
                         </td>
                       </tr>
                     </tbody>

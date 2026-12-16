@@ -58,6 +58,17 @@ const useCompareStore = create((set, get) => ({
   // Switch market AND add a stock atomically (used by cross-market search)
   switchMarketAndAddSymbol: (newMarket, stock) =>
     set({ market: newMarket, selectedSymbols: [stock], viewMode: defaultView(newMarket) }),
+
+  // A stock opened from its address arrives with only its code as its name; its quote then names it (App.jsx).
+  // A name already there (from search or a list) is kept.
+  nameSymbol: (code, name) =>
+    set((state) => {
+      const i = state.selectedSymbols.findIndex((s) => s.code === code && (!s.name || s.name === s.code))
+      if (i < 0) return state                        // nothing to name: no new list, so nothing re-renders
+      const selectedSymbols = [...state.selectedSymbols]
+      selectedSymbols[i] = { ...selectedSymbols[i], name }
+      return { selectedSymbols }
+    }),
 }))
 
 export default useCompareStore

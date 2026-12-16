@@ -182,16 +182,19 @@ function StockFactor({ stock, color, t, lang, params }) {
     minWidth: 320,
   }
 
+  // "贵州茅台 (600519)"; just the code while the stock has no other name (opened from its address, before its quote names it)
+  const heading = stock.name && stock.name !== stock.code ? `${stock.name} (${stock.code})` : stock.code
+
   if (loading) return (
     <div style={cardStyle}>
-      <div style={{ color, fontWeight: 600, marginBottom: 12 }}>{stock.name} ({stock.code})</div>
+      <div style={{ color, fontWeight: 600, marginBottom: 12 }}>{heading}</div>
       <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>{t.factorLoading}</div>
     </div>
   )
 
   if (error) return (
     <div style={cardStyle}>
-      <div style={{ color, fontWeight: 600, marginBottom: 12 }}>{stock.name} ({stock.code})</div>
+      <div style={{ color, fontWeight: 600, marginBottom: 12 }}>{heading}</div>
       <div style={{ color: 'var(--red-bright)', fontSize: 13 }}>{error}</div>
     </div>
   )
@@ -204,7 +207,7 @@ function StockFactor({ stock, color, t, lang, params }) {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
         marginBottom: 14 }}>
-        <span style={{ color, fontWeight: 600, fontSize: 15 }}>{stock.name} ({stock.code})</span>
+        <span style={{ color, fontWeight: 600, fontSize: 15 }}>{heading}</span>
         <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>{t.factorSummary} · {data.sample_days}d</span>
       </div>
 
