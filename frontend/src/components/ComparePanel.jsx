@@ -6,6 +6,8 @@ import { useMobile } from '../hooks/useMobile'
 import useThemeStore from '../store/themeStore'
 import MarketOverview from './MarketOverview'
 import movesStrings from './moves/movesStrings'
+import chartRangeText from './chartRangeText'
+import { boxDay, checkRange, storeDay } from '../utils/dateRange'
 
 // Everything that draws a chart or fetches a stock's data loads on demand, so the home page (no
 // stock selected) does not download ECharts and the analysis panels up front
@@ -52,6 +54,18 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
   const hkjp = market === 'hk' || market === 'jp'
   const [detailSymbol, setDetailSymbol] = useState(null)
   const [detailName,   setDetailName]   = useState(null)
+  // The date boxes show what is typed; the chart takes the range only once it is whole and From is not after To
+  const [typedRange, setTypedRange] = useState(null)        // { from, to } (YYYY-MM-DD) while not applied
+  const boxFrom = typedRange ? typedRange.from : boxDay(startDate)
+  const boxTo = typedRange ? typedRange.to : boxDay(endDate)
+  const typeDate = (which, value) => {
+    const next = { from: boxFrom, to: boxTo, [which]: value }
+    if (checkRange(next.from, next.to) === 'ok') {
+      setTypedRange(null)
+      setDateRange(storeDay(next.from), storeDay(next.to))
+    } else setTypedRange(next)
+  }
+  const reversedRange = typedRange !== null && checkRange(typedRange.from, typedRange.to) === 'reversed'
 
   const openDetail = (code, name) => { setDetailSymbol(code); setDetailName(name) }
   const closeDetail = () => { setDetailSymbol(null); setDetailName(null) }
@@ -208,8 +222,8 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
           <span>{t.from}</span>
           <input
             type="date" aria-label={t.from}
-            value={`${startDate.slice(0, 4)}-${startDate.slice(4, 6)}-${startDate.slice(6, 8)}`}
-            onChange={(e) => setDateRange(e.target.value.replace(/-/g, ''), endDate)}
+            value={boxFrom} max={boxTo || undefined} aria-invalid={reversedRange || undefined}
+            onChange={(e) => typeDate('from', e.target.value)}
             style={{
               background: 'var(--bg-secondary)', border: '1px solid var(--border-primary)',
               borderRadius: 8, color: 'var(--text-primary)', padding: '4px 8px',
@@ -222,8 +236,8 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
           <span>{t.to}</span>
           <input
             type="date" aria-label={t.to}
-            value={`${endDate.slice(0, 4)}-${endDate.slice(4, 6)}-${endDate.slice(6, 8)}`}
-            onChange={(e) => setDateRange(startDate, e.target.value.replace(/-/g, ''))}
+            value={boxTo} min={boxFrom || undefined} aria-invalid={reversedRange || undefined}
+            onChange={(e) => typeDate('to', e.target.value)}
             style={{
               background: 'var(--bg-secondary)', border: '1px solid var(--border-primary)',
               borderRadius: 8, color: 'var(--text-primary)', padding: '4px 8px',
@@ -233,6 +247,7 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
             onFocus={(e) => { e.target.style.borderColor = '#4f86f7' }}
             onBlur={(e)  => { e.target.style.borderColor = 'var(--border-primary)' }}
           />
+          {reversedRange && <span role="alert" style={{ color: 'var(--red-bright)' }}>{chartRangeText(lang).order}</span>}
         </div>
       )}
 

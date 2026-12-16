@@ -12,6 +12,7 @@ export function useStockData(symbol, { period, startDate, endDate, adjust, marke
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [errorStatus, setErrorStatus] = useState(null)   // the HTTP status of a failed history request (404: no data at all)
   const [quote, setQuote] = useState(null)
   const [retryCount, setRetryCount] = useState(0)
   const intervalRef = useRef(null)
@@ -29,10 +30,13 @@ export function useStockData(symbol, { period, startDate, endDate, adjust, marke
     const fetchHistory = async () => {
       if (cache.has(key)) {
         setData(cache.get(key))
+        setError(null)
+        setErrorStatus(null)
         return
       }
       setLoading(true)
       setError(null)
+      setErrorStatus(null)
       try {
         let res
         if (market !== 'cn') {
@@ -53,6 +57,7 @@ export function useStockData(symbol, { period, startDate, endDate, adjust, marke
         setData(res.data)
       } catch (e) {
         setError(e.response?.data?.detail || e.message || 'Failed to fetch data')
+        setErrorStatus(e.response?.status ?? null)
       } finally {
         setLoading(false)
       }
@@ -90,5 +95,5 @@ export function useStockData(symbol, { period, startDate, endDate, adjust, marke
     return () => intervalRef.current()
   }, [symbol, period, startDate, endDate, adjust, market, retryCount]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { data, loading, error, quote, refetch }
+  return { data, loading, error, errorStatus, quote, refetch }
 }

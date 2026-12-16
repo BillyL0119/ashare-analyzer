@@ -21,6 +21,8 @@ import useThemeStore from '../store/themeStore'
 import { useMobile } from '../hooks/useMobile'
 import KLineTip from './KLineTip'
 import { CUR, localName } from '../utils/markets'
+import { boxDay } from '../utils/dateRange'
+import chartRangeText from './chartRangeText'
 import Icon from './Icon'
 import AlertButton from './alerts/AlertButton'
 import './stockCard.css'
@@ -39,7 +41,7 @@ export default function StockCard({ stock }) {
   const isMobile = useMobile()
   const nav = useNavigate()
 
-  const { data, loading, error, quote, refetch } = useStockData(code, {
+  const { data, loading, error, errorStatus, quote, refetch } = useStockData(code, {
     period,
     startDate,
     endDate,
@@ -59,6 +61,13 @@ export default function StockCard({ stock }) {
   // HK / Japan quotes carry every name variant: show the one for the reader's language
   const intlName = (market === 'hk' || market === 'jp') && quote ? localName(quote, lang, market) : ''
   const displayName = [intlName, name, data?.name, quote?.name].find((n) => n && n !== code) || ''
+
+  // The chosen dates with no candles in them, a stock that stopped trading before them, or no data at all: say
+  // which, in the reader's language (the A-share history's own messages are Chinese)
+  const rangeText = chartRangeText(lang)
+  const from = boxDay(startDate), to = boxDay(endDate)
+  const noCandles = Array.isArray(data?.candles) && data.candles.length === 0
+  const cnError = errorStatus === 404 ? rangeText.notFound(code) : errorStatus === 400 ? rangeText.order : t.apiErrorMsg
 
   const priceDelta = quote?.pct_change ?? 0
   const priceColor = priceDelta >= 0 ? THEME.up : THEME.down
@@ -182,14 +191,14 @@ export default function StockCard({ stock }) {
         )}
         {error && (
           <div style={{ height: 400, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <div style={{ color: 'var(--red-bright)', fontSize: 13, textAlign: 'center', maxWidth: 280 }}>
+            <div style={{ color: 'var(--red-bright)', fontSize: 13, textAlign: 'center', maxWidth: market !== 'cn' ? 280 : 360 }}>
               {market !== 'cn'
                 ? (String(error).includes('API_LIMIT') || String(error).includes('limit')
                     ? t.apiLimitMsg
                     : t.apiErrorMsg)
-                : error}
+                : cnError}
             </div>
-            {market !== 'cn' && (
+            {(market !== 'cn' || errorStatus !== 400) && (
               <button
                 onClick={refetch}
                 style={{
@@ -204,8 +213,21 @@ export default function StockCard({ stock }) {
             )}
           </div>
         )}
-        {data && !loading && (
+        {data && !loading && noCandles && (
+          <div role="status" style={{ height: 400, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, padding: '0 16px', textAlign: 'center' }}>
+            <div style={{ color: 'var(--text-primary)', fontSize: 14 }}>{rangeText.noTrades(from, to)}</div>
+            {data.first_date && data.last_date && (
+              <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>{rangeText.span(data.first_date, data.last_date)}</div>
+            )}
+          </div>
+        )}
+        {data && !loading && !noCandles && (
           <>
+            {data.notice === 'last_trade' && data.last_date && (
+              <div role="note" style={{ padding: '8px 16px', fontSize: 12, color: 'var(--text-secondary)', borderBottom: `1px solid ${THEME.border}` }}>
+                {rangeText.lastTrade(from, to, data.last_date)}
+              </div>
+            )}
             <KLineSelectionWrapper
               candles={data.candles}
               ma={data.ma}
