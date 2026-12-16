@@ -15,20 +15,30 @@ const CATEGORY_COLOR = {
 
 function CardPanel({ item, lang }) {
   if (!item) return null
-  const topic   = lang === 'zh' ? item.topic_zh   : item.topic_en
-  const content = lang === 'zh' ? item.content_zh : item.content_en
-  const color   = CATEGORY_COLOR[item.category] || '#6c9cff'
+  const zh = lang === 'zh'
+  const t = T[lang] || T.en
+  // Chinese, else English (the server sends category_en and tags_en; an older answer without them shows no
+  // category or tags rather than Chinese ones). Formula and example: Chinese for Chinese readers when there is one.
+  const topic    = zh ? item.topic_zh   : item.topic_en
+  const content  = zh ? item.content_zh : item.content_en
+  const category = zh ? item.category : item.category_en
+  const tags     = (zh ? item.tags : item.tags_en) || []
+  const formula  = zh ? item.key_formula_zh || item.key_formula : item.key_formula
+  const example  = zh ? item.example_zh || item.example : item.example
+  const color    = CATEGORY_COLOR[item.category] || '#6c9cff'
 
   return (
     <div style={{ marginBottom: 14 }}>
       {/* Category + difficulty */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <span style={{
-          fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 10,
-          background: `${color}20`, color, border: `1px solid ${color}40`,
-        }}>
-          {item.category}
-        </span>
+        {category && (
+          <span style={{
+            fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 10,
+            background: `${color}20`, color, border: `1px solid ${color}40`,
+          }}>
+            {category}
+          </span>
+        )}
         <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
           {'★'.repeat(Number(item.difficulty) || 1)}
         </span>
@@ -45,37 +55,37 @@ function CardPanel({ item, lang }) {
       </div>
 
       {/* Formula */}
-      {item.key_formula && (
+      {formula && (
         <div style={{
           background: 'rgba(108,156,255,0.07)',
           border: '1px solid rgba(108,156,255,0.18)',
           borderRadius: 6, padding: '6px 10px', marginBottom: 8,
         }}>
           <div style={{ fontSize: 10, color: '#6c9cff', fontWeight: 600, marginBottom: 3, letterSpacing: 0 }}>
-            Formula
+            {t.knowledgeFormula}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontFamily: 'monospace', lineHeight: 1.5 }}>
-            {item.key_formula}
+            {formula}
           </div>
         </div>
       )}
 
       {/* Example */}
-      {item.example && (
+      {example && (
         <div style={{ marginBottom: 8 }}>
           <div style={{ fontSize: 10, color: 'var(--green-bright)', fontWeight: 600, marginBottom: 3, letterSpacing: 0 }}>
-            Example
+            {t.knowledgeExample}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.55 }}>
-            {item.example}
+            {example}
           </div>
         </div>
       )}
 
       {/* Tags */}
-      {item.tags && item.tags.length > 0 && (
+      {tags.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          {item.tags.map((tag) => (
+          {tags.map((tag) => (
             <span key={tag} style={{
               fontSize: 10, color: 'var(--text-muted)',
               background: 'rgba(255,255,255,0.05)',
