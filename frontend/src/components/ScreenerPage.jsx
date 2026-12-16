@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import useCompareStore from '../store/compareStore'
 import { SECTOR_ZH } from '../utils/heatmap'
+import { fmtPrice, fmtValue } from './quotepage/format'
 
 // US stock screener (/api/us/screener). Sectors are GICS in English, the same ones the heatmap
 // groups by; the Chinese view translates them, industries (Nasdaq's) stay in English.
@@ -18,7 +19,7 @@ const L = {
     results: (a, b, n) => `第 ${a}–${b} 条，共 ${n.toLocaleString()} 家`, none: '没有符合条件的公司，试试放宽条件',
     colSymbol: '代码', colName: '公司', colSector: '板块', colCap: '市值', colPrice: '股价', colChange: '涨跌', colVolume: '成交量', colPe: '市盈率', colHigh: '距高点',
     prev: '上一页', next: '下一页', loading: '正在加载…', error: '暂时无法加载选股数据',
-    note: '数据：Nasdaq（公司列表、细分行业）· GICS（板块）· 腾讯（价格、市盈率、52 周区间）。价格每 10 分钟更新，可能有延迟，仅供学习。',
+    note: '数据：Nasdaq（公司列表、细分行业、市值）· GICS（板块）· 腾讯（价格、市盈率、52 周区间）。市值按整家公司计算：有两类上市股票的公司（如 GOOGL 和 GOOG）两行都显示整家公司的市值。价格每 10 分钟更新，可能有延迟，仅供学习。',
     peNote: '市盈率为空的公司（亏损或无数据）不参与市盈率筛选',
   },
   en: {
@@ -32,7 +33,7 @@ const L = {
     results: (a, b, n) => `${a}–${b} of ${n.toLocaleString()}`, none: 'No companies match. Try loosening the filters.',
     colSymbol: 'Symbol', colName: 'Company', colSector: 'Sector', colCap: 'Market cap', colPrice: 'Price', colChange: 'Change', colVolume: 'Volume', colPe: 'P/E', colHigh: 'From high',
     prev: 'Previous', next: 'Next', loading: 'Loading…', error: 'The screener is unavailable right now',
-    note: 'Data: Nasdaq (company list, industries) · GICS (sectors) · Tencent (prices, P/E, 52-week range). Prices refresh every 10 minutes and may be delayed. For learning only.',
+    note: 'Data: Nasdaq (company list, industries, market caps) · GICS (sectors) · Tencent (prices, P/E, 52-week range). Market cap is the whole company\'s: a company with two listed share classes (GOOGL and GOOG) shows it on both rows. Prices refresh every 10 minutes and may be delayed. For learning only.',
     peNote: 'Companies without a P/E (losses or no data) are left out of P/E filters',
   },
 }
@@ -75,10 +76,11 @@ const vol = (v) => (v == null ? '—' : v >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : 
 const UP = 'var(--green-bright)', DOWN = 'var(--red-bright)', ACCENT = '#4f86f7'
 
 // A bar from the 52-week low to the high with a tick where the price is (Yahoo and Finviz show the same)
-function RangeBar({ low, high, price }) {
+function RangeBar({ low, high, price, lang }) {
   if (low == null || high == null || price == null || high <= low) return '—'
   const pos = Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100))
-  return <span className="sc-range" title={`${low.toFixed(2)} – ${high.toFixed(2)}`} role="img" aria-label={`${low.toFixed(2)} – ${high.toFixed(2)}`}><i style={{ left: `${pos}%` }} /></span>
+  const range = `${fmtPrice(low, lang)} – ${fmtPrice(high, lang)}`
+  return <span className="sc-range" title={range} role="img" aria-label={range}><i style={{ left: `${pos}%` }} /></span>
 }
 const pctCell = (v, signed = false) => (v == null ? '—' : `${signed && v > 0 ? '+' : ''}${v.toFixed(1)}%`)
 
@@ -96,7 +98,7 @@ const COLS = {
       </td>) },
     { key: 'sector', cls: 'l sc-hide-lg', label: (t) => t.colSector, cell: (r, x) => <td className="l sc-hide-lg">{r.sector ? x.sectorName(r.sector) : '—'}</td> },
     { key: 'cap', sort: 'market_cap', label: (t) => t.colCap, cell: (r) => <td style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{money(r.market_cap)}</td> },
-    { key: 'price', sort: 'price', label: (t) => t.colPrice, cell: (r) => <td>${r.price?.toFixed(2)}</td> },
+    { key: 'price', sort: 'price', label: (t) => t.colPrice, cell: (r, x) => <td>{fmtValue(r.price, 'price', x.lang)}</td> },
     { key: 'chg', sort: 'change_pct', label: (t) => t.colChange, cell: (r) => (
       <td style={{ color: r.change_pct > 0 ? UP : r.change_pct < 0 ? DOWN : undefined, fontWeight: 600 }}>{r.change_pct == null ? '—' : `${r.change_pct > 0 ? '+' : ''}${r.change_pct.toFixed(2)}%`}</td>) },
     { key: 'vol', sort: 'volume', cls: 'sc-hide-sm', label: (t) => t.colVolume, cell: (r) => <td className="sc-hide-sm">{vol(r.volume)}</td> },
@@ -111,10 +113,10 @@ const COLS = {
       </td>) },
     { key: 'name', cls: 'l sc-hide-sm', label: (t) => t.colName, cell: (r) => (
       <td className="l sc-hide-sm" style={{ maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{r.name}</span></td>) },
-    { key: 'price', sort: 'price', label: (t) => t.colPrice, cell: (r) => <td>${r.price?.toFixed(2)}</td> },
+    { key: 'price', sort: 'price', label: (t) => t.colPrice, cell: (r, x) => <td>{fmtValue(r.price, 'price', x.lang)}</td> },
     { key: 'chg', sort: 'change_pct', label: (t) => t.colChange, cell: (r) => (
       <td style={{ color: r.change_pct > 0 ? UP : r.change_pct < 0 ? DOWN : undefined, fontWeight: 600 }}>{r.change_pct == null ? '—' : `${r.change_pct > 0 ? '+' : ''}${r.change_pct.toFixed(2)}%`}</td>) },
-    { key: 'range', label: (t, lang) => RANGE_LABEL[lang] || RANGE_LABEL.en, cell: (r) => <td><RangeBar low={r.low52} high={r.high52} price={r.price} /></td> },
+    { key: 'range', label: (t, lang) => RANGE_LABEL[lang] || RANGE_LABEL.en, cell: (r, x) => <td><RangeBar low={r.low52} high={r.high52} price={r.price} lang={x.lang} /></td> },
     { key: 'high', sort: 'off_high_pct', label: (t) => t.colHigh, cell: (r) => <td>{pctCell(r.off_high_pct)}</td> },
     { key: 'low', label: (t, lang) => FROM_LOW[lang] || FROM_LOW.en, cell: (r) => <td>{r.low52 && r.price ? pctCell(((r.price - r.low52) / r.low52) * 100, true) : '—'}</td> },
     { key: 'vol', sort: 'volume', cls: 'sc-hide-sm', label: (t) => t.colVolume, cell: (r) => <td className="sc-hide-sm">{vol(r.volume)}</td> },
@@ -340,7 +342,7 @@ export default function ScreenerPage({ lang }) {
                 ))}
                 {rows.map((r) => (
                   <tr key={r.symbol} className="row" tabIndex={0} onClick={() => open(r)} onKeyDown={(e) => e.key === 'Enter' && open(r)}>
-                    {COLS[view].map((c) => <Fragment key={c.key}>{c.cell(r, { sectorName })}</Fragment>)}
+                    {COLS[view].map((c) => <Fragment key={c.key}>{c.cell(r, { sectorName, lang })}</Fragment>)}
                   </tr>
                 ))}
               </tbody>
