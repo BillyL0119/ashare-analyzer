@@ -259,21 +259,24 @@ export default function BacktestPanel({ stocks }) {
   const [activeStock, setActiveStock] = useState(null)
 
   const stock = activeStock || stocks?.[0]
+  // The run is keyed on the code, not the stock object: a stock opened from its address is named a moment later (its
+  // quote, App.jsx nameFromQuote), which hands this panel a new object for the same stock and would run it again
+  const code = stock?.code
 
   const custom = strategy === 'custom'
   const run = useCallback(async () => {
-    if (!stock) return
+    if (!code) return
     const id = ++asked.current                       // an answer that comes back after a newer question is dropped
     setLoading(true); setError(null); setResult(null)
     try {
       const r = custom
-        ? await postRuleBacktest(stock.code, applied, period, market)
-        : await getBacktest(stock.code, strategy, period, ma[0], ma[1], market, us && short)
+        ? await postRuleBacktest(code, applied, period, market)
+        : await getBacktest(code, strategy, period, ma[0], ma[1], market, us && short)
       if (id !== asked.current) return
       setResult(r.data)
       if (custom) {
         const key = ruleKey(applied)
-        setTried((t) => ((t[stock.code] || []).includes(key) ? t : { ...t, [stock.code]: [...(t[stock.code] || []), key] }))
+        setTried((t) => ((t[code] || []).includes(key) ? t : { ...t, [code]: [...(t[code] || []), key] }))
       }
     } catch (e) {
       if (id !== asked.current) return
@@ -285,7 +288,7 @@ export default function BacktestPanel({ stocks }) {
     } finally {
       if (id === asked.current) setLoading(false)
     }
-  }, [stock, strategy, custom, applied, period, ma, market, us, short])
+  }, [code, strategy, custom, applied, period, ma, market, us, short])
 
   // The Run button: a built rule is sent only when the reader asks, never while they are still editing it
   const draftProblem = custom ? ruleProblem(draft) : null
