@@ -761,8 +761,9 @@ def draw_memorial(key):
         dst = os.path.join(MEMORIAL_OUT, f"{key}-{name}.webp")
         small.save(dst, "WEBP", quality=84, method=6)
         print(f"  {key}-{name}.webp {small.size[0]} x {small.size[1]}, {os.path.getsize(dst) // 1024} KB")
-    # The copy inside a script: nginx sends files under /img/ with no-store, so a browser would fetch the photograph
-    # anew on every visit; a script under /assets/ is kept. 616 x 482 px: the phone card at 3 pixels per point.
+    # The copy inside a script (frontend/src/components/QuoteBanner.jsx): a script under /assets/ is kept for a year
+    # and asked for as soon as the page starts, while a file under /img/ (kept a day since 2026-12-16; no-store
+    # before) is asked for only after the quote names it. 616 x 482 px: the phone card at 3 pixels per point.
     os.makedirs(MEMORIAL_SITE, exist_ok=True)
     site = im.resize((616, round(im.height * 616 / im.width)), Image.LANCZOS)
     dst = os.path.join(MEMORIAL_SITE, f"{key}.webp")

@@ -31,9 +31,11 @@ function Words({ text, lang }) {
   return wordPieces(text).map((p, i) => (keepsTogether(p) ? <span key={i} className="w">{p}</span> : p))
 }
 
-// The pictures travel inside scripts. nginx sends a picture under /img/ with no-store, so a browser fetched it anew
-// on every visit, and only after the quote had come back: the memorial photograph appeared well after the band
-// (Billy, 2026-12-16). A script under /assets/ is kept by the browser for a year. The build makes one small script
+// The pictures travel inside scripts. Until 2026-12-16 nginx sent pictures under /img/ with no-store, so a browser
+// fetched one anew on every visit, and only after the quote had come back: the memorial photograph appeared well
+// after the band (Billy, 2026-12-16). Since then /img/ files are kept for a day (deploy/nginx/ashare), but a file is
+// still asked for only once the quote has named it, and a first visit or a new day still waits for it; a script
+// under /assets/ is kept for a year and is asked for as soon as the page starts. The build makes one small script
 // per picture, loaded only when that picture is wanted: the memorial photographs (616 x 482 copies written by
 // backend/tools/build_portraits.py memorial) and the portraits. When the quote kept in the browser (quoteCache.js)
 // names a picture, its script is asked for as soon as this file runs, so on a visit after the first the picture is
