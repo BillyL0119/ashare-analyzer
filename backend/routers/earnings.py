@@ -8,6 +8,7 @@ import time
 import logging
 from datetime import date, datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from zoneinfo import ZoneInfo
 
 from routers.screener import tidy_company_name
 
@@ -50,12 +51,23 @@ _US_TICKERS = [
 ]
 
 
+_ET = ZoneInfo("America/New_York")
+_BJ = ZoneInfo("Asia/Shanghai")
+
+
 def _today() -> date:
-    return datetime.now().date()
+    """Beijing's date: the A-share calendar's day (the server's own clock zone must not matter)."""
+    return datetime.now(_BJ).date()
 
 
-def _in_window(d: date) -> bool:
-    today = _today()
+def _us_today() -> date:
+    """New York's date: US companies report on New York days. Beijing is already on the next day from 11:00 or
+    12:00 New York time, which used to drop that day's reports, the after-the-close ones included."""
+    return datetime.now(_ET).date()
+
+
+def _in_window(d: date, today: date | None = None) -> bool:
+    today = today or _today()
     return today <= d <= today + timedelta(days=30)
 
 
@@ -105,7 +117,7 @@ def _fetch_one_us(sym: str, name: str) -> dict | None:
             earn_date = datetime.strptime(earn_date[:10], "%Y-%m-%d").date()
         else:
             return None
-        if not _in_window(earn_date):
+        if not _in_window(earn_date, _us_today()):
             return None
         return {
             "date": earn_date.isoformat(),
@@ -169,10 +181,14 @@ def _nasdaq_day(d: date) -> list:
     return out[:_PER_DAY]
 
 
+def us_days(today: date) -> list:
+    """The weekdays whose Nasdaq lists are read: today in New York and the next three weeks."""
+    return [d for d in (today + timedelta(days=i) for i in range(0, 21)) if d.weekday() < 5]
+
+
 def _fetch_us_earnings() -> list:
     """Nasdaq's public earnings calendar (Yahoo rate-limits the server), yfinance as a fallback."""
-    days = [_today() + timedelta(days=i) for i in range(0, 21)]
-    days = [d for d in days if d.weekday() < 5]
+    days = us_days(_us_today())
     events = []
     with ThreadPoolExecutor(max_workers=6) as pool:
         for rows in pool.map(_nasdaq_day, days):
@@ -283,13 +299,17 @@ def _fetch_ashare_earnings() -> list:
     return events
 
 
+_cache_day: date | None = None     # New York's date when the cached list was built
+
+
 @router.get("/calendar")
 def earnings_calendar():
-    global _cache_ts, _cache_data
+    global _cache_ts, _cache_data, _cache_day
     now = time.time()
-    if _cache_data is not None and now - _cache_ts < _CACHE_TTL:
+    if _cache_data is not None and now - _cache_ts < _CACHE_TTL and _cache_day == _us_today():
         return _cache_data
 
+    day = _us_today()
     us_events = _fetch_us_earnings()
     cn_events = _fetch_ashare_earnings()
 
@@ -301,6 +321,7 @@ def earnings_calendar():
     if us_events:
         _cache_ts = now
         _cache_data = result
+        _cache_day = day
     return result
 
 

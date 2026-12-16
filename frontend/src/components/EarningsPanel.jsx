@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { T } from '../i18n/translations'
+import { daysFrom, marketToday } from './earningsDates'
 
 const MUTED = 'var(--text-muted)'
 const BDR = 'rgba(108,156,255,0.10)'
@@ -122,10 +123,8 @@ function EarningsRow({ item, t, onStockClick }) {
   )
 }
 
-function DateGroup({ dateStr, items, lang, t, onStockClick }) {
-  const d = new Date(dateStr + 'T00:00:00')
-  const today = new Date(); today.setHours(0, 0, 0, 0)
-  const diff = Math.round((d - today) / 86400000)
+function DateGroup({ dateStr, items, today, lang, t, onStockClick }) {
+  const diff = daysFrom(today, dateStr)
   const dayLabel = diff === 0 ? t.earToday : diff === 1 ? t.earTomorrow : `+${diff}d`
 
   return (
@@ -182,10 +181,12 @@ export default function EarningsPanel({ lang, onStockSelect }) {
   }, [])
 
   const events = data ? (market === 'us' ? (data.us || []) : (data.cn || [])) : []
+  const today = marketToday(market)
 
-  // Group by date
+  // Group by date; a day already over on that market is left out (the list is rebuilt hourly)
   const groups = {}
   for (const ev of events) {
+    if (ev.date < today) continue
     if (!groups[ev.date]) groups[ev.date] = []
     groups[ev.date].push(ev)
   }
@@ -260,6 +261,7 @@ export default function EarningsPanel({ lang, onStockSelect }) {
               key={d}
               dateStr={d}
               items={groups[d]}
+              today={today}
               lang={lang}
               t={t}
               onStockClick={handleStockClick}
