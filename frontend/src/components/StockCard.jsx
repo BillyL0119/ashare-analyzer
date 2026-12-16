@@ -130,7 +130,8 @@ export default function StockCard({ stock }) {
             <Icon name="book" size={14} />{t.klineBtn}
           </button>
 
-          <button type="button" className="sc-ghost" onClick={() => window.open(`/api/export/pdf/${code}`, '_blank')} title={t.exportTooltip}>
+          <button type="button" className="sc-ghost" title={t.exportTooltip}
+            onClick={() => window.open(`/api/export/pdf/${encodeURIComponent(code)}?market=${market}&lang=${lang}`, '_blank')}>
             {t.exportBtn}
           </button>
 
