@@ -93,6 +93,47 @@ def test_unknown_symbols_answer_404(monkeypatch):
         assert getattr(e.value, "status_code", None) == 404
 
 
+def test_b_shares_are_priced_in_their_own_currency():
+    """Shanghai B shares (900xxx) trade in US dollars and Shenzhen B shares (200xxx) in Hong Kong dollars: the report
+    printed "CNY 0.50" for 900901 (USD 0.50, about CNY 3.6) and "CNY 54.35" for 200596 (HKD 54.35)."""
+    assert export.currency("cn", "900901") == "USD" and export.currency("cn", "200596") == "HKD"
+    assert export.currency("cn", "600602") == "CNY" and export.currency("cn", "000596") == "CNY"
+    assert export.currency("cn", "510300") == "CNY" and export.currency("cn", "920392") == "CNY"      # fund, Beijing
+    assert export.currency("us", "AAPL") == "USD" and export.currency("hk", "00700") == "HKD"
+    assert export.currency("hk", "02000") == "HKD" and export.currency("jp", "9001") == "JPY"         # not B shares
+    assert export.b_share("cn", "900901") and not export.b_share("hk", "00900") and not export.b_share("cn", "600602")
+
+
+def test_every_language_names_b_shares():
+    labels = {lang: tx["markets"]["cnb"] for lang, tx in export._TEXT.items()}
+    assert labels == {"zh": "B股", "en": "China B-share", "ja": "中国B株", "ko": "중국 B주", "fr": "Action B chinoise"}
+    for lang, tx in export._TEXT.items():
+        assert set(tx["markets"]) == {"cn", "cnb", "us", "hk", "jp"}, lang
+
+
+@pytest.mark.parametrize("lang, subtitle", [("zh", "B股价格报告"), ("en", "China B-share · Price report"),
+                                            ("ja", "中国B株・株価レポート"), ("ko", "중국 B주 주가 보고서"),
+                                            ("fr", "Action B chinoise · Rapport de cours")])
+def test_a_b_share_report(monkeypatch, lang, subtitle):
+    pytest.importorskip("reportlab")
+    pytest.importorskip("matplotlib")
+    texts, money = [], []
+    markup = export.markup
+    monkeypatch.setattr(export, "markup", lambda text, font, latin: (texts.append(text), markup(text, font, latin))[1])
+    monkeypatch.setattr(export, "_money", lambda v, cur: (money.append(cur), f"{cur} {v:,.2f}")[1])
+    dates = [f"2026-{m:02d}-{d:02d}" for m in range(1, 13) for d in (5, 12, 19, 26)]
+    prices = {"dates": dates, "closes": [0.5 + (i % 9) / 100 for i in range(len(dates))],
+              "source": "Sina forward-adjusted bars", "basis": "split_div"}
+    pdf = export.build_pdf("cn", "900901", "云赛Ｂ股", prices, lang)
+    assert pdf.startswith(b"%PDF")
+    assert money == ["USD"] * 3                                          # latest, highest and lowest close
+    assert subtitle in texts
+    assert any(t.endswith("(USD)") or t.endswith("（USD）") for t in texts)         # the chart's title
+    money.clear()
+    export.build_pdf("cn", "200596", "古井贡Ｂ", prices, lang)
+    assert money == ["HKD"] * 3
+
+
 @pytest.mark.parametrize("lang", ["zh", "en", "ja", "ko", "fr"])
 def test_a_real_report_in_each_language(lang):
     pytest.importorskip("reportlab")

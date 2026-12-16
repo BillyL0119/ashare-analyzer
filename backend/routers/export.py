@@ -6,9 +6,12 @@ close, highest and lowest close, change, annualised volatility, deepest drop fro
 
 Prices come from services/price_history, the loader of the back-test and pairs pages, for all four markets. The
 report used to ask Eastmoney for A-share bars only: that answers nothing from the server, so every report came out
-without prices or chart. Labels are in the reader's language. Chinese, Japanese and Korean text is set in reportlab's
-built-in CID fonts (no font file: the PDF reader supplies the glyphs); with Helvetica alone every Chinese character
-was a black square. The chart carries only numbers and dates, so matplotlib needs no CJK font.
+without prices or chart. Prices carry the code's own currency: B shares are quoted in US dollars (Shanghai, 900xxx)
+or Hong Kong dollars (Shenzhen, 200xxx), not in yuan, and their report says "B share".
+
+Labels are in the reader's language. Chinese, Japanese and Korean text is set in reportlab's built-in CID fonts (no
+font file: the PDF reader supplies the glyphs); with Helvetica alone every Chinese character was a black square. The
+chart carries only numbers and dates, so matplotlib needs no CJK font.
 """
 
 import io
@@ -27,6 +30,19 @@ logger = logging.getLogger("export")
 
 _MARKETS = ("cn", "us", "hk", "jp")
 _CURRENCY = {"cn": "CNY", "us": "USD", "hk": "HKD", "jp": "JPY"}
+# B shares trade in their own currency: Shanghai's 900xxx in US dollars, Shenzhen's 200xxx in Hong Kong dollars
+# (Tencent's quote says so: 900901 USD 0.50 while its A share 600602 is CNY 14.38). Sina's bars are in that currency.
+_B_SHARE_CURRENCY = {"900": "USD", "200": "HKD"}
+
+
+def b_share(market: str, code: str) -> bool:
+    return market == "cn" and code[:3] in _B_SHARE_CURRENCY
+
+
+def currency(market: str, code: str) -> str:
+    """The currency the code's prices are quoted in."""
+    return _B_SHARE_CURRENCY[code[:3]] if b_share(market, code) else _CURRENCY[market]
+
 
 # How each market's series is adjusted (services/price_history): the latest close is the quoted one in every case
 _BASIS = {"cn": "split_div", "us": "split", "hk": "split_div", "jp": "quoted"}
@@ -43,7 +59,7 @@ _TEXT = {
         "source": "价格来源：{s}",
         "nodata": "暂时取不到这只股票的价格数据，所以这份报告没有价格摘要和走势图。请稍后再试。",
         "disclaimer": "本报告由 Best Friend Stock 自动生成，仅供学习参考，不构成投资建议。股市有风险，投资需谨慎。",
-        "markets": {"cn": "A股", "us": "美股", "hk": "港股", "jp": "日股"},
+        "markets": {"cn": "A股", "cnb": "B股", "us": "美股", "hk": "港股", "jp": "日股"},
         "brands": {"Sina": "新浪财经", "Tencent": "腾讯财经"},
     },
     "en": {
@@ -59,7 +75,8 @@ _TEXT = {
         "nodata": "The prices of this stock could not be loaded just now, so this report has no price summary or "
                   "chart. Please try again later.",
         "disclaimer": "Made automatically by Best Friend Stock for learning. It is not investment advice.",
-        "markets": {"cn": "China A-share", "us": "US stock", "hk": "Hong Kong stock", "jp": "Japan stock"},
+        "markets": {"cn": "China A-share", "cnb": "China B-share", "us": "US stock", "hk": "Hong Kong stock",
+                    "jp": "Japan stock"},
         "brands": {"Sina": "Sina Finance", "Tencent": "Tencent"},
     },
     "ja": {
@@ -75,7 +92,7 @@ _TEXT = {
         "nodata": "この銘柄の株価を今は取得できないため、このレポートには株価の概要とチャートがありません。"
                   "しばらくしてからもう一度お試しください。",
         "disclaimer": "Best Friend Stock が学習用に自動作成したもので、投資助言ではありません。",
-        "markets": {"cn": "中国A株", "us": "米国株", "hk": "香港株", "jp": "日本株"},
+        "markets": {"cn": "中国A株", "cnb": "中国B株", "us": "米国株", "hk": "香港株", "jp": "日本株"},
         "brands": {"Sina": "新浪財経", "Tencent": "テンセント"},
     },
     "ko": {
@@ -89,7 +106,7 @@ _TEXT = {
         "source": "주가 출처: {s}",
         "nodata": "지금은 이 종목의 주가를 불러올 수 없어 이 보고서에는 주가 요약과 차트가 없습니다. 잠시 후 다시 시도해 주세요.",
         "disclaimer": "Best Friend Stock이 학습용으로 자동 작성한 보고서이며 투자 조언이 아닙니다.",
-        "markets": {"cn": "중국 A주", "us": "미국 주식", "hk": "홍콩 주식", "jp": "일본 주식"},
+        "markets": {"cn": "중국 A주", "cnb": "중국 B주", "us": "미국 주식", "hk": "홍콩 주식", "jp": "일본 주식"},
         "brands": {"Sina": "시나 파이낸스", "Tencent": "텐센트"},
     },
     "fr": {
@@ -106,8 +123,8 @@ _TEXT = {
                   "graphique. Réessayez plus tard.",
         "disclaimer": "Créé automatiquement par Best Friend Stock pour apprendre. Ce n'est pas un conseil en "
                       "investissement.",
-        "markets": {"cn": "Action A chinoise", "us": "Action américaine", "hk": "Action de Hong Kong",
-                    "jp": "Action japonaise"},
+        "markets": {"cn": "Action A chinoise", "cnb": "Action B chinoise", "us": "Action américaine",
+                    "hk": "Action de Hong Kong", "jp": "Action japonaise"},
         "brands": {"Sina": "Sina Finance", "Tencent": "Tencent"},
     },
 }
@@ -314,7 +331,7 @@ def build_pdf(market: str, code: str, name: str, prices, lang: str, now: datetim
     tx = _TEXT.get(lang) or _TEXT["en"]
     body, bold = _fonts(lang)
     navy, text_c, muted, line, head_bg = (colors.HexColor(c) for c in (_NAVY, _TEXT_C, _MUTED, _LINE, _HEAD_BG))
-    cur = _CURRENCY[market]
+    cur = currency(market, code)
     now = now or datetime.now(timezone.utc)
 
     def para(text, size, color, font=body, space_after=4, leading=None, before=0):
@@ -326,7 +343,7 @@ def build_pdf(market: str, code: str, name: str, prices, lang: str, now: datetim
     title = f"{name} ({code})" if name and name != code else code
     els = [
         para(title, 20, navy, name_font(name, bold, market, lang) if name else bold, space_after=6),
-        para(tx["subtitle"].format(m=tx["markets"][market]), 11, muted),
+        para(tx["subtitle"].format(m=tx["markets"]["cnb" if b_share(market, code) else market]), 11, muted),
         para(tx["made"].format(t=now.strftime("%Y-%m-%d %H:%M")), 9, muted, space_after=8),
         HRFlowable(width="100%", thickness=1, color=navy, spaceAfter=12),
     ]
