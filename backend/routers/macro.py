@@ -170,9 +170,64 @@ def _num(v: str):
         return None
 
 
+# Nasdaq's economicevents?date=D answers with the releases of the US Eastern day BEFORE D, timed in US Eastern.
+# Checked 2026-12-15 with releases that keep their weekday: date=12-11 (a Friday) held Thursday's jobless claims
+# and gas storage, date=12-10 Wednesday's MBA and EIA crude figures, date=12-16 Tuesday's PPI and Redbook,
+# date=12-14 Sunday evening's Tankan, date=12-13 nothing (Saturday), and the saved answer for 2026-11-18 in
+# tests/fixtures holds Tuesday's Redbook. So day d is read from date=d+_lag. Should Nasdaq move its dates, the
+# weekly releases below stop falling on their weekday and _note_shift moves _lag to follow.
+_lag = 1
+_streak: list = []         # (shift, day iso) of the latest answers whose weekly releases sat off their weekday
+
+# US releases that keep their weekday in an ordinary week (Monday = 0). Holiday weeks move some of them.
+_ANCHORS = [(re.compile(p, re.I), wd) for p, wd in (
+    (r"^[36]-Month Bill Auction$", 0),
+    (r"^Redbook$", 1), (r"^API Weekly Crude Oil Stock$", 1),
+    (r"^MBA Mortgage Applications$", 2), (r"^Crude Oil Inventories$", 2),
+    (r"^(Initial|Continuing) Jobless Claims$", 3), (r"^Natural Gas Storage$", 3),
+    (r"Baker Hughes (Oil|Total) Rig Count$", 4),
+)]
+
+
+def _weekday_shift(rows: list, d: date):
+    """How far the weekly US releases in rows (stamped with day d) sit from their usual weekday: 0 when on it,
+    +1 when each is a day early (the rows really belong to d+1), -1 a day late. None unless at least two of
+    them agree and none disagrees: holiday weeks move only some releases and give no verdict."""
+    shifts = []
+    for r in rows:
+        if r.get("country") != "United States":
+            continue
+        for rx, wd in _ANCHORS:
+            if rx.search(r.get("name") or ""):
+                shifts.append((wd - d.weekday() + 3) % 7 - 3)
+                break
+    return shifts[0] if len(shifts) >= 2 and len(set(shifts)) == 1 else None
+
+
+def _note_shift(d: date, lag: int, shift) -> None:
+    """Called under _lock after each answer read with `lag`. Two answers in a row (two different days) whose
+    weekly releases sit off their weekday by the same step mean Nasdaq moved its dates: _lag follows and every
+    cached day is dropped."""
+    global _lag
+    if shift is None or lag != _lag:
+        return
+    if shift == 0:
+        _streak.clear()
+        return
+    _streak[:] = [x for x in _streak if x[0] == shift and x[1] != d.isoformat()] + [(shift, d.isoformat())]
+    new = lag - shift
+    if len(_streak) >= 2 and 0 <= new <= 2:
+        logger.warning("economic calendar: weekly releases sit %+d day(s) off their weekday (%s); "
+                       "reading day d from Nasdaq's date=d%+d from now on", shift,
+                       ", ".join(x[1] for x in _streak), new)
+        _lag = new
+        _streak.clear()
+        _cache.clear()
+
+
 def _fetch_day(d: date) -> list:
     iso = d.isoformat()
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(_ET).date()
     ttl = 12 * 3600 if d < today - timedelta(days=1) else 600 if d <= today else 3600
     with _lock:
         hit = _cache.get(iso)
@@ -198,12 +253,14 @@ def _refresh_day(d: date) -> None:
         _refreshing.discard(d.isoformat())
 
 
-def _load_day(d: date) -> list:
+def _load_day(d: date, again: bool = True) -> list:
+    """Day d (a US Eastern calendar day): its releases, each stamped with d and its own time in UTC."""
     iso = d.isoformat()
     hit = _cache.get(iso)
+    lag = _lag
     try:
-        r = requests.get("https://api.nasdaq.com/api/calendar/economicevents", params={"date": iso},
-                         headers=_HEADERS, timeout=10)
+        r = requests.get("https://api.nasdaq.com/api/calendar/economicevents",
+                         params={"date": (d + timedelta(days=lag)).isoformat()}, headers=_HEADERS, timeout=10)
         rows = ((r.json() or {}).get("data") or {}).get("rows") or []
     except Exception as exc:
         logger.warning("economic calendar %s failed: %s", iso, exc)
@@ -213,7 +270,7 @@ def _load_day(d: date) -> list:
         name = _clean(row.get("eventName"))
         if not name:
             continue
-        # The feed labels this column "GMT" but the times are US Eastern (CPI shows 08:30)
+        # The feed labels this column "GMT" but the times are US Eastern (CPI shows 08:30, UK figures 02:00)
         t = _clean(row.get("gmt"))
         try:
             hh, mm = (int(x) for x in t.split(":"))
@@ -229,11 +286,15 @@ def _load_day(d: date) -> list:
         logger.warning("economic calendar %s: empty answer for a weekday, not cached", iso)
         return hit[1] if hit else []
     with _lock:
-        _cache[iso] = (time.time(), out)
-        if len(_cache) > 120:
-            for k in sorted(_cache)[:-90]:
-                _cache.pop(k, None)
-    return out
+        _note_shift(d, lag, _weekday_shift(out, d))
+        if lag == _lag:
+            _cache[iso] = (time.time(), out)
+            if len(_cache) > 120:
+                for k in sorted(_cache)[:-90]:
+                    _cache.pop(k, None)
+            return out
+    # Nasdaq's offset moved while this day was read (this answer or another one showed it): read it again
+    return _load_day(d, again=False) if again else []
 
 
 # Regional Fed gauges and index-level / unadjusted variants of headline numbers: shown, but minor
@@ -276,7 +337,7 @@ def calendar(
 ):
     want = {COUNTRIES[c] for c in country.split(",") if c in COUNTRIES} or {COUNTRIES["us"]}
     lang = lang if lang in ("zh", "en", "ja", "ko", "fr") else "en"
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(_ET).date()              # days are US Eastern calendar days, as the events' "date"
     days = [today + timedelta(days=i) for i in range(-days_back, days_ahead + 1)]
     results = list(_pool.map(_fetch_day, days))
     events = []
