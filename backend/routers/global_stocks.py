@@ -106,17 +106,21 @@ def _num(v) -> Optional[float]:
         return None
 
 
-def tencent_quotes(market: str, codes: list, timeout: float = 6) -> dict:
-    """{code: parsed quote} via qt.gtimg.cn, 60 codes per request."""
+def tencent_quotes(market: str, codes: list, timeout: float = 6, failed: Optional[list] = None) -> dict:
+    """{code: parsed quote} via qt.gtimg.cn, 60 codes per request. With a `failed` list, the codes of a request that
+    failed are added to it: no quote because Tencent did not answer, not because it carries none."""
     out = {}
     codes = [c for c in dict.fromkeys(codes) if c]
     for i in range(0, len(codes), 60):
         chunk = codes[i:i + 60]
         try:
             r = requests.get("https://qt.gtimg.cn/q=" + ",".join(_tencent_code(market, c) for c in chunk), timeout=timeout)
+            r.raise_for_status()
             r.encoding = "gbk"
         except Exception as e:
             logger.debug("tencent %s quotes failed: %s", market, e)
+            if failed is not None:
+                failed.extend(chunk)
             continue
         for line in r.text.splitlines():
             if '="' not in line:
@@ -282,13 +286,35 @@ except Exception:
     pass
 
 
+_ft_names: dict = {}              # code -> FT's company name, for listings the monthly JPX list does not have yet
+
+
+def _ft_search(code: str) -> Optional[dict]:
+    """FT's entry for a Tokyo code ({"xid", "name", ...}), None when FT has none."""
+    r = requests.get("https://markets.ft.com/data/searchapi/searchsecurities", params={"query": code},
+                     headers=_UA, timeout=8)
+    return next((s for s in (r.json().get("data") or {}).get("security") or []
+                 if s.get("symbol") == f"{code}:TYO"), None)
+
+
+def _ft_name_for(code: str) -> str:
+    """FT's name for a Japanese code, '' when FT has none (asked once per code; a failed request is not kept)."""
+    if code not in _ft_names:
+        try:
+            _ft_names[code] = (_ft_search(code) or {}).get("name") or ""
+        except Exception as e:
+            logger.debug("ft name %s failed: %s", code, e)
+            return ""
+    return _ft_names[code]
+
+
 def _ft_xid_for(code: str) -> Optional[str]:
     if code in _ft_xid:
         return _ft_xid[code]
-    r = requests.get("https://markets.ft.com/data/searchapi/searchsecurities", params={"query": code},
-                     headers=_UA, timeout=8)
-    xid = next((s.get("xid") for s in (r.json().get("data") or {}).get("security") or []
-                if s.get("symbol") == f"{code}:TYO"), None)
+    hit = _ft_search(code)
+    xid = (hit or {}).get("xid")
+    if hit and hit.get("name"):
+        _ft_names[code] = hit["name"]
     if xid:
         _ft_xid[code] = xid
         try:
@@ -345,6 +371,8 @@ def history(market: str, code: str, days: int = 1100) -> list:
         logger.warning("%s history %s failed: %s", market, code, e)
         candles = []
     if not candles:
+        if not (hit and hit[1]):    # nothing anywhere yet (a code the sources do not carry yet): ask again in
+            _hist_cache[key] = (time.time() - _HIST_TTL + 300, [])      # 5 minutes, not on every request
         return hit[1] if hit else []
     q = tencent_quotes(market, [code]).get(code)
     if q and q.get("time"):
@@ -441,6 +469,24 @@ def _jp_indices() -> list:
     return []
 
 
+def quote_from_daily(market: str, code: str) -> Optional[dict]:
+    """The last two daily candles as a quote, for a stock Tencent does not quote yet. New Japanese listings are the
+    case: 669A (listed 2026-12-03) had FT candles for weeks while Tencent had nothing, and the JPX list is
+    monthly. None with fewer than two candles: the change from the day before would have to be made up."""
+    daily = history(market, code)
+    if len(daily) < 2:
+        return None
+    last, prev = daily[-1], daily[-2]["close"]
+    year = daily[-250:]
+    change = last["close"] - prev
+    return {"code": code, "price": last["close"], "prev_close": prev, "open": last["open"], "high": last["high"],
+            "low": last["low"], "volume": last["volume"] or 0, "amount": None, "change": round(change, 4),
+            "change_pct": round(change / prev * 100, 2) if prev else 0.0, "time": last["date"],
+            "week52_high": max(c["high"] for c in year), "week52_low": min(c["low"] for c in year),
+            "market_cap": None, "pe_ratio": None, "dividend_yield": None, "lot": 100 if market == "jp" else None,
+            "name_en": _ft_name_for(code) if market == "jp" else "", "from_daily": True}
+
+
 # ── Routes ───────────────────────────────────────────────────────────────────
 
 def _display_name(market: str, row: dict, q: dict | None = None) -> str:
@@ -460,10 +506,19 @@ def make_router(market: str) -> APIRouter:
     @router.get("/stock/{symbol}/realtime")
     def realtime(symbol: str):
         code = normalize_code(market, symbol)
-        q = tencent_quotes(market, [code]).get(code)
+        failed: list = []
+        q = tencent_quotes(market, [code], failed=failed).get(code)
+        if not q and not failed:
+            # Tencent answered and carries no quote for this code (a listing newer than its list): the last daily
+            # candle stands in, and the answer says so
+            q = quote_from_daily(market, code)
         if not q:
+            if failed:          # Tencent did not answer: the next poll may get a quote
+                raise HTTPException(503, "Quote source unavailable")
             raise HTTPException(404, "Unknown symbol")
         row = _find(market, code)
+        # No live quote yet: the price is the last daily close, and the answer says so (from_daily, as_of)
+        daily = {"from_daily": True, "as_of": q["time"]} if q.get("from_daily") else {}
         return {
             "symbol": code, "market": market, "currency": CURRENCY[market],
             "name": _display_name(market, row, q), "name_en": _name_en(market, code, row, q),
@@ -473,6 +528,7 @@ def make_router(market: str) -> APIRouter:
             **{k: q.get(k) for k in ("price", "change", "change_pct", "prev_close", "open", "high", "low",
                                       "volume", "amount", "market_cap", "pe_ratio", "dividend_yield",
                                       "week52_high", "week52_low", "time")},
+            **daily,
         }
 
     @router.get("/stock/{symbol}/history")
@@ -507,7 +563,8 @@ def make_router(market: str) -> APIRouter:
         row = _find(market, code)
         return {
             "symbol": code, "market": market, "currency": CURRENCY[market],
-            "name": _display_name(market, row) or code,
+            # a listing newer than the monthly JPX list: FT's name rather than the bare code
+            "name": _display_name(market, row) or (_ft_name_for(code) if market == "jp" else "") or code,
             "candles": candles,
             "ma": [{"date": allc[i]["date"], **{k: _safe(ma[k].iloc[i]) for k in ("ma5", "ma10", "ma20", "ma60")}} for i in idx],
             "macd": [{"date": allc[i]["date"], "dif": _safe(dif.iloc[i]), "dea": _safe(dea.iloc[i]),

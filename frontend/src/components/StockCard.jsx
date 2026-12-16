@@ -1,11 +1,11 @@
-import { delayNote } from '../utils/quoteDelay'
+import { delayNote, fromDailyNote, noPricesNote } from '../utils/quoteDelay'
 import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 // Fixed bar heights to avoid Math.random() re-renders
 const SK_KLINE = [45,62,38,71,55,48,66,42,78,52,60,35,70,58,44,68,51,74,40,63]
 const SK_VOL   = [30,55,25,80,45,35,60,28,70,40,52,22,65,48,32,62,38,72,28,55]
-import { useStockData } from '../hooks/useStockData'
+import { useStockData, NO_PRICES } from '../hooks/useStockData'
 import useCompareStore from '../store/compareStore'
 import useLangStore from '../store/langStore'
 import useWatchlistStore from '../store/watchlistStore'
@@ -106,7 +106,9 @@ export default function StockCard({ stock }) {
           <div className="sc-price">
             <span className="sc-p">{market !== 'cn' ? CUR[market] : ''}{quote.price.toFixed(2)}</span>
             <span className="sc-c" style={{ color: priceColor }}>{priceDelta >= 0 ? '+' : ''}{priceDelta.toFixed(2)}%</span>
-            {delayNote(market, lang) && <span className="sc-delay">{delayNote(market, lang)}</span>}
+            {quote.from_daily
+              ? <span className="sc-delay">{fromDailyNote(quote.as_of, lang)}</span>
+              : delayNote(market, lang) && <span className="sc-delay">{delayNote(market, lang)}</span>}
           </div>
         )}
 
@@ -192,14 +194,14 @@ export default function StockCard({ stock }) {
         )}
         {error && (
           <div style={{ height: 400, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <div style={{ color: 'var(--red-bright)', fontSize: 13, textAlign: 'center', maxWidth: market !== 'cn' ? 280 : 360 }}>
-              {market !== 'cn'
+            <div style={{ color: error === NO_PRICES ? 'var(--text-secondary)' : 'var(--red-bright)', fontSize: 13, textAlign: 'center', maxWidth: market !== 'cn' ? 280 : 360 }}>
+              {error === NO_PRICES ? noPricesNote(lang) : market !== 'cn'
                 ? (String(error).includes('API_LIMIT') || String(error).includes('limit')
                     ? t.apiLimitMsg
                     : t.apiErrorMsg)
                 : cnError}
             </div>
-            {(market !== 'cn' || errorStatus !== 400) && (
+            {error !== NO_PRICES && (market !== 'cn' || errorStatus !== 400) && (
               <button
                 onClick={refetch}
                 style={{

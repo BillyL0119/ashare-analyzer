@@ -4,6 +4,10 @@ import visibleInterval from '../utils/visibleInterval'
 
 const cache = new Map()
 
+// Hong Kong / Japan: the server has no prices at all for this code ("No data found": a very new listing). Shown as
+// such, without a Retry that cannot help.
+export const NO_PRICES = 'no_prices'
+
 function cacheKey(market, symbol, period, startDate, endDate, adjust) {
   return `${market}_${symbol}_${period}_${startDate}_${endDate}_${adjust}`
 }
@@ -56,7 +60,9 @@ export function useStockData(symbol, { period, startDate, endDate, adjust, marke
         cache.set(key, res.data)
         setData(res.data)
       } catch (e) {
-        setError(e.response?.data?.detail || e.message || 'Failed to fetch data')
+        const detail = e.response?.data?.detail
+        setError((market === 'hk' || market === 'jp') && e.response?.status === 404 && /^No data found/.test(String(detail))
+          ? NO_PRICES : detail || e.message || 'Failed to fetch data')
         setErrorStatus(e.response?.status ?? null)
       } finally {
         setLoading(false)
@@ -76,13 +82,18 @@ export function useStockData(symbol, { period, startDate, endDate, adjust, marke
             name: d.name,
             // HK / Japan send every name variant and the currency
             name_en: d.name_en, name_zh: d.name_zh, name_local: d.name_local, currency: d.currency, lot_size: d.lot_size,
+            // no live quote yet: the price is the last daily candle's (a new listing)
+            from_daily: Boolean(d.from_daily), as_of: d.as_of,
           })
         } else {
           const res = await getRealtimeQuote(symbol)
           setQuote(res.data)
         }
-      } catch {
-        // Silently fail — market may be closed or outside hours
+      } catch (e) {
+        // Market closed or a slow source: the next poll tries again. Hong Kong / Japan: a 404 means no quote and no
+        // daily price for this code (a failed source answers 503), which will not change within the visit, so
+        // polling stops.
+        if ((market === 'hk' || market === 'jp') && e?.response?.status === 404) intervalRef.current?.()
       }
     }
 
