@@ -521,6 +521,7 @@ def test_a_rule_nobody_looks_at_stops_by_itself(desk):
         acc = json.load(open(path))
         acc["auto_rules"][0]["created_at"] = f"{MON}T15:00:00+00:00"
         acc["us_total_value_history"] = [{"date": seen, "value": 100_000.0}]
+        acc["total_value_history"] = []           # the visit history start() wrote carries the real date, not the test's
         with open(path, "w", encoding="utf-8") as f:
             json.dump(acc, f)
 
