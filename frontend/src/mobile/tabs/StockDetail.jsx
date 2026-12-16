@@ -21,6 +21,7 @@ import summaryStrings from '../../components/quotepage/summaryStrings'
 import { extendedLabel, extendedSessionNow, extendedTime, statusLine } from '../../components/quotepage/session'
 import { fmtCompact, fmtPrice, fmtSignedPct, isNum } from '../../components/quotepage/format'
 import { roomBefore } from '../../components/quotepage/klineLook'
+import { axisMoney, missingLines, prevCandle, priceDigits, volumeText } from '../format'
 
 const PERIODS = [['10', '10日'], ['30', '30日'], ['60', '60日'], ['120', '120日'], ['250', '1年']]
 const css = (name) => (typeof document === 'undefined' ? '#888' : getComputedStyle(document.querySelector('.m-app') || document.body).getPropertyValue(name).trim() || '#888')
@@ -84,21 +85,35 @@ function KLine({ all, count, market, indicator }) {
 
   const idx = sel == null ? candles.length - 1 : Math.max(0, Math.min(candles.length - 1, sel))
   const c = candles[idx]
-  const prev = candles[idx - 1]
+  // the day before comes from the whole history: the first candle on the screen has one too
+  const prev = prevCandle(all, candles.length, idx)
   const chg = c && prev ? ((c.close - prev.close) / prev.close) * 100 : null
+  const digits = priceDigits(all[all.length - 1]?.close, market)
   const sub = indicator === 'macd' || indicator === 'rsi'
+  // A young stock has too few closes for some lines (MACD needs 26): say so, rather than leave an empty pane
+  const missing = missingLines(indicator, all.length)
+  const note = missing.length === 1
+    ? t('%@ 需要至少 %lld 个交易日的价格，这张图目前只有 %lld 个。', missing[0][0], missing[0][1], all.length)
+    : missing.length > 1
+      ? t('%@ 分别需要至少 %@ 个交易日的价格，这张图目前只有 %lld 个。', missing.map(([name]) => name).join('/'), missing.map(([, need]) => need).join('/'), all.length)
+      : null
   return (
     <div>
       {c && (
         <div className="m-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 11.5, padding: '0 4px 8px', color: 'var(--text-2)' }}>
           <b style={{ color: 'var(--text)' }}>{c.date}</b>
-          <span>{t('开')} <b style={{ color: 'var(--text)' }}>{num(c.open)}</b></span><span>{t('高')} <b style={{ color: 'var(--text)' }}>{num(c.high)}</b></span>
-          <span>{t('低')} <b style={{ color: 'var(--text)' }}>{num(c.low)}</b></span><span>{t('收')} <b style={{ color: 'var(--text)' }}>{num(c.close)}</b></span>
+          <span>{t('开')} <b style={{ color: 'var(--text)' }}>{num(c.open, digits)}</b></span><span>{t('高')} <b style={{ color: 'var(--text)' }}>{num(c.high, digits)}</b></span>
+          <span>{t('低')} <b style={{ color: 'var(--text)' }}>{num(c.low, digits)}</b></span><span>{t('收')} <b style={{ color: 'var(--text)' }}>{num(c.close, digits)}</b></span>
           <b style={{ color: changeColor(chg, market) }}>{pct(chg)}</b>
         </div>
       )}
-      <LazyChart option={opt} notMerge height={sub ? 420 : 330} opts={{ renderer: 'canvas' }}
-        onEvents={{ updateAxisPointer: (e) => { const v = e?.axesInfo?.[0]?.value; if (typeof v === 'number') setSel(v >= 0 ? v : null) }, globalout: () => setSel(null) }} />
+      <div style={{ position: 'relative' }}>
+        <LazyChart option={opt} notMerge height={sub ? 420 : 330} opts={{ renderer: 'canvas' }}
+          onEvents={{ updateAxisPointer: (e) => { const v = e?.axesInfo?.[0]?.value; if (typeof v === 'number') setSel(v >= 0 ? v : null) }, globalout: () => setSel(null) }} />
+        {/* MACD / RSI: the note stands in the pane the line would fill (the third grid above: top 328, 70 high) */}
+        {note && sub && <div className="m-kl-note m-kl-pane">{note}</div>}
+      </div>
+      {note && !sub && <div className="m-kl-note" style={{ padding: '6px 4px 0' }}>{note}</div>}
     </div>
   )
 }
@@ -175,7 +190,7 @@ function Moves({ symbol, market }) {
   )
 }
 
-function Fundamentals({ symbol }) {
+function Fundamentals({ symbol, market = 'us' }) {
   const t = useT()
   useThemeStore((s) => s.theme)   // the chart below reads its colours at render: render again on a theme change
   const { data: d, error, reload } = useAPI(`/us/fundamentals/${symbol}`)
@@ -194,7 +209,8 @@ function Fundamentals({ symbol }) {
     grid: { left: 44, right: 8, top: 26, bottom: 22 },
     legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 8, textStyle: { color: css('--text-2'), fontSize: 11 } },
     xAxis: { type: 'category', data: f.periods.map(shortPeriod), axisLabel: { color: css('--text-2'), fontSize: 10 }, axisTick: { show: false }, axisLine: { lineStyle: { color: css('--stroke') } } },
-    yAxis: { type: 'value', axisLabel: { color: css('--text-2'), fontSize: 10, formatter: (v) => `$${Math.round(v / 1e9)}B` }, splitLine: { lineStyle: { color: css('--stroke'), type: 'dashed' } } },
+    // ticks in the size they are ($250M, $1.5B, -$50M): whole billions turned a company's $0.6B-$1B into $1B and $0B
+    yAxis: { type: 'value', axisLabel: { color: css('--text-2'), fontSize: 10, formatter: (v) => axisMoney(v, CUR[market]) }, splitLine: { lineStyle: { color: css('--stroke'), type: 'dashed' } } },
     series: [
       { name: t('营收'), type: 'bar', data: f.revenue, barMaxWidth: 22, itemStyle: { color: '#5B9CF6', borderRadius: [3, 3, 0, 0] } },
       { name: t('净利润'), type: 'bar', data: f.net_income, barMaxWidth: 22, itemStyle: { color: '#3fb67a', borderRadius: [3, 3, 0, 0] } },
@@ -354,20 +370,20 @@ export default function StockDetail() {
     // the language's own words (3.19万亿, 22.8亿, 39.79兆), not T and B; the currency in front for markets abroad
     return (intl ? CUR[market] : '') + fmtCompact(v, lang)
   }
-  const fmtVol = (v) => {
-    if (!(v > 0)) return '--'
-    const myriad = ['zh', 'ja', 'ko'].includes(localStorage.getItem('bfs_lang') || 'zh')
-    const unit = market === 'cn' ? t('手') : t('股')
-    if (myriad) return (v >= 1e8 ? (v / 1e8).toFixed(2) + t('亿') : v >= 1e4 ? (v / 1e4).toFixed(1) + t('万') : v.toFixed(0)) + unit
-    return (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : v.toFixed(0)) + (market === 'cn' ? ' ' + unit.trim() : '')   // the English unit is " lots"
-  }
+  // Volume comes in shares from every API; A-shares read in lots (手) of 100 (format.js). The language is the page's
+  // own (the store's), as for money() above: a saved choice in localStorage can differ from the account's language.
+  const fmtVol = (v) => volumeText(v, market, myriad, {
+    wan: t('万'), yi: t('亿'),
+    unit: market === 'cn' ? (myriad ? t('手') : ' ' + t('手').trim()) : (myriad ? t('股') : ''),   // the English unit is " lots"
+  })
+  const pd = priceDigits(price ?? last?.close, market)   // 0.0399, not 0.04: four decimals under 1 (format.js)
 
   return (
     <div className="m-stack" style={{ gap: 16 }}>
       <div className="m-nav">
         <button className="m-iconbtn" onClick={() => (window.history.length > 1 ? nav(-1) : nav('/'))} aria-label={t('返回')}>{Icon.back}</button>
         <div className="m-nav-title"><div style={{ fontSize: 15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</div>
-          {price != null && <small className="m-num"><span className="m-muted">{num(price)}</span> <span style={{ color: c }}>{pct(p)}</span></small>}</div>
+          {price != null && <small className="m-num"><span className="m-muted">{num(price, pd)}</span> <span style={{ color: c }}>{pct(p)}</span></small>}</div>
         <AlertButton variant="phone" market={market} code={code} name={name} price={price} lang={lang} />
         <button className="m-iconbtn" onClick={() => (watched ? remove(code) : add({ code, name, market }))} aria-label={watched ? t('移出自选') : t('加入自选')}>{watched ? Icon.starFill : Icon.star}</button>
       </div>
@@ -375,8 +391,8 @@ export default function StockDetail() {
       <div style={{ padding: '0 4px' }}>
         {price == null ? <Skeleton h={50} w={190} /> : (
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-            <span className="m-num m-serif-num" style={{ fontSize: 44 }}>{num(price)}</span>
-            <span style={{ display: 'grid', gap: 3 }}><Pill value={p} market={market} width={86} /><span className="m-num" style={{ color: c, fontSize: 12.5, fontWeight: 600, paddingLeft: 4 }}>{d.change > 0 ? '+' : ''}{num(d.change)}</span></span>
+            <span className="m-num m-serif-num" style={{ fontSize: 44 }}>{num(price, pd)}</span>
+            <span style={{ display: 'grid', gap: 3 }}><Pill value={p} market={market} width={86} /><span className="m-num" style={{ color: c, fontSize: 12.5, fontWeight: 600, paddingLeft: 4 }}>{d.change > 0 ? '+' : ''}{num(d.change, pd)}</span></span>
           </div>
         )}
         {price != null && delayNote(market, lang) && <div className="m-note" style={{ marginTop: 2 }}>{delayNote(market, lang)}</div>}
@@ -417,7 +433,7 @@ export default function StockDetail() {
           {[...grid, [t('成交量'), fmtVol(vol)], intl
               ? [t('日内振幅'), high > 0 && low > 0 && prevClose > 0 ? ((high - low) / prevClose * 100).toFixed(2) + '%' : '--']
               : [t('成交额'), money(d?.amount)]].map(([k, v], i) => (
-            <div key={i}><div className="m-label">{k}</div><div className="m-num" style={{ fontWeight: 600, fontSize: 15, marginTop: 3 }}>{typeof v === 'number' ? num(v) : (v ?? '--')}</div></div>
+            <div key={i}><div className="m-label">{k}</div><div className="m-num" style={{ fontWeight: 600, fontSize: 15, marginTop: 3 }}>{typeof v === 'number' ? num(v, pd) : (v ?? '--')}</div></div>
           ))}
         </div>
         {pos != null && (
@@ -428,7 +444,7 @@ export default function StockDetail() {
               <span style={{ position: 'absolute', left: 0, right: 0, top: 4, height: 4, borderRadius: 2, background: 'var(--surface-hi)' }} />
               <span style={{ position: 'absolute', top: 1, width: 10, height: 10, borderRadius: 5, background: 'var(--accent)', left: `calc((100% - 10px) * ${pos})` }} />
             </div>
-            <div className="m-num" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7, fontSize: 12.5, fontWeight: 600 }}><span>{num(lo)}</span><span>{num(hi)}</span></div>
+            <div className="m-num" style={{ display: 'flex', justifyContent: 'space-between', marginTop: 7, fontSize: 12.5, fontWeight: 600 }}><span>{num(lo, priceDigits(lo, market))}</span><span>{num(hi, priceDigits(hi, market))}</span></div>
           </div>
         )}
       </div>}
@@ -441,7 +457,7 @@ export default function StockDetail() {
           <Peers symbol={code} onOpen={(sym) => nav(`/stock/us/${encodeURIComponent(sym)}`)} />
         </>
       )}
-      {market === 'us' && <Fundamentals symbol={code} />}
+      {market === 'us' && <Fundamentals symbol={code} market={market} />}
       {(market === 'us' || market === 'cn') && <Moves symbol={code} market={market} />}
       {!hkjp && <News symbol={code} market={market} />}
       <div className="m-footer">{t('仅供学习，不构成投资建议')}</div>

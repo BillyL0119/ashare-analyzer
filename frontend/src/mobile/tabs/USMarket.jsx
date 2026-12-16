@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import useLangStore from '../../store/langStore'
 import { useT } from '../i18n'
 import { useAPI, num, pct } from '../data'
+import { priceDigits } from '../format'
 import { changeColor } from '../helpers'
 import { ErrorBox, Pill, Section, Segment, Skeleton, SkeletonRows } from '../ui'
 
@@ -123,7 +124,7 @@ function Movers({ d }) {
               <span className="m-num" style={{ width: 18, fontWeight: 600, fontSize: 13, color: i < 3 ? 'var(--accent)' : 'var(--text-3)' }}>{i + 1}</span>
               <CompanyLogo symbol={q.symbol} size={26} />
               <div className="m-grow"><div className="m-name">{q.symbol}</div><div className="m-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.name}</div></div>
-              <span className="m-num" style={{ fontWeight: 600 }}>{num(q.price)}</span>
+              <span className="m-num" style={{ fontWeight: 600 }}>{num(q.price, priceDigits(q.price, 'us'))}</span>
               <Pill value={q.pct} market="us" width={78} />
             </button>
           ))}

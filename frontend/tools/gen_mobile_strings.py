@@ -38,6 +38,17 @@ WEB_ONLY = {
     "最新价": ("Price", "現在値", "현재가", "Cours"),
     "涨跌幅": ("Change", "騰落率", "등락률", "Variation"),
     "没有持仓": ("No positions", "保有銘柄なし", "보유 종목 없음", "Aucune position"),
+    # K-line of a young stock: why a line is missing (%@ the line, then the closes it needs, then the closes there are)
+    "%@ 需要至少 %lld 个交易日的价格，这张图目前只有 %lld 个。": (
+        "%@ needs at least %lld trading days of prices; this chart has %lld.",
+        "%@ の計算には少なくとも %lld 営業日分の株価が必要です。このチャートには %lld 日分しかありません。",
+        "%@ 계산에는 최소 %lld거래일의 주가가 필요합니다. 이 차트에는 %lld거래일뿐입니다.",
+        "%@ demande au moins %lld séances de cours ; ce graphique n'en a que %lld."),
+    "%@ 分别需要至少 %@ 个交易日的价格，这张图目前只有 %lld 个。": (
+        "%@ need at least %@ trading days of prices; this chart has %lld.",
+        "%@ の計算にはそれぞれ少なくとも %@ 営業日分の株価が必要です。このチャートには %lld 日分しかありません。",
+        "%@ 계산에는 각각 최소 %@거래일의 주가가 필요합니다. 이 차트에는 %lld거래일뿐입니다.",
+        "%@ demandent au moins %@ séances de cours ; ce graphique n'en a que %lld."),
 }
 
 LANGS = ["en", "ja", "ko", "fr"]

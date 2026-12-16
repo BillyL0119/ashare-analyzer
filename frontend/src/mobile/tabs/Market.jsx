@@ -6,6 +6,7 @@ import useWatchlistStore from '../../store/watchlistStore'
 import useLangStore from '../../store/langStore'
 import { useT } from '../i18n'
 import { getJSON, useAPI, pct, num } from '../data'
+import { priceDigits } from '../format'
 import { ErrorBox, Gauge, Pill, Section, Segment, Skeleton, SkeletonRows, Sparkline } from '../ui'
 import { changeColor, marketOf, marketOfRegion, quotePath, historyPath, chipLabel } from '../helpers'
 import { localName } from '../../utils/markets'
@@ -204,7 +205,7 @@ function WatchRow({ item }) {
     <button className="m-row" onClick={() => open(nav, market, item.code)}>
       <div className="m-grow"><div className="m-name">{item.name}</div><div className="m-sub">{item.code}</div></div>
       <Sparkline values={closes} color={changeColor(trend, market)} />
-      <span className="m-num" style={{ fontWeight: 600, minWidth: 66, textAlign: 'right' }}>{q.data ? num(q.data.price) : ''}</span>
+      <span className="m-num" style={{ fontWeight: 600, minWidth: 66, textAlign: 'right' }}>{q.data ? num(q.data.price, priceDigits(q.data.price, market)) : ''}</span>
       <Pill value={p} market={market} width={78} />
     </button>
   )
