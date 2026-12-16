@@ -17,6 +17,7 @@ if (typeof window !== 'undefined' && !window.__bfsWheelGuard) {
 
 import { riseColor, fallColor, getChartTheme, THEME } from './chartTheme'
 import { firstSlot, roomBefore } from '../components/quotepage/klineLook'
+import { T as WORDS } from '../i18n/translations'
 export { riseColor, fallColor, getChartTheme, THEME }
 
 // ── The window the older stock chart opens on ─────────────────────────────────
@@ -121,9 +122,13 @@ export function buildKLineOption(candles, maData, lang = 'zh', upColor, downColo
   const dates = candles.map((c) => c.date.slice(0, 10))
   const ohlc  = candles.map((c) => [c.open, c.close, c.low, c.high])
 
-  const labels = lang === 'en'
-    ? { open: 'Open', close: 'Close', high: 'High', low: 'Low', change: 'Change', kline: 'Candlestick' }
-    : { open: '开', close: '收', high: '高', low: '低', change: '涨跌幅', kline: 'K线' }
+  // Legend and tooltip words from the site's own table, in the reader's language (they were Chinese for every
+  // language but English)
+  const W = WORDS[lang] || WORDS.en
+  const labels = { open: W.open, close: W.close, high: W.high, low: W.low, change: W.change, kline: W.kline }
+  // The legend lists the lines that are drawn: a new listing has no 20- or 60-day average yet, and one value
+  // alone draws no line
+  const legend = [labels.kline]
 
   const series = [
     {
@@ -148,10 +153,12 @@ export function buildKLineOption(candles, maData, lang = 'zh', upColor, downColo
       { key: 'ma60', color: T.ma60, label: 'MA60' },
     ]
     for (const { key, color, label } of maLines) {
+      const data = maData.map((m) => m[key])
+      if (data.filter((v) => v != null).length >= 2) legend.push(label)
       series.push({
         name: label,
         type: 'line',
-        data: maData.map((m) => m[key]),
+        data,
         smooth: false,
         showSymbol: false,
         lineStyle: { width: 1.5, color },
@@ -192,6 +199,7 @@ export function buildKLineOption(candles, maData, lang = 'zh', upColor, downColo
     },
     legend: {
       top: 4, left: 8,
+      data: legend,
       textStyle: { color: T.text, fontSize: 11 },
       itemWidth: 16, itemHeight: 8,
     },
@@ -221,7 +229,7 @@ export function buildVolumeOption(candles, lang = 'zh', upColor, downColor) {
   downColor = downColor ?? T.down
 
   const dates    = candles.map((c) => c.date.slice(0, 10))
-  const volLabel = lang === 'zh' ? '成交量' : 'Volume'
+  const volLabel = (WORDS[lang] || WORDS.en).volume
   const volumes  = candles.map((c) => ({
     value: c.volume,
     itemStyle: { color: c.close >= c.open ? upColor : downColor, opacity: 0.8 },
@@ -362,7 +370,9 @@ export function buildRSIOption(rsiData) {
           silent: true, symbol: 'none',
           lineStyle: { color: 'rgba(229,72,77,0.4)', type: 'dashed' },
           data: [{ yAxis: 70 }, { yAxis: 30 }],
-          label: { color: T.text, fontSize: 9 },
+          // inside the pane, over the line's end: past the end they were cut by the chart's edge ('7(', '3('),
+          // and a wider right margin on this pane alone would move it off the dates of the panes above
+          label: { color: T.text, fontSize: 9, position: 'insideEndTop' },
         },
       },
       {
