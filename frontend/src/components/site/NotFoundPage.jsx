@@ -15,15 +15,15 @@ const TEXT = {
     home: 'Back to the home page', more: 'Or try one of these', links: [['/screener', 'Stock screener'], ['/study', 'Study center'], ['/paper', 'Paper trading'], ['/contact', 'Tell us the link is broken']],
   },
   ja: {
-    title: 'ページが見つかりません', lead: 'このアドレスは存在しません。リンクが間違っているか、ページが移動した可能性があります。', asked: '開いたアドレス',
+    title: 'ページが見つかりません', lead: 'このアドレスは存在しません。リンクが間違っているか、ページが移動した可能性があります。', asked: 'アクセスしたアドレス',
     home: 'ホームページに戻る', more: 'こちらもどうぞ', links: [['/screener', '米国株スクリーナー'], ['/study', '学習センター'], ['/paper', '模擬取引'], ['/contact', 'リンク切れを知らせる']],
   },
   ko: {
-    title: '페이지를 찾을 수 없습니다', lead: '이 주소는 존재하지 않습니다. 링크가 잘못되었거나 페이지가 옮겨졌을 수 있습니다.', asked: '연 주소',
+    title: '페이지를 찾을 수 없습니다', lead: '이 주소는 존재하지 않습니다. 링크가 잘못되었거나 페이지가 옮겨졌을 수 있습니다.', asked: '요청한 주소',
     home: '홈페이지로 돌아가기', more: '다음 페이지도 있습니다', links: [['/screener', '미국 주식 스크리너'], ['/study', '학습 센터'], ['/paper', '모의 투자'], ['/contact', '깨진 링크 알리기']],
   },
   fr: {
-    title: 'Page introuvable', lead: "Cette adresse n'existe pas. Le lien est peut-être mal saisi, ou la page a été déplacée.", asked: "L'adresse que vous avez ouverte",
+    title: 'Page introuvable', lead: "Cette adresse n'existe pas. Le lien est peut-être mal saisi, ou la page a été déplacée.", asked: "L'adresse demandée",
     home: "Retour à l'accueil", more: 'Ou essayez une de ces pages', links: [['/screener', "Filtre d'actions américaines"], ['/study', "Centre d'apprentissage"], ['/paper', 'Trading fictif'], ['/contact', 'Signaler ce lien cassé']],
   },
 }
