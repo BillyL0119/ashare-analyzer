@@ -91,7 +91,7 @@ export default function MovesPanel({ symbol, market, lang }) {
     fetch(`/api/moves/${market}/${encodeURIComponent(symbol)}?lang=${lang}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => { if (alive) setData({ key: `${market}:${symbol}:${lang}`, ...d }) })
-      .catch(() => { if (alive) setData({ key: `${market}:${symbol}:${lang}`, error: true }) })
+      .catch((status) => { if (alive) setData({ key: `${market}:${symbol}:${lang}`, error: true, missing: status === 404 }) })
     return () => { alive = false }
   }, [symbol, market, lang, supported])
   const current = data?.key === `${market}:${symbol}:${lang}` ? data : null
@@ -105,7 +105,7 @@ export default function MovesPanel({ symbol, market, lang }) {
       </div>
       {!supported && <div className="mv-card mv-muted">{s.unsupported}</div>}
       {supported && !current && <div className="mv-card mv-muted" style={{ fontSize: 13 }}>{s.loading}</div>}
-      {current?.error && <div className="mv-card mv-muted">{s.err}</div>}
+      {current?.error && <div className="mv-card mv-muted">{current.missing ? s.unknown : s.err}</div>}
       {current && !current.error && (
         <>
           {current.threshold != null && <div className="mv-muted" style={{ fontSize: 12 }}>{s.threshold(current.threshold)}{current.news_from ? ` · ${s.newsNote(current.news_from)}` : ''}</div>}

@@ -29,6 +29,8 @@ def moves(market: str, symbol: str, lang: Optional[str] = Query(None)):
     sym = _check(market, symbol)
     try:
         data = M.big_moves(market, sym)
+    except M.UnknownSymbol:
+        raise HTTPException(404, "Unknown symbol")
     except Exception:
         raise HTTPException(503, "Price history is not available right now")
     part = "zh" if lang == "zh" else "en"

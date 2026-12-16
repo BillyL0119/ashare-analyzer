@@ -74,16 +74,40 @@ def _cn_closes(code: str) -> dict:
             return {row[0]: float(row[2]) for row in rows}
     except Exception as e:
         logger.warning("Tencent K-line %s failed: %s", code, e)
-    from services.stock_service import get_stock_history, sina_daily_closes
-    if code[2:].startswith(("5", "1")):
-        closes = sina_daily_closes(code, 300)
-    else:
-        now = datetime.now()
-        df = get_stock_history(code[2:], "daily", (now - timedelta(days=450)).strftime("%Y%m%d"), now.strftime("%Y%m%d"), "qfq")
-        closes = dict(zip(df["date"], df["close"].astype(float))) if df is not None else {}
+    try:
+        from services.stock_service import get_stock_history, sina_daily_closes
+        if code[2:].startswith(("5", "1")):
+            closes = sina_daily_closes(code, 300)
+        else:
+            now = datetime.now()
+            df = get_stock_history(code[2:], "daily", (now - timedelta(days=450)).strftime("%Y%m%d"), now.strftime("%Y%m%d"), "qfq")
+            closes = dict(zip(df["date"], df["close"].astype(float))) if df is not None else {}
+    except Exception as e:                    # Sina failing too: the quote feed below says whether the code exists
+        logger.warning("Sina history %s failed: %s", code, e)
+        closes = {}
     if not closes:
+        # A 404 only when no exchange has the code (999999): asked under all three prefixes, since _cn_code
+        # puts a Beijing code (920799) under sh, where the feed does not know it
+        if _quote_feed_knows(",".join(p + code[2:] for p in ("sh", "sz", "bj"))) is False:
+            raise UnknownSymbol(code)
         raise RuntimeError(f"no price history for {code}")     # a 503, not three hours of an empty page
     return closes
+
+
+class UnknownSymbol(LookupError):
+    """The quote feed has no stock by that code: the route answers 404, not "not available right now"."""
+
+
+def _quote_feed_knows(code: str):
+    """What Tencent's quote feed says about a code such as sh600519 or usAAPL (or several, comma-separated): False
+    when it has none of them, True when it has a quote, None when it could not be asked
+    (services/us_history.quote_feed_knows)."""
+    from services.us_history import quote_feed_knows
+    try:
+        r = requests.get("https://qt.gtimg.cn/q=" + code, timeout=6)
+        return quote_feed_knows(r.content.decode("gbk", errors="ignore"))
+    except Exception:
+        return None
 
 
 def _cn_code(sym: str) -> str:
@@ -278,6 +302,8 @@ def _build(market: str, sym: str, limit: int) -> dict:
     sector = _sector_of(sym) if market == "us" else None
     etf = _SECTOR_ETF.get(sector or "") if market == "us" else None
     closes, bench = got["closes"] or {}, got["bench"] or {}
+    if not closes and market == "us" and _quote_feed_knows("us" + sym) is False:
+        raise UnknownSymbol(sym)
     bench_sym = "SPY" if market == "us" else "510300"
     sector_rets = _returns(got.get("sector") or {})
     rets = _returns(closes)
