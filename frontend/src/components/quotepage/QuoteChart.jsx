@@ -7,7 +7,7 @@ import Icon from '../Icon'
 import KLineView from './KLineView'
 import useChartChoice from './chartChoice'
 import useQuoteApi from './useQuoteApi'
-import { LOCALE, fmtPrice, fmtSignedPct, isNum, changeColor } from './format'
+import { LOCALE, fmtDate, fmtPrice, fmtSignedPct, isNum, changeColor } from './format'
 import summaryStrings, { fill } from './summaryStrings'
 import './quotepage.css'
 import './summary.css'
@@ -39,6 +39,15 @@ function lineColor(pct) {
   return pct > 0 ? riseColor('us') : fallColor('us')
 }
 
+// A range longer than the stock's history draws the history it has (`starts`, ANT's few weeks under 1Y):
+// its axis is labelled for the span drawn, not for the range asked for.
+function labelLook(chart, range) {
+  const pts = chart.points
+  if (!chart.starts || pts.length < 2) return range
+  const days = (pts[pts.length - 1][0] - pts[0][0]) / 86_400_000
+  return days <= 62 ? '1m' : days <= 731 ? '1y' : range
+}
+
 function buildOption(chart, range, lang, theme) {
   void theme // read so the option is rebuilt (and colours re-read) when the theme changes
   const pts = chart.points
@@ -48,20 +57,23 @@ function buildOption(chart, range, lang, theme) {
   const lo = Math.min(...prices, ...(withPrev ? [chart.prev_close] : []))
   const hi = Math.max(...prices, ...(withPrev ? [chart.prev_close] : []))
   const pad = (hi - lo) * 0.08 || hi * 0.01 || 1
+  // a price is never below zero: the padding under a low near zero (NVDA's 10Y, CDT's fall) stops at 0
+  const floor = Math.max(0, lo - pad)
   const timeAxis = range === '1d' && chart.session
+  const look = labelLook(chart, range)
 
   // 1D uses a real time axis so the line spans 9:30-16:00 even mid-session; other ranges use the points in
   // order (no gaps for nights and weekends) and label the first point of each day, month or year.
   let labelEvery = 0
   if (!timeAxis) {
-    if (range === '1m') {
+    if (look === '1m') {
       labelEvery = Math.max(1, Math.floor(pts.length / 5))
     } else {
-      const key = (ms) => (range === '5d' ? etDay(ms) : range === '5y' || range === '10y' ? etDay(ms).slice(0, 4) : etDay(ms).slice(0, 7))
+      const key = (ms) => (look === '5d' ? etDay(ms) : look === '5y' || look === '10y' ? etDay(ms).slice(0, 4) : etDay(ms).slice(0, 7))
       const seen = new Set()
       const first = pts.map((p) => { const k = key(p[0]); const f = !seen.has(k); seen.add(k); return f })
       // a range that starts late in a month would label that sliver and crowd out the next month
-      const startsLate = range !== '5d' && Number(etDay(pts[0][0]).slice(8)) > 7
+      const startsLate = look !== '5d' && Number(etDay(pts[0][0]).slice(8)) > 7
       labelEvery = (i) => first[i] && !(i === 0 && startsLate)
     }
   }
@@ -91,11 +103,11 @@ function buildOption(chart, range, lang, theme) {
       axisLine: { lineStyle: { color: THEME.border } }, axisTick: { show: false },
       axisLabel: {
         color: THEME.text, fontSize: 11, hideOverlap: true, interval: labelEvery,
-        formatter: (v) => axisLabel(Number(v), range, lang),
+        formatter: (v) => axisLabel(Number(v), look, lang),
       },
     },
     yAxis: {
-      type: 'value', position: 'right', min: lo - pad, max: hi + pad, scale: true,
+      type: 'value', position: 'right', min: floor, max: hi + pad, scale: true,
       axisLine: { show: false }, axisTick: { show: false },
       splitLine: { lineStyle: { color: THEME.border, opacity: 0.6 } },
       axisLabel: { color: THEME.text, fontSize: 11, formatter: (v) => fmtPrice(v, lang, hi < 5 ? 3 : hi < 1000 ? 2 : 0) },
@@ -158,6 +170,9 @@ function LineView({ code, lang, live, S }) {
       </div>
       {range === '1d' && ok && isNum(chart.prev_close) && (
         <p className="qp-note">{fill(S.prevCloseDashed, { price: `$${fmtPrice(chart.prev_close, lang)}` })}</p>
+      )}
+      {range !== '1d' && ok && chart.starts && (
+        <p className="qp-note">{fill(S.chartStarts, { date: fmtDate(chart.starts, lang) })}</p>
       )}
     </>
   )
