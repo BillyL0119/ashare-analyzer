@@ -42,7 +42,7 @@ function MiniBar({ d, lang, targetRef }) {
       <span className="px">{isNum(d.price) ? fmtPrice(d.price, lang, digits) : '—'}</span>
       {isNum(d.change_pct) && (
         <span className="ch" style={{ color }}>
-          {isNum(d.change) ? `${fmtSigned(d.change, digits)} ` : ''}({fmtSignedPct(d.change_pct)})
+          {isNum(d.change) ? `${fmtSigned(d.change, lang, digits)} ` : ''}({fmtSignedPct(d.change_pct, lang)})
         </span>
       )}
     </div>
@@ -71,7 +71,7 @@ export function QuoteHeaderView({ d, lang }) {
   const digits = isNum(d.price) && Math.abs(d.price) < 1 ? 4 : 2
   const color = changeColor(d.change_pct)
   const ext = d.extended
-  const extTime = extendedTime(ext)
+  const extTime = extendedTime(ext, lang)
   return (
     <header className="qs-head">
       <div className="qs-title-row">
@@ -87,17 +87,17 @@ export function QuoteHeaderView({ d, lang }) {
         <span className="qs-price">{isNum(d.price) ? fmtPrice(d.price, lang, digits) : '—'}</span>
         {isNum(d.change_pct) && (
           <span className="qs-chg" style={{ color }}>
-            {isNum(d.change) ? `${fmtSigned(d.change, digits)} ` : ''}({fmtSignedPct(d.change_pct)})
+            {isNum(d.change) ? `${fmtSigned(d.change, lang, digits)} ` : ''}({fmtSignedPct(d.change_pct, lang)})
           </span>
         )}
       </div>
       <MiniBar d={d} lang={lang} targetRef={priceRef} />
-      <div className="qs-status">{statusLine(d, lang, S)}</div>
+      <div className="qs-status">{statusLine(d, lang, S, true)}</div>
       {ext && isNum(ext.price) && (
         <div className="qs-ext">
           {extendedLabel(ext.session, S)}
           <b>${fmtPrice(ext.price, lang, digits)}</b>
-          {isNum(ext.change_pct) && <span style={{ color: changeColor(ext.change_pct) }}>{fmtSignedPct(ext.change_pct)}</span>}
+          {isNum(ext.change_pct) && <span style={{ color: changeColor(ext.change_pct) }}>{fmtSignedPct(ext.change_pct, lang)}</span>}
           {extTime && <span className="t">{extTime} ET</span>}
         </div>
       )}

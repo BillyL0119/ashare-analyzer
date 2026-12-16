@@ -155,7 +155,7 @@ function LineView({ code, lang, live, S }) {
             <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)}>
               <span className="l">{label}</span>
               <span className="p" style={{ color: changeColor(v) }}>
-                {isNum(v) ? fmtSignedPct(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2) : ''}
+                {isNum(v) ? fmtSignedPct(v, lang, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2) : ''}
               </span>
             </button>
           )

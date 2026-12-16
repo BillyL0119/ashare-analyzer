@@ -35,7 +35,7 @@ function AnalystCard({ a, price, lang, S }) {
         {cell(S.targetLow, low)}{cell(S.targetAvg, target)}{cell(S.targetNow, price)}{cell(S.targetHigh, high)}
       </div>
       {upside !== null && (
-        <p className="qp-note">{fill(upside >= 0 ? S.upside : S.downside, { d: Math.abs(upside).toFixed(1) })}</p>
+        <p className="qp-note">{fill(upside >= 0 ? S.upside : S.downside, { d: fmtRatio(Math.abs(upside), lang, 1) })}</p>
       )}
       {total > 0 && (
         <>
@@ -78,7 +78,7 @@ function PeersCard({ code, lang, S, onOpenStock }) {
                 </td>
                 <td className="strong">
                   {isNum(p.price) ? `$${fmtPrice(p.price, lang)}` : '—'}
-                  <span className="two" style={{ color: changeColor(p.change_pct) }}>{fmtSignedPct(p.change_pct)}</span>
+                  <span className="two" style={{ color: changeColor(p.change_pct) }}>{fmtSignedPct(p.change_pct, lang)}</span>
                 </td>
                 <td>
                   {fmtMoney(p.market_cap, lang)}

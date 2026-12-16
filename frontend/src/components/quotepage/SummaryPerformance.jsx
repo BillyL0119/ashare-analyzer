@@ -1,14 +1,14 @@
 import { riseColor, fallColor } from '../../utils/chartTheme'
 import useThemeStore from '../../store/themeStore'
 import useQuoteApi from './useQuoteApi'
-import { DASH, isNum, fmtSignedPct } from './format'
+import { DASH, isNum, fmtRatio, fmtSignedPct } from './format'
 import summaryStrings, { fill } from './summaryStrings'
 import './quotepage.css'
 import './summary.css'
 
 const barColor = (v) => (v >= 0 ? riseColor('us') : fallColor('us'))
 
-function Line({ label, v, neg, pos, color }) {
+function Line({ label, v, neg, pos, color, lang }) {
   const range = neg + pos || 1
   const zero = (neg / range) * 100
   const w = isNum(v) ? (Math.abs(v) / range) * 100 : 0
@@ -18,14 +18,13 @@ function Line({ label, v, neg, pos, color }) {
       <span className="qs-track" style={{ '--zero': `${zero}%` }} aria-hidden="true">
         {isNum(v) && <b style={{ left: `${v >= 0 ? zero : zero - w}%`, width: `${w}%`, background: color(v) }} />}
       </span>
-      <span className="v" style={{ color: isNum(v) ? barColor(v) : 'var(--text-muted)' }}>{isNum(v) ? fmtSignedPct(v, 1) : DASH}</span>
+      <span className="v" style={{ color: isNum(v) ? barColor(v) : 'var(--text-muted)' }}>{isNum(v) ? fmtSignedPct(v, lang, 1) : DASH}</span>
     </div>
   )
 }
 
-const abs1 = (v) => Math.abs(v).toFixed(1)
-
-function sentence(S, sym, rows) {
+function sentence(S, sym, rows, lang) {
+  const abs1 = (v) => fmtRatio(Math.abs(v), lang, 1)
   const r = rows.find((x) => x.key === '1y' && isNum(x.stock) && isNum(x.benchmark)) || rows.find((x) => isNum(x.stock) && isNum(x.benchmark))
   if (!r) return null
   const base = fill(S.perfSentence, {
@@ -62,12 +61,12 @@ export default function SummaryPerformance({ code, lang }) {
             {rows.map((r) => (
               <div key={r.key} className="qs-perf-row">
                 <span className="qs-perf-label">{S[`perf_${r.key}`]}</span>
-                <Line label={code} v={r.stock} neg={neg} pos={pos} color={barColor} />
-                <Line label={bench} v={r.benchmark} neg={neg} pos={pos} color={() => 'var(--text-muted)'} />
+                <Line label={code} v={r.stock} neg={neg} pos={pos} color={barColor} lang={lang} />
+                <Line label={bench} v={r.benchmark} neg={neg} pos={pos} color={() => 'var(--text-muted)'} lang={lang} />
               </div>
             ))}
           </div>
-          {sentence(S, code, rows) && <p className="qs-sentence">{sentence(S, code, rows)}</p>}
+          {sentence(S, code, rows, lang) && <p className="qs-sentence">{sentence(S, code, rows, lang)}</p>}
           <p className="qp-note">{S.perfNote}</p>
         </>
       )}

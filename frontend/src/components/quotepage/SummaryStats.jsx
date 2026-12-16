@@ -20,7 +20,7 @@ const withSize = (price, size, lang) => (isNum(price) ? `${fmtPrice(price, lang)
 
 function statRows(d, lang, S) {
   const earn = d.earnings
-  const div = isNum(d.dividend_rate) ? `$${fmtPrice(d.dividend_rate, lang)}${isNum(d.dividend_yield) ? ` (${fmtPct(d.dividend_yield)})` : ''}` : DASH
+  const div = isNum(d.dividend_rate) ? `$${fmtPrice(d.dividend_rate, lang)}${isNum(d.dividend_yield) ? ` (${fmtPct(d.dividend_yield, lang)})` : ''}` : DASH
   return [
     ['prev_close', isNum(d.prev_close) ? fmtPrice(d.prev_close, lang) : DASH],
     ['open', isNum(d.open) ? fmtPrice(d.open, lang) : DASH],

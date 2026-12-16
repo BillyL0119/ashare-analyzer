@@ -9,7 +9,7 @@ import useActiveTicker from './useActiveTicker'
 import useQuoteApi from './useQuoteApi'
 import TickerSwitch from './TickerSwitch'
 import QuoteHeader from './QuoteHeader'
-import { DASH, fmtDate, fmtInt, fmtPrice, fmtRatio, isNum } from './format'
+import { DASH, fmtDate, fmtInt, fmtPct, fmtPrice, fmtRatio, isNum } from './format'
 import holdersStrings, { fill } from './holdersStrings'
 import { Section, SkeletonBlocks, SourceLine, Tip } from './holdersParts'
 
@@ -49,7 +49,7 @@ function Targets({ tg, t, lang }) {
   const a = lo - pad, b = hi + pad
   const pos = (v) => `${Math.min(100, Math.max(0, ((v - a) / (b - a)) * 100))}%`
   const upside = isNum(tg.average) && isNum(tg.current) && tg.current > 0 ? (tg.average / tg.current - 1) * 100 : null
-  const pct = isNum(upside) ? `${Math.abs(upside).toFixed(1)}%` : ''
+  const pct = isNum(upside) ? fmtPct(Math.abs(upside), lang, 1) : ''
   return (
     <Section title={<Tip text={t.tip_target}>{t.targetsH}</Tip>} how={t.targetsHow}>
       <div className="qa-scale">

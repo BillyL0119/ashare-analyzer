@@ -18,7 +18,7 @@ const signed = (v, lang) => (isNum(v) && v !== 0 ? `${v > 0 ? '+' : '−'}${fmtC
 
 function OwnershipStrip({ own, t, lang }) {
   const items = [
-    ['instPct', fmtPct(own.institutional_pct, 1)],
+    ['instPct', fmtPct(own.institutional_pct, lang, 1)],
     ['instCount', fmtInt(own.institutions_count, lang)],
     ['sharesOut', fmtCompact(own.shares_outstanding, lang)],
     ['instValue', fmtMoney(own.total_value, lang)],
@@ -89,7 +89,7 @@ function TopInstitutions({ rows, t, lang }) {
                 <td className="name">{r.name}</td>
                 <td>{fmtCompact(r.shares, lang)}</td>
                 <td>{fmtMoney(r.value, lang)}</td>
-                <td style={{ color: changeColor(r.change_pct) }}>{fmtSignedPct(r.change_pct, 1)}</td>
+                <td style={{ color: changeColor(r.change_pct) }}>{fmtSignedPct(r.change_pct, lang, 1)}</td>
                 <td>{fmtDate(r.as_of, lang)}</td>
               </tr>
             ))}
@@ -204,7 +204,7 @@ function ShortInterest({ si, sym, t, lang }) {
       <dl className="qp-dl qo-facts">
         <dt>{t.shortLatest}</dt><dd>{fmtDate(last.settlement_date, lang)}</dd>
         <dt><Tip text={t.tip_shortShares}>{t.shortShares}</Tip></dt><dd>{fmtInt(last.shares_short, lang)}</dd>
-        <dt><Tip text={t.tip_shortPct}>{t.shortPct}</Tip></dt><dd>{fmtPct(si.latest_pct_of_shares)}</dd>
+        <dt><Tip text={t.tip_shortPct}>{t.shortPct}</Tip></dt><dd>{fmtPct(si.latest_pct_of_shares, lang)}</dd>
         <dt><Tip text={t.tip_shortDtc}>{t.shortDtc}</Tip></dt><dd>{fmtRatio(last.days_to_cover, lang)}</dd>
       </dl>
     </Section>

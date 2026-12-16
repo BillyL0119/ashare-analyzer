@@ -144,7 +144,7 @@ function History({ S, rounds, lang }) {
                 <td>{fmtDate(r.d, lang)}</td>
                 <td>{fill(S.sessions, { n: r.h })}</td>
                 <td>{r.g === 'u' ? S.higher : S.lower}</td>
-                <td style={{ color: changeColor(r.r) }}>{fmtSignedPct(r.r)}</td>
+                <td style={{ color: changeColor(r.r) }}>{fmtSignedPct(r.r, lang)}</td>
                 <td className="strong">{(r.g === 'u') === (r.u === 1) ? S.right : S.wrong}</td>
               </tr>
             ))}
@@ -333,7 +333,7 @@ export default function KLineTraining({ lang }) {
   if (done) {
     const end = future[future.length - 1][3]
     const text = told.change_pct > 0 ? S.resultUp : told.change_pct < 0 ? S.resultDown : S.resultFlat
-    outcome = fill(text, { n: round.horizon, v: fmtPrice(end, lang, 2), pct: fmtPct(Math.abs(told.change_pct)) })
+    outcome = fill(text, { n: round.horizon, v: fmtPrice(end, lang, 2), pct: fmtPct(Math.abs(told.change_pct), lang) })
   }
 
   return (
@@ -349,7 +349,7 @@ export default function KLineTraining({ lang }) {
         <div className="qs-k-read">
           <span className="d">{when}</span>
           {cell(K.kOpen, row?.[0])}{cell(K.kHigh, row?.[1])}{cell(K.kLow, row?.[2])}{cell(K.kClose, row?.[3])}
-          <span className="f" style={{ color: changeColor(pct) }}>{pct !== null ? fmtSignedPct(pct) : DASH}</span>
+          <span className="f" style={{ color: changeColor(pct) }}>{pct !== null ? fmtSignedPct(pct, lang) : DASH}</span>
         </div>
         <div className="qs-k-ma" role="group" aria-label={K.kMaGroup}>
           {(round ? lines : MA_PERIODS.map((n) => ({ n, values: [], color: 'var(--border-glow)' }))).map(({ n, values, color }) => {
@@ -429,7 +429,7 @@ export default function KLineTraining({ lang }) {
                 ], lang)}{' '}
                 <Link className="qp-link" to={`/stock/us/${encodeURIComponent(told.symbol)}`}>{fill(S.openStock, { symbol: told.symbol })}</Link>
               </p>
-              <p>{fill(S.resultPath, { max: fmtSignedPct(told.max_pct), min: fmtSignedPct(told.min_pct) })}</p>
+              <p>{fill(S.resultPath, { max: fmtSignedPct(told.max_pct, lang), min: fmtSignedPct(told.min_pct, lang) })}</p>
             </div>
           )}
         </div>

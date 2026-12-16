@@ -20,7 +20,7 @@ export default function MarketTicker({ lang }) {
           <span key={i.symbol} className="bfs-tick">
             <span className="n">{lang === 'zh' ? i.name_zh || i.name : i.name}</span>
             <span className="p">{fmtPrice(i.price, lang)}</span>
-            <span className="c" style={{ color }}>{fmtSignedPct(i.pct)}</span>
+            <span className="c" style={{ color }}>{fmtSignedPct(i.pct, lang)}</span>
           </span>
         )
       })}

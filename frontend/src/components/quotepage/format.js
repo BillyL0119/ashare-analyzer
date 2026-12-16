@@ -1,11 +1,10 @@
 // Number and date formatting shared by every quote-page tab (Summary, Statistics, Historical data,
 // Holders, Analysts) so the same figure reads the same way everywhere. Missing values print as DASH.
 import { riseColor, fallColor } from '../../utils/chartTheme'
+import { DASH, fmtPct, fmtSignedPct, isNum, loc } from './localNumbers'
 
-export const LOCALE = { zh: 'zh-CN', en: 'en-US', ja: 'ja-JP', ko: 'ko-KR', fr: 'fr-FR' }
-export const DASH = '—'
-export const isNum = (v) => typeof v === 'number' && Number.isFinite(v)
-const loc = (lang) => LOCALE[lang] || 'en-US'
+// Signed figures and percentages live in localNumbers.js (no imports, so they are tested under node)
+export { LOCALE, DASH, isNum, fmtPct, fmtSignedPct, fmtSigned } from './localNumbers'
 
 /** 1,234.56 (always two decimals by default; prices under $1 get four) */
 export function fmtPrice(v, lang, digits) {
@@ -39,25 +38,6 @@ export function fmtRatio(v, lang, digits = 2) {
   return new Intl.NumberFormat(loc(lang), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v)
 }
 
-/** 12.34% from a percent number (12.34, not 0.1234) */
-export function fmtPct(v, digits = 2) {
-  if (!isNum(v)) return DASH
-  return `${v.toFixed(digits)}%`
-}
-
-/** +12.34% / −3.10% (true minus sign) */
-export function fmtSignedPct(v, digits = 2) {
-  if (!isNum(v)) return DASH
-  const s = Math.abs(v).toFixed(digits)
-  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${s}%`
-}
-
-/** +1.23 / −0.45 */
-export function fmtSigned(v, digits = 2) {
-  if (!isNum(v)) return DASH
-  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)}`
-}
-
 /** 'YYYY-MM-DD' -> Nov 18, 2026 (or the locale's form). Noon UTC so no time zone shifts the day. */
 export function fmtDate(iso, lang, opts = { year: 'numeric', month: 'short', day: 'numeric' }) {
   if (!iso) return DASH
@@ -83,8 +63,8 @@ export function fmtValue(v, fmt, lang) {
     case 'money': return fmtMoney(v, lang)
     case 'price': return isNum(v) ? `$${fmtPrice(v, lang)}` : DASH
     case 'ratio': return fmtRatio(v, lang)
-    case 'pct': return fmtPct(v)
-    case 'signed_pct': return fmtSignedPct(v)
+    case 'pct': return fmtPct(v, lang)
+    case 'signed_pct': return fmtSignedPct(v, lang)
     case 'compact':
     case 'shares': return fmtCompact(v, lang)
     case 'int': return fmtInt(v, lang)

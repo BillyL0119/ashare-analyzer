@@ -315,7 +315,7 @@ export default function KLineView({ code, lang, live, interval }) {
   const forming = merged.live && at === len - 1 && live?.market_status === 'open'
   const cell = (label, v) => <span className="f"><i>{label}</i>{row ? fmtPrice(v, lang, Math.max(2, priceDigits(v))) : DASH}</span>
   const money = (v) => (isNum(v) ? fmtPrice(v, lang, Math.max(2, priceDigits(v))) : DASH)
-  const small = (v) => fmtSigned(v, row && Math.abs(row[4]) < 5 ? 3 : 2)
+  const small = (v) => fmtSigned(v, lang, row && Math.abs(row[4]) < 5 ? 3 : 2)
   const figure = (label, text) => <span className="v">{label ? <i>{label}</i> : null}{text}</span>
   const L = paneLayout(pane)
 
@@ -340,7 +340,7 @@ export default function KLineView({ code, lang, live, interval }) {
   const last = ok && span && lastIn !== null ? rows[lastIn] : null
   const outcome = !tested ? '' : [
     fill(S.kMarksCount, { from: tested.dates?.[0], to: tested.dates?.[tested.dates.length - 1], n: tested.total_trades }),
-    fill(S.kMarksMoney, { rule: fmtSignedPct(tested.total_return, 1), hold: fmtSignedPct(tested.hold_return, 1) }),
+    fill(S.kMarksMoney, { rule: fmtSignedPct(tested.total_return, lang, 1), hold: fmtSignedPct(tested.hold_return, lang, 1) }),
     tested.open_position ? S.kMarksHolding : S.kMarksCash,
     ...(!marked ? [S.kMarksNoTrades] : shown(trades.buys) + shown(trades.sells) === 0 ? [S.kMarksOffScreen] : []),
   ].join(gap)
@@ -367,7 +367,7 @@ export default function KLineView({ code, lang, live, interval }) {
         <span className="d">{row ? barDate(row, interval, lang) : DASH}{forming && <em>{S.kInProgress}</em>}</span>
         {cell(S.kOpen, row?.[1])}{cell(S.kHigh, row?.[2])}{cell(S.kLow, row?.[3])}{cell(S.kClose, row?.[4])}
         <span className="f" style={{ color: changeColor(chg) }}>
-          {chg !== null ? `${fmtSigned(chg, Math.abs(row[4]) < 5 ? 3 : 2)} (${fmtSignedPct(pct)})` : DASH}
+          {chg !== null ? `${fmtSigned(chg, lang, Math.abs(row[4]) < 5 ? 3 : 2)} (${fmtSignedPct(pct, lang)})` : DASH}
         </span>
         <span className="f"><i>{S.kVol}</i>{row && isNum(row[5]) ? fmtCompact(row[5], lang) : DASH}</span>
       </div>
