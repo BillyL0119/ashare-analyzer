@@ -1,0 +1,341 @@
+{
+ "_note": "Nasdaq's quote/{sym}/info and summary answers during the after-hours session of 2026-12-15, as they came (AAPL info at 18:45 and 17:32, summary at 17:36; BRK.B info at 17:29, summary as captured that evening), Tencent's quote (recorded at 22:20 New York time: price and stamp unchanged since the bell) and the 12-15 bar of Nasdaq's own daily table (published later that evening). Nasdaq's 'Closed at ... 4:00 PM ET' block is not the official close; Tencent's price stamped after the bell is, and so is the daily table's close.",
+ "AAPL": {
+  "info": {
+   "symbol": "AAPL",
+   "companyName": "Apple Inc. Common Stock",
+   "stockType": "Common Stock",
+   "exchange": "NASDAQ-GS",
+   "isNasdaqListed": true,
+   "isNasdaq100": true,
+   "isHeld": false,
+   "primaryData": {
+    "lastSalePrice": "$327.1285",
+    "netChange": "-0.5015",
+    "percentageChange": "-0.15%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 15, 2026 6:45 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$327.09",
+    "askPrice": "$327.14",
+    "bidSize": "15",
+    "askSize": "34",
+    "volume": "39,935,733.115506",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$327.63",
+    "netChange": "-5.04",
+    "percentageChange": "-1.52%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 15, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   },
+   "marketStatus": "Global Trading Session",
+   "assetClass": "STOCKS",
+   "keyStats": {
+    "fiftyTwoWeekHighLow": {
+     "label": "52 Week Range:",
+     "value": "243.42 - 360.83"
+    },
+    "dayrange": {
+     "label": "High/Low:",
+     "value": "306.42 - 339.97"
+    }
+   },
+   "notifications": [
+    {
+     "headline": "HIGH TECHNICAL ATTRIBUTE",
+     "eventTypes": [
+      {
+       "message": "AAPL has a High Technical Rating by Nasdaq Dorsey Wright. Discover why technical analysis matters",
+       "eventName": "High Technical Attribute",
+       "url": {
+        "label": "Discover why technical analysis matters",
+        "value": "https://www.nasdaq.com/solutions/nasdaq-dorsey-wright/technical-analysis"
+       },
+       "id": "tech_attribute"
+      }
+     ]
+    }
+   ],
+   "gtEnabled": true
+  },
+  "info_1732": {
+   "symbol": "AAPL",
+   "companyName": "Apple Inc. Common Stock",
+   "stockType": "Common Stock",
+   "exchange": "NASDAQ-GS",
+   "isNasdaqListed": true,
+   "isNasdaq100": true,
+   "isHeld": false,
+   "primaryData": {
+    "lastSalePrice": "$327.68",
+    "netChange": "+0.05",
+    "percentageChange": "+0.02%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Dec 15, 2026 5:32 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$327.98",
+    "askPrice": "$328.20",
+    "bidSize": "2",
+    "askSize": "40",
+    "volume": "39,879,010.619563",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$327.63",
+    "netChange": "-5.04",
+    "percentageChange": "-1.52%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 15, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   },
+   "marketStatus": "Global Trading Session",
+   "assetClass": "STOCKS",
+   "keyStats": {
+    "fiftyTwoWeekHighLow": {
+     "label": "52 Week Range:",
+     "value": "243.42 - 360.83"
+    },
+    "dayrange": {
+     "label": "High/Low:",
+     "value": "306.42 - 339.97"
+    }
+   },
+   "notifications": [
+    {
+     "headline": "HIGH TECHNICAL ATTRIBUTE",
+     "eventTypes": [
+      {
+       "message": "AAPL has a High Technical Rating by Nasdaq Dorsey Wright. Discover why technical analysis matters",
+       "eventName": "High Technical Attribute",
+       "url": {
+        "label": "Discover why technical analysis matters",
+        "value": "https://www.nasdaq.com/solutions/nasdaq-dorsey-wright/technical-analysis"
+       },
+       "id": "tech_attribute"
+      }
+     ]
+    }
+   ],
+   "gtEnabled": true
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Technology"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Computer Manufacturing"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$360.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$339.97/$306.425"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "39,894,587.749071"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$332.67"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$360.83/$243.42"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "4,761,178,788,660"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "$1.08"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "Nov 12, 2026"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "Nov 16, 2026"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "0.32%"
+   }
+  },
+  "tencent": {
+   "price": 327.68,
+   "prev_close": 332.67,
+   "open": 332.21,
+   "high": 333.38,
+   "low": 327.63,
+   "volume": 39990611.0,
+   "time": "2026-12-15 16:00:01"
+  },
+  "nasdaq_daily": {
+   "date": "2026-12-15",
+   "close": 327.68,
+   "high": 333.38,
+   "low": 327.63,
+   "volume": 39990610
+  }
+ },
+ "BRK.B": {
+  "info": {
+   "symbol": "BRK.B",
+   "companyName": "Berkshire Hathaway Inc.",
+   "stockType": "Common Stock",
+   "exchange": "NYSE",
+   "isNasdaqListed": false,
+   "isNasdaq100": false,
+   "isHeld": false,
+   "primaryData": {
+    "lastSalePrice": "$554.25",
+    "netChange": "-0.08",
+    "percentageChange": "-0.01%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Dec 15, 2026 5:29 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$554.00",
+    "askPrice": "$554.79",
+    "bidSize": "50",
+    "askSize": "2",
+    "volume": "6,478,928.215400",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$554.33",
+    "netChange": "-7.05",
+    "percentageChange": "-1.26%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 15, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   },
+   "marketStatus": "Global Trading Session",
+   "assetClass": "STOCKS",
+   "keyStats": {
+    "fiftyTwoWeekHighLow": {
+     "label": "52 Week Range:",
+     "value": "464.01 - 596.92"
+    },
+    "dayrange": {
+     "label": "High/Low:",
+     "value": "534.96 - 569.84"
+    }
+   },
+   "notifications": [
+    {
+     "headline": "HIGH TECHNICAL ATTRIBUTE",
+     "eventTypes": [
+      {
+       "message": "BRK.B has a High Technical Rating by Nasdaq Dorsey Wright. Discover why technical analysis matters",
+       "eventName": "High Technical Attribute",
+       "url": {
+        "label": "Discover why technical analysis matters",
+        "value": "https://www.nasdaq.com/solutions/nasdaq-dorsey-wright/technical-analysis"
+       },
+       "id": "tech_attribute"
+      }
+     ]
+    }
+   ],
+   "gtEnabled": true
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NYSE"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "N/A"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "N/A"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$582.50"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$569.8412/$534.965"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "6,481,070.215400"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$561.38"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$596.92/$464.01"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "1,223,024,582,286"
+   },
+   "SpecialDividendDate": {
+    "label": "Special Dividend Date",
+    "value": "N/A"
+   },
+   "SpecialDividendAmount": {
+    "label": "Special Dividend",
+    "value": "N/A"
+   },
+   "SpecialDividendPaymentDate": {
+    "label": "Special Dividend Pay Date",
+    "value": "N/A"
+   }
+  },
+  "tencent": {
+   "price": 554.25,
+   "prev_close": 561.38,
+   "open": 561.39,
+   "high": 562.02,
+   "low": 552.41,
+   "volume": 6485168.0,
+   "time": "2026-12-15 16:09:26"
+  },
+  "nasdaq_daily": {
+   "date": "2026-12-15",
+   "close": 554.25,
+   "high": 562.0239,
+   "low": 552.41,
+   "volume": 6485168
+  }
+ }
+}

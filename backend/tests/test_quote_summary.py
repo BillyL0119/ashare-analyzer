@@ -110,10 +110,19 @@ def test_official_close_overnight():
     assert qs.official_close(**args) == {"price": 410.65, "change": -14.11, "change_pct": -3.32}
     assert qs.after_hours_line(410.50, 410.65, "Dec 4, 2026") == \
         {"session": "post", "price": 410.50, "change": -0.15, "change_pct": -0.04, "as_of_text": "Dec 4, 2026"}
+    # after hours, from a snapshot stamped after the bell (4:00 PM; 1:00 PM on a half day)
+    post = dict(args, status="post", tm="4:00 PM ET", ext={"price": 410.20})
+    assert qs.official_close(**post) == {"price": 410.65, "change": -14.11, "change_pct": -3.32}
+    assert qs.official_close(**{**post, "ext": None}) == {"price": 410.65, "change": -14.11, "change_pct": -3.32}
+    half_day = {**post, "tm": "1:00 PM ET", "tq": {**TQ_CLOSE, "time": "2026-12-04 13:00:02"}}
+    assert qs.official_close(**half_day)["price"] == 410.65
     # left as Nasdaq gave it:
     for name, change in (("the session is running", dict(status="open", tm="11:52 AM ET")),
                          ("a price stamped with a time of day", dict(tm="3:59 PM ET")),
-                         ("after hours, where the close kept apart is the close", dict(ext={"price": 410.50}, status="post")),
+                         ("after hours, a snapshot from before the bell", dict(post, tq={**TQ_CLOSE, "time": "2026-12-04 15:59:58"})),
+                         ("after hours, a snapshot stamped on the bell", dict(post, tq={**TQ_CLOSE, "time": "2026-12-04 16:00:00"})),
+                         ("after hours, a snapshot of another day", dict(post, tq={**TQ_CLOSE, "time": "2026-12-03 16:00:01"})),
+                         ("after hours, another previous close", dict(post, tq={**TQ_CLOSE, "prev_close": 212.38})),
                          ("a session in progress beside an extended trade", dict(ext={"price": 410.50}, status="open")),
                          ("no quote from the other feed", dict(tq=None)),
                          ("a quote of another session", dict(tq={**TQ_CLOSE, "time": "2026-12-03 16:00:01"})),
@@ -264,13 +273,155 @@ def test_previous_close_and_day_figures():
     assert qs.day_figures("pre", "2026-12-08", ext, bar, *night) == (348.16, 354.7, 38083153)
     assert qs.day_figures("closed", "2026-12-08", None, bar, *night) == (348.16, 354.7, 38083153)      # a weekend
     assert qs.day_figures("closed", "2026-12-08", ext, {**bar, "volume": None}, *night) == (348.16, 354.7, None)
-    # during the session and after hours Nasdaq's own figures stay
+    # during the session Nasdaq's own figures stay; after hours they hold stray extended-hours prints
     assert qs.day_figures("open", "2026-12-08", None, bar, *night) == night
-    assert qs.day_figures("post", "2026-12-08", ext, bar, *night) == night
+    assert qs.day_figures("post", "2026-12-08", ext, bar, *night) == (348.16, 354.7, 38083153)
+    assert qs.day_figures("post", "2026-12-08", ext, None, *night) == (None, None, None)
+    assert qs.day_figures("post", "2026-12-08", ext, {**bar, "date": "2026-12-07"}, *night) == (None, None, None)
+    assert qs.day_figures("post", "2026-12-08", None, None, *night) == night        # no after-hours trade yet
     # a snapshot of another day, or none: the night's figures are not shown as the day's
     assert qs.day_figures("closed", "2026-12-08", ext, {**bar, "date": "2026-12-07"}, *night) == (None, None, None)
     assert qs.day_figures("closed", "2026-12-08", ext, None, *night) == (None, None, None)
     assert qs.day_figures("closed", "2026-12-08", None, None, *night) == night and qs.day_figures("pre", "2026-12-08", ext, None, *night) == night
+
+
+# The after-hours session of 2026-12-15, as it came (see the file's own note)
+EVENING = json.loads((FIX / "nasdaq" / "after_hours_2026-12-15.json").read_text())
+EVENING.pop("_note")
+
+
+def evening_quote(monkeypatch, sym, info="info", at=(18, 45), tencent=None):
+    rec = EVENING[sym]
+    stub_nasdaq(monkeypatch, rec[info], rec["summary"], eps=8.98)
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: tencent or rec["tencent"])
+    monkeypatch.setattr(qs, "_now_et", lambda: datetime(2026, 12, 15, *at, tzinfo=nq.ET))
+    return qs.build_live(sym)
+
+
+def test_after_hours_shows_the_official_close_and_the_sessions_own_range(monkeypatch):
+    """Nasdaq's "Closed at ... 4:00 PM ET" block read AAPL 327.63 and BRK.B 554.33 until 20:00; the closes in its own
+    daily table were 327.68 and 554.25, Tencent's prices stamped after the bell. Its day range held stray
+    extended-hours prints (AAPL 306.425 to 339.97 for a session of 327.63 to 333.38)."""
+    d = evening_quote(monkeypatch, "AAPL")
+    daily = EVENING["AAPL"]["nasdaq_daily"]
+    assert nq.num(EVENING["AAPL"]["info"]["secondaryData"]["lastSalePrice"]) == 327.63      # what the header showed
+    assert (d["price"], d["change"], d["change_pct"], d["market_status"]) == (daily["close"], -4.99, -1.5, "post")
+    assert d["prev_close"] == 332.67 and (d["trade_date"], d["trade_time"]) == ("2026-12-15", "4:00 PM ET")
+    assert (d["day_low"], d["day_high"]) == (daily["low"], daily["high"])
+    assert d["volume"] == round(EVENING["AAPL"]["tencent"]["volume"])
+    assert d["extended"] == {"session": "post", "price": 327.1285, "change": -0.5515, "change_pct": -0.17,
+                             "as_of_text": "Dec 15, 2026 6:45 PM ET"}
+    assert d["pe_ttm"] == nq.pe_ttm(327.68, 8.98)
+    # 17:32: the after-hours trade was at the close itself
+    d = evening_quote(monkeypatch, "AAPL", info="info_1732", at=(17, 32))
+    assert (d["price"], d["extended"]["price"], d["extended"]["change"]) == (327.68, 327.68, 0.0)
+    # a NYSE listing whose snapshot was stamped minutes after the bell
+    d, daily = evening_quote(monkeypatch, "BRK.B", at=(17, 29)), EVENING["BRK.B"]["nasdaq_daily"]
+    assert (d["price"], d["change"], d["change_pct"]) == (daily["close"], -7.13, -1.27)
+    assert (d["day_low"], d["day_high"]) == (552.41, 562.02)          # not Nasdaq's 534.965 to 569.8412
+    # a snapshot not yet past the bell: Nasdaq's close stays, the day's own range is still Tencent's
+    early = {**EVENING["AAPL"]["tencent"], "time": "2026-12-15 15:59:58"}
+    d = evening_quote(monkeypatch, "AAPL", tencent=early)
+    assert (d["price"], d["change"]) == (327.63, -5.04) and (d["day_low"], d["day_high"]) == (327.63, 333.38)
+    # without Tencent: the answer stays Nasdaq's, and its day range is withheld rather than shown with stray prints
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: None)
+    d = qs.build_live("AAPL")
+    assert d["price"] == 327.63 and (d["day_low"], d["day_high"], d["volume"]) == (None, None, None)
+
+
+def test_week52_range_takes_in_the_session_shown(monkeypatch):
+    """NVDA closed at 119.22 on 2026-12-15 after a low of 119.11, below the 52-week range Nasdaq still gave the next
+    morning (123.54 to 243.37, the latest session left out): the card put the price outside its own range."""
+    assert qs.week52_range(243.37, 123.54, {"date": "2026-12-15", "low": 119.11, "high": 123.565}) == (243.37, 119.11)
+    assert qs.week52_range(243.37, 123.54, {"date": "2026-12-15", "low": 130.0, "high": 250.0}) == (250.0, 123.54)
+    assert qs.week52_range(243.37, 123.54, None) == (243.37, 123.54)
+    assert qs.week52_range(None, None, {"low": 119.11, "high": 123.565}) == (None, None)     # one session is not 52 weeks
+    assert qs.week52_range(243.37, 123.54, {"low": 0.0, "high": None}) == (243.37, 123.54)
+    # in the live answer: the session's bar of the day shown, not another day's
+    rec = EVENING["AAPL"]
+    narrow = {**rec["summary"], "FiftTwoWeekHighLow": {"label": "52 Week High/Low", "value": "$333.00/$328.00"}}
+    monkeypatch.setitem(EVENING, "AAPL", {**rec, "summary": narrow})
+    d = evening_quote(monkeypatch, "AAPL")
+    assert (d["week52_high"], d["week52_low"]) == (333.38, 327.63) and d["day_low"] <= d["price"] <= d["day_high"]
+    d = evening_quote(monkeypatch, "AAPL", tencent={**rec["tencent"], "time": "2026-12-14 16:00:01"})
+    assert (d["week52_high"], d["week52_low"]) == (333.0, 328.0)
+
+
+def test_after_midnight_a_closed_at_block_measured_from_the_close(monkeypatch):
+    """00:05 on 2026-12-16: MSFT's "Closed at ... 4:00 PM ET" block read 424.98, +2.70: a later after-hours trade measured
+    from the close (422.28), like the overnight trade beside it. Taken as it came, the header said +0.64% for a day
+    that closed 1.38% down."""
+    night = json.loads((FIX / "nasdaq" / "overnight_2026-12-16.json").read_text())
+    for sym, want in (("MSFT", (422.28, -5.91, -1.38, 428.19)), ("AAPL", (327.68, -4.99, -1.5, 332.67))):
+        rec = night[sym]
+        stub_nasdaq(monkeypatch, rec["info"], rec["summary"], eps=8.98)
+        monkeypatch.setattr(qs, "_tencent_quote", lambda s, tq=rec["tencent"]: tq)
+        monkeypatch.setattr(qs, "_now_et", lambda: datetime(2026, 12, 16, 0, 5, tzinfo=nq.ET))
+        d = qs.build_live(sym)
+        assert (d["price"], d["change"], d["change_pct"], d["prev_close"]) == want, sym
+        assert d["market_status"] == "closed" and d["extended"]["session"] == "overnight", sym
+        assert round(d["extended"]["price"] - d["extended"]["change"], 4) == d["price"], sym
+        assert (d["day_low"], d["day_high"]) == (rec["tencent"]["low"], rec["tencent"]["high"]), sym
+    # the same shape with no second feed to name the close: left as it came
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: None)
+    assert qs.build_live("AAPL")["price"] == 327.68                   # restored from the overnight trade's change
+    rec = night["MSFT"]
+    stub_nasdaq(monkeypatch, rec["info"], rec["summary"], eps=8.98)
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: None)
+    assert qs.build_live("MSFT")["price"] == 424.98
+    # a base equal to the close counts only once the session is over
+    args = dict(price=424.98, change=2.70, day="2026-12-15", tm="4:00 PM ET", status="closed", ext={"price": 424.76},
+                tq=rec["tencent"])
+    assert qs.official_close(**args) == {"price": 422.28, "change": -5.91, "change_pct": -1.38}
+    assert qs.official_close(**{**args, "status": "open"}) is None
+    assert qs.official_close(**{**args, "change": 2.60}) is None      # a base that is neither close
+
+
+def test_the_line_chart_measures_from_the_close_the_header_shows(monkeypatch):
+    rec = EVENING["AAPL"]
+    monkeypatch.setattr(nq, "info", lambda s: rec["info"])
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: rec["tencent"])
+    monkeypatch.setattr(qs, "_now_et", lambda: datetime(2026, 12, 15, 18, 45, tzinfo=nq.ET))
+    assert qs._live_price("AAPL")[:3] == (327.68, -1.5, "2026-12-15")
+
+
+def young_stock(monkeypatch, first="2026-11-19", latest="2026-12-15", price=125.0):
+    """A stock listed on `first`: one bar per weekday up to the day before `latest`."""
+    from datetime import date as _date, timedelta as _td
+    rows, d = [], _date.fromisoformat(first)
+    while d.isoformat() < latest:
+        if d.weekday() < 5:
+            rows.append({"date": d.isoformat(), "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0 + len(rows), "volume": 1.0})
+        d += _td(days=1)
+    monkeypatch.setattr(qs, "_live_price", lambda s: (price, 1.0, latest, {"exchange": "NASDAQ-GS"}))
+    monkeypatch.setattr(qs, "_tencent_days", lambda s, e: [])
+    monkeypatch.setattr(nq, "daily_history", lambda s: rows)
+    return rows
+
+
+def test_a_range_longer_than_the_history_draws_the_history_it_has(monkeypatch):
+    """ANT (listed 2026-11-19) drew nothing for 6M, YTD, 1Y, 5Y and 10Y: 'No price history for this period.'"""
+    rows = young_stock(monkeypatch)
+    for rng in ("6m", "ytd", "1y", "5y", "10y"):
+        c = qs.build_chart("ANT", rng)
+        assert c["starts"] == "2026-11-19", rng
+        assert c["points"][0][1] == rows[0]["close"] and c["points"][-1][1] == 125.0, rng
+        assert c["change"] is None and c["change_pct"] is None and c["ranges"][rng] is None, rng      # no base: no change
+        assert qs._only_if_drawn(c) is c, rng
+    assert len(qs.build_chart("ANT", "6m")["points"]) == len(rows) + 1
+    assert qs.build_chart("ANT", "10y")["interval"] == "1d"           # a few weeks are drawn day by day
+    # a stock listed three years ago: 5Y and 10Y start at its first week, weekly as for any long range
+    rows = young_stock(monkeypatch, first="2023-06-01")
+    c = qs.build_chart("ARM", "5y")
+    assert c["starts"] == "2023-06-01" and c["interval"] == "1wk" and c["change_pct"] is None
+    assert c["points"][0][1] == qs._weekly(rows)[0]["close"] and len(c["points"]) == len(qs._weekly(rows)) + 1
+    rows = young_stock(monkeypatch)
+    # a range its history covers (the first bar within a week of the start) is measured as before
+    c = qs.build_chart("ANT", "1m")
+    assert "starts" not in c and c["change"] == round(125.0 - rows[0]["close"], 4) and c["change_pct"] == c["ranges"]["1m"]
+    # no completed session at all: nothing to draw beyond the day itself
+    young_stock(monkeypatch, first="2026-12-15")
+    assert qs.build_chart("ANT", "6m")["points"] == []
 
 
 def test_live_fast_skips_the_slow_figures_and_warm_list_leads_with_views(monkeypatch):

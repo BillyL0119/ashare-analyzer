@@ -162,35 +162,60 @@ def _extended(info, status):
 CLOSE_TOLERANCE = 0.005      # the two feeds' previous closes may differ by rounding, not by more
 
 
-def official_close(price, change, day, tm, status, ext, tq):
-    """{price, change, change_pct} of the regular close for the hours when Nasdaq no longer says what it was.
+def _after_bell(m, tm) -> bool:
+    """Tencent's snapshot (`m`, the match of its stamp) was taken after the closing bell: the time in Nasdaq's
+    "Closed at" stamp (`tm`, "1:00 PM ET" on a half day), and never later than 16:00. A snapshot stamped on the
+    bell itself may still be the last trade before the closing auction."""
+    bell = (16, 0)
+    try:
+        t = datetime.strptime((tm or "").replace(" ET", "").strip(), "%I:%M %p")
+        bell = min(bell, (t.hour, t.minute))
+    except ValueError:
+        pass
+    return (int(m.group(2)), int(m.group(3)), int(m.group(4) or 0)) > (*bell, 0)
 
-    During the after-hours session Nasdaq keeps the close and the after-hours trade apart (nq.regular_and_extended).
-    Once that session is over its "close" is the last after-hours trade. With no session running (a weekend) it
-    is the price itself, stamped with the date alone: TSLA on 2026-12-04 closed at 410.65 and read 410.50 all
-    weekend, under a line saying "At close". During the overnight session it sits in the block labelled "Closed
-    at ... 4:00 PM ET" beside the overnight trade (`ext`); nq.with_official_close has already put the close back
-    from the overnight trade's change, unless that trade had none (LCID on 2026-12-08: unchanged overnight, no
-    change figure, 2.315 shown for a close of 2.32).
+
+def official_close(price, change, day, tm, status, ext, tq):
+    """{price, change, change_pct} of the regular close for the hours when Nasdaq's figure is not the official one.
+
+    During the after-hours session Nasdaq keeps a "Closed at ... 4:00 PM ET" block apart from the after-hours
+    trade (nq.regular_and_extended), but that block is not always the official close: on 2026-12-15 it read
+    AAPL 327.63, SPY 688.535 (no closing auction prints a fraction of a cent), NVDA 119.13, BRK.B 554.33 until
+    20:00, while Nasdaq's own daily table later gave the closes 327.68, 688.57, 119.22 and 554.25, which are
+    Tencent's prices stamped after the bell (11 of 11 tickers checked on 12-16, BRK.A's 829,700 among them;
+    Tencent stamps Nasdaq listings 16:00:01 and NYSE ones 16:09:26). Once the after-hours session is over its
+    "close" is the last after-hours trade. With no session running (a weekend) it is the price itself, stamped
+    with the date alone: TSLA on 2026-12-04 closed at 410.65 and read 410.50 all weekend, under a line saying
+    "At close". During the overnight session it sits in the block labelled "Closed at ... 4:00 PM ET" beside the
+    overnight trade (`ext`); nq.with_official_close has already put the close back from the overnight trade's
+    change, unless that trade had none (LCID on 2026-12-08: unchanged overnight, no change figure, 2.315 shown
+    for a close of 2.32).
 
     Tencent's quote keeps the close; it is taken when it is of the same session and the two feeds measure from
-    the same previous close. None when Nasdaq's price is the regular one (a session in progress; the after-hours
-    session, where the close kept apart is the close and Tencent's snapshot may be seconds behind the bell),
-    when the two prices agree, or when the feeds cannot be matched: the answer then stays as Nasdaq gave it.
-    `tm` is the time in Nasdaq's stamp: without an extended trade beside it, a price stamped with a time of day
-    is a trade of a running session and is left alone."""
+    the same previous close; during the after-hours session only once its snapshot is stamped after the bell
+    (before that it can be the last trade before the closing auction). None when Nasdaq's price is the regular
+    one (a session in progress), when the two prices agree, or when the feeds cannot be matched: the answer then
+    stays as Nasdaq gave it. `tm` is the time in Nasdaq's stamp: outside the after-hours session and without an
+    extended trade beside it, a price stamped with a time of day is a trade of a running session and is left
+    alone."""
     if price is None or change is None or not day:
-        return None
-    if status not in ("closed", "pre") if ext is not None else (status != "closed" or tm):
         return None
     m = _TENCENT_STAMP.match(str((tq or {}).get("time") or ""))
     close, prev = (tq or {}).get("price"), (tq or {}).get("prev_close")
     if not m or m.group(1) != day:
         return None
+    settled = status == "post" and _after_bell(m, tm)
+    if not settled and (status not in ("closed", "pre") if ext is not None else (status != "closed" or tm)):
+        return None
     if not all(isinstance(v, (int, float)) and v > 0 for v in (close, prev)):
         return None
-    if abs((price - change) / prev - 1) > CLOSE_TOLERANCE:
-        return None                                    # they do not measure from the same previous close
+    base = price - change
+    from_close = status in ("closed", "pre") and abs(base - close) < PREV_CLOSE_TOLERANCE
+    if abs(base / prev - 1) > CLOSE_TOLERANCE and not from_close:
+        # they do not measure from the same previous close; unless the session is over and Nasdaq's figure is a
+        # trade after the close measured from the close itself (MSFT at 00:05 on 2026-12-16: "Closed at ... 4:00 PM
+        # ET" 424.98, +2.70 from the close of 422.28, and the overnight trade measured from the same 422.28)
+        return None
     if round(close, 4) == round(price, 4):
         return None
     return {"price": close, "change": round(close - prev, 4), "change_pct": round((close / prev - 1) * 100, 2)}
@@ -225,16 +250,33 @@ def day_figures(status, day, ext, bar, low, high, volume):
     Nasdaq's day range and volume are those of the session in progress, also when that is the overnight session
     while the pages still show the 16:00 close: on 2026-12-08 at 21:15 AAPL read a range of 352.13 to 353.52
     around a price of 354.05 and a volume of 12,673 shares (38,083,153 that day), and SPY a range of 675 to 770
-    from a few stray overnight trades. Tencent's snapshot of the finished session (`bar`, see session_bar)
-    has that session's own figures; it is used once the market has closed for the night and before the open,
-    when it is hours old and of the day shown. During the session and after hours Nasdaq's figures stay. If
-    the snapshot is missing while an overnight trade is on the line, the figures are withheld: they would be
-    another session's."""
-    if status in ("closed", "pre") and bar and day and bar.get("date") == day:
+    from a few stray overnight trades. After hours it already holds stray extended-hours prints: on 2026-12-15
+    at 18:00 NVDA read 117.64 to 219.74 for a session of 119.11 to 123.57, MSFT 421.42 to 566.83 for 421.42 to
+    436.30. Tencent's snapshot of the session (`bar`, see session_bar) has that session's own figures; it is
+    used from the close (after hours, once the market has closed for the night, and before the open) when it is
+    of the day shown. During the session Nasdaq's figures stay. If the snapshot is missing while an after-hours
+    or overnight trade is on the line, the figures are withheld: they may hold that trade's session."""
+    if status in ("post", "closed", "pre") and bar and day and bar.get("date") == day:
         return bar["low"], bar["high"], bar.get("volume") if bar.get("volume") is not None else None
-    if status == "closed" and ext is not None:
+    if status in ("post", "closed") and ext is not None:
         return None, None, None
     return low, high, volume
+
+
+def week52_range(high, low, bar):
+    """(high, low) of the last 52 weeks with the session shown in them. Nasdaq builds its 52-week range from the
+    daily lows and highs without the latest session, still the next morning: NVDA fell to 119.11 on 2026-12-15 and
+    closed at 119.22, and at 03:30 on 12-16 its 52-week range still began at 123.54, above the price (the low of
+    12-14). Tencent's bar of that session (`bar`, its regular hours only; None unless it is of the day shown)
+    widens the range. A side Nasdaq does not give stays None: one session is not 52 weeks."""
+    if not bar:
+        return high, low
+    h, lo_bar = bar.get("high"), bar.get("low")
+    if high is not None and isinstance(h, (int, float)) and h > 0:
+        high = max(high, h)
+    if low is not None and isinstance(lo_bar, (int, float)) and lo_bar > 0:
+        low = min(low, lo_bar)
+    return high, low
 
 
 # ── live ──────────────────────────────────────────────────────────────────────
@@ -251,7 +293,31 @@ def _tencent_quote(sym):
         return None
 
 
-_TENCENT_STAMP = re.compile(r"(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})")
+_TENCENT_STAMP = re.compile(r"(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?")
+
+
+def shown_quote(info, tq, now=None) -> dict:
+    """The regular-session figures every quote tab shows, one place so the header, the line chart's ranges and the
+    Statistics tab use the same close: {"price", "change", "change_pct", "status", "day", "tm", "as_of_text",
+    "ext"}. Nasdaq's regular block (the close outside the session), put right with Tencent's close where Nasdaq's
+    is not the official one (official_close); the extended line is then measured from that close."""
+    info = info or {}
+    reg, _ = nq.regular_and_extended(info)         # the regular-session price (the close after hours)
+    price = nq.num(reg.get("lastSalePrice"))
+    change, change_pct = nq.num(reg.get("netChange")), nq.num(reg.get("percentageChange"))
+    status = session_status(info, now)
+    day, tm, _ = _stamp(reg.get("lastTradeTimestamp"))
+    as_of_text = " ".join((reg.get("lastTradeTimestamp") or "").split()) or None
+    ext = _extended(info, status)
+    close = official_close(price, change, day, tm, status, ext, tq)
+    if close and ext is not None:                  # after hours and overnight: the line keeps its trade
+        ext = after_hours_line(ext["price"], close["price"], ext["as_of_text"], ext["session"])
+    elif close and status == "closed":             # a weekend: Nasdaq's price is the last after-hours trade
+        ext = after_hours_line(price, close["price"], as_of_text)
+    if close:
+        price, change, change_pct = close["price"], close["change"], close["change_pct"]
+    return {"price": price, "change": change, "change_pct": change_pct, "status": status, "day": day, "tm": tm,
+            "as_of_text": as_of_text, "ext": ext}
 
 
 def session_bar(q):
@@ -328,25 +394,15 @@ def build_live(sym: str, fast: bool = False) -> dict:
     summ = got["summary"] or {}
     tq = got["tq"] or {}
     p = info.get("primaryData") or {}             # the latest trade: bid / ask / volume
-    reg, _ = nq.regular_and_extended(info)         # the regular-session price (the close after hours)
-    price = nq.num(reg.get("lastSalePrice"))
-    change, change_pct = nq.num(reg.get("netChange")), nq.num(reg.get("percentageChange"))
-    status = session_status(info)
-    day, tm, _ = _stamp(reg.get("lastTradeTimestamp"))
-    as_of_text = " ".join((reg.get("lastTradeTimestamp") or "").split()) or None
-    ext = _extended(info, status)
-    close = official_close(price, change, day, tm, status, ext, tq)
-    if close and ext is None:                      # a weekend: Nasdaq's price is the last after-hours trade
-        ext = after_hours_line(price, close["price"], as_of_text)
-    elif close:                                    # overnight: so is its "Closed at" price; the line keeps its trade
-        ext = after_hours_line(ext["price"], close["price"], ext["as_of_text"], ext["session"])
-    if close:
-        price, change, change_pct = close["price"], close["change"], close["change_pct"]
+    q = shown_quote(info, tq)
+    price, change, change_pct, status = q["price"], q["change"], q["change_pct"], q["status"]
+    day, tm, as_of_text, ext = q["day"], q["tm"], q["as_of_text"], q["ext"]
 
     bar = session_bar(tq)
     day_high, day_low = _pair(nq.val(summ, "TodayHighLow"))
     wk_high, wk_low = _pair(nq.val(summ, "FiftTwoWeekHighLow"))
     day_low, day_high, vol = day_figures(status, day, ext, bar, day_low, day_high, nq.num(p.get("volume")))
+    wk_high, wk_low = week52_range(wk_high, wk_low, bar if bar and bar.get("date") == day else None)
     eps = got.get("eps")
     fwd = ({"rate": None, "yield": None, "ex_date": None} if fast
            else nq.forward_dividend(summ, got.get("divs") or [], price))
@@ -528,9 +584,8 @@ def info_open(info) -> bool:
 
 def _live_price(sym: str):
     info = nq.info(sym) or {}
-    reg, _ = nq.regular_and_extended(info)          # ranges measure the regular session, not after hours
-    day, _, _ = _stamp(reg.get("lastTradeTimestamp"))
-    return nq.num(reg.get("lastSalePrice")), nq.num(reg.get("percentageChange")), day, info
+    q = shown_quote(info, _tencent_quote(sym))      # ranges measure the close the header shows, not after hours
+    return q["price"], q["change_pct"], q["day"], info
 
 
 def _five_day_base(prior: list, tdays: list, latest: str):
@@ -604,16 +659,23 @@ def build_chart(sym: str, rng: str):
         out["change"] = round(price - base, 4) if base else None
     else:
         b = base_bar(prior, range_start(rng, latest))
-        if not b:
+        if b:
+            bars = [r for r in prior if r["date"] >= b["date"]]
+            out["change"] = round(price - b["close"], 4)
+        elif prior:
+            # A stock younger than the range (ANT, listed 2026-11-19, has no 6M): the line draws the history it has,
+            # from its first session. The range's change stays null, as on the range buttons: there is no price
+            # at the start of the period to measure from. `starts` lets the page say where the line begins.
+            bars = prior
+            out["starts"] = prior[0]["date"]
+        else:
             return out
-        bars = [r for r in prior if r["date"] >= b["date"]]
-        if rng in ("5y", "10y"):
+        if rng in ("5y", "10y") and len(bars) > 520:    # a young stock's few months stay day by day
             bars = _weekly(bars)
             out["interval"] = "1wk"
         pts = [[_close_ms(r["date"]), r["close"]] for r in bars]
         pts.append([min(int(time.time() * 1000), _close_ms(latest)), price])
         out["points"] = pts
-        out["change"] = round(price - b["close"], 4)
     return out
 
 

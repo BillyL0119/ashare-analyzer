@@ -254,9 +254,8 @@ def build_analysts(sym):
 
 
 def _live_price(sym):
-    d = nq.info(sym) or {}
-    reg, _ = nq.regular_and_extended(d)        # the close after hours, as on the Summary tab
-    return nq.num(reg.get("lastSalePrice"))
+    from routers import quote_summary as qsum   # the price the Summary tab's header shows (the official close after the bell)
+    return qsum.shown_quote(nq.info(sym) or {}, qsum._tencent_quote(sym))["price"]
 
 
 def _symbol_and_class(symbol):

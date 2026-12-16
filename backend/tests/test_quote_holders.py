@@ -1,10 +1,12 @@
 """Holders and Analysts endpoints: parsing and units from saved Nasdaq answers. No network."""
 import json
 import pathlib
+from datetime import datetime
 
 import pytest
 
 from routers import quote_holders as qh
+from routers import quote_summary
 from services import nasdaq as nq
 
 FIX = pathlib.Path(__file__).parent / "fixtures" / "nasdaq"
@@ -33,6 +35,7 @@ def offline(monkeypatch, tmp_path):
         raise AssertionError(f"unexpected path {path}")
     monkeypatch.setattr(nq, "get", fake_get)
     monkeypatch.setattr(nq, "info", lambda sym: {"primaryData": {"lastSalePrice": "$350.25"}})
+    monkeypatch.setattr(quote_summary, "_tencent_quote", lambda sym: None)
 
 
 def test_ownership_units():
@@ -106,6 +109,16 @@ def test_endpoints():
     a = qh.analysts("brk-b")
     assert a["symbol"] == "BRK.B" and a["targets"]["current"] == 350.25
     assert a["rating"]["buy"] == 15
+
+
+def test_current_price_is_the_close_the_header_shows(monkeypatch):
+    """After hours on 2026-12-15 the Analysts tab put Nasdaq's "Closed at" figure (AAPL 327.63) beside the targets,
+    while the header and Nasdaq's own daily table had the official close, 327.68."""
+    rec = json.loads((FIX / "after_hours_2026-12-15.json").read_text())["AAPL"]
+    monkeypatch.setattr(nq, "info", lambda sym: rec["info"])
+    monkeypatch.setattr(quote_summary, "_tencent_quote", lambda sym: rec["tencent"])
+    monkeypatch.setattr(quote_summary, "_now_et", lambda: datetime(2026, 12, 15, 18, 45, tzinfo=nq.ET))
+    assert qh._live_price("AAPL") == rec["nasdaq_daily"]["close"] == 327.68
 
 
 def test_bad_symbols(monkeypatch):

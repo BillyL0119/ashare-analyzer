@@ -1,0 +1,250 @@
+{
+ "_note": "Nasdaq's quote/{sym}/info and summary answers just after midnight New York time on 2026-12-16 (the overnight session), as they came, with Tencent's quote of the same minute. MSFT's 'Closed at ... 4:00 PM ET' block carries a later after-hours trade (424.98) measured from the close itself (+2.70 from 422.28), and so does the overnight trade: both blocks share one base, the close. Nasdaq's daily table: close 422.28, prev 428.19.",
+ "MSFT": {
+  "info": {
+   "symbol": "MSFT",
+   "companyName": "Microsoft Corporation Common Stock",
+   "stockType": "Common Stock",
+   "exchange": "NASDAQ-GS",
+   "isNasdaqListed": true,
+   "isNasdaq100": true,
+   "isHeld": false,
+   "primaryData": {
+    "lastSalePrice": "$424.76",
+    "netChange": "+2.48",
+    "percentageChange": "+0.59%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Dec 15, 2026 11:47 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$424.50",
+    "askPrice": "$425.00",
+    "bidSize": "3",
+    "askSize": "2",
+    "volume": "60,223.958976",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$424.98",
+    "netChange": "+2.70",
+    "percentageChange": "+0.64%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Closed at Dec 15, 2026 4:00 PM ET",
+    "isRealTime": true,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   },
+   "marketStatus": "Global Trading Session",
+   "assetClass": "STOCKS",
+   "keyStats": {
+    "fiftyTwoWeekHighLow": {
+     "label": "52 Week Range:",
+     "value": "349.20 - 559.15"
+    },
+    "dayrange": {
+     "label": "High/Low:",
+     "value": "419.64 - 425.47"
+    }
+   },
+   "notifications": [],
+   "gtEnabled": true
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Technology"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Computer Software: Prepackaged Software"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$630.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$425.62/$419.64"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "64,809.639709"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$422.28"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$559.15/$349.2"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "3,156,330,963,995"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "$3.92"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "Nov 19, 2026"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "Dec 10, 2026"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "0.92%"
+   }
+  },
+  "tencent": {
+   "price": 422.28,
+   "prev_close": 428.19,
+   "open": 434.05,
+   "high": 436.3,
+   "low": 421.42,
+   "volume": 31120701.0,
+   "time": "2026-12-15 16:00:01"
+  }
+ },
+ "AAPL": {
+  "info": {
+   "symbol": "AAPL",
+   "companyName": "Apple Inc. Common Stock",
+   "stockType": "Common Stock",
+   "exchange": "NASDAQ-GS",
+   "isNasdaqListed": true,
+   "isNasdaq100": true,
+   "isHeld": false,
+   "primaryData": {
+    "lastSalePrice": "$329.18",
+    "netChange": "+1.50",
+    "percentageChange": "+0.46%",
+    "deltaIndicator": "up",
+    "lastTradeTimestamp": "Dec 15, 2026 11:47 PM ET",
+    "isRealTime": true,
+    "bidPrice": "$329.08",
+    "askPrice": "$329.22",
+    "bidSize": "9",
+    "askSize": "7",
+    "volume": "63,851.104158",
+    "currency": null
+   },
+   "secondaryData": {
+    "lastSalePrice": "$327.63",
+    "netChange": "-5.04",
+    "percentageChange": "-1.52%",
+    "deltaIndicator": "down",
+    "lastTradeTimestamp": "Closed at Dec 15, 2026 4:00 PM ET",
+    "isRealTime": false,
+    "bidPrice": "",
+    "askPrice": "",
+    "bidSize": "",
+    "askSize": "",
+    "volume": "",
+    "currency": null
+   },
+   "marketStatus": "Global Trading Session",
+   "assetClass": "STOCKS",
+   "keyStats": {
+    "fiftyTwoWeekHighLow": {
+     "label": "52 Week Range:",
+     "value": "243.42 - 360.83"
+    },
+    "dayrange": {
+     "label": "High/Low:",
+     "value": "326.22 - 329.74"
+    }
+   },
+   "notifications": [
+    {
+     "headline": "HIGH TECHNICAL ATTRIBUTE",
+     "eventTypes": [
+      {
+       "message": "AAPL has a High Technical Rating by Nasdaq Dorsey Wright. Discover why technical analysis matters",
+       "eventName": "High Technical Attribute",
+       "url": {
+        "label": "Discover why technical analysis matters",
+        "value": "https://www.nasdaq.com/solutions/nasdaq-dorsey-wright/technical-analysis"
+       },
+       "id": "tech_attribute"
+      }
+     ]
+    }
+   ],
+   "gtEnabled": true
+  },
+  "summary": {
+   "Exchange": {
+    "label": "Exchange",
+    "value": "NASDAQ-GS"
+   },
+   "Sector": {
+    "label": "Sector",
+    "value": "Technology"
+   },
+   "Industry": {
+    "label": "Industry",
+    "value": "Computer Manufacturing"
+   },
+   "OneYrTarget": {
+    "label": "1 Year Target",
+    "value": "$360.00"
+   },
+   "TodayHighLow": {
+    "label": "Today's High/Low",
+    "value": "$329.74/$326.22"
+   },
+   "ShareVolume": {
+    "label": "Share Volume",
+    "value": "82,549.655457"
+   },
+   "PreviousClose": {
+    "label": "Previous Close",
+    "value": "$327.68"
+   },
+   "FiftTwoWeekHighLow": {
+    "label": "52 Week High/Low",
+    "value": "$360.83/$243.42"
+   },
+   "MarketCap": {
+    "label": "Market Cap",
+    "value": "4,779,576,531,072"
+   },
+   "AnnualizedDividend": {
+    "label": "Annualized Dividend",
+    "value": "$1.08"
+   },
+   "ExDividendDate": {
+    "label": "Ex Dividend Date",
+    "value": "Nov 12, 2026"
+   },
+   "DividendPaymentDate": {
+    "label": "Dividend Pay Date",
+    "value": "Nov 16, 2026"
+   },
+   "Yield": {
+    "label": "Current Yield",
+    "value": "0.32%"
+   }
+  },
+  "tencent": {
+   "price": 327.68,
+   "prev_close": 332.67,
+   "open": 332.21,
+   "high": 333.38,
+   "low": 327.63,
+   "volume": 39990611.0,
+   "time": "2026-12-15 16:00:01"
+  }
+ }
+}
