@@ -73,7 +73,7 @@ export default function Settings({ onClose }) {
           <button className="m-btn ghost" onClick={desktop}>{t('切换到电脑版')}</button>
           <div className="m-card">
             <b style={{ fontSize: 14 }}>{t('免责声明')}</b>
-            <p className="m-muted" style={{ fontSize: 12.5, margin: '6px 0 0' }}>{t('本应用仅供学习和教育目的，不构成任何投资建议。股市有风险，投资需谨慎。行情数据可能存在延迟。AI 老师内容由 AI 生成，仅供参考。')}</p>
+            <p className="m-muted" style={{ fontSize: 12.5, margin: '6px 0 0' }}>{t('本应用仅供学习和教育目的，不构成投资、财务、税务或法律建议，也不是买卖任何证券的推荐。开发者不是持牌投资顾问，可能持有 App 中出现的股票。评分、信号和区间都是程序按公开数据算出来的，对所有人都一样，没有考虑你的个人情况。行情数据可能有延迟或错误。AI 内容由 AI 生成，可能出错。投资有风险，可能亏掉本金。')}</p>
           </div>
           <button className="m-btn" onClick={onClose}>{t('关闭')}</button>
         </div>
