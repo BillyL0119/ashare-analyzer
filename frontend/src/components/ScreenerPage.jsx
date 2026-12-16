@@ -19,7 +19,7 @@ const L = {
     results: (a, b, n) => `第 ${a}–${b} 条，共 ${n.toLocaleString()} 家`, none: '没有符合条件的公司，试试放宽条件',
     colSymbol: '代码', colName: '公司', colSector: '板块', colCap: '市值', colPrice: '股价', colChange: '涨跌', colVolume: '成交量', colPe: '市盈率', colHigh: '距高点',
     prev: '上一页', next: '下一页', loading: '正在加载…', error: '暂时无法加载选股数据',
-    note: '数据：Nasdaq（公司列表、细分行业、市值）· GICS（板块）· 腾讯（价格、市盈率、52 周区间）。市值按整家公司计算：有两类上市股票的公司（如 GOOGL 和 GOOG）两行都显示整家公司的市值。价格每 10 分钟更新，可能有延迟，仅供学习。',
+    note: '数据：Nasdaq（公司列表、细分行业、市值）· GICS（板块）· 腾讯（价格、市盈率、52 周区间）。市值按整家公司计算：有两类上市股票的公司（如 GOOGL 和 GOOG）两行都显示整家公司的市值；只有一类上市股票、Nasdaq 的市值又明显高于腾讯的公司，显示腾讯的市值。价格每 10 分钟更新，可能有延迟，仅供学习。',
     peNote: '市盈率为空的公司（亏损或无数据）不参与市盈率筛选',
   },
   en: {
@@ -33,7 +33,7 @@ const L = {
     results: (a, b, n) => `${a}–${b} of ${n.toLocaleString()}`, none: 'No companies match. Try loosening the filters.',
     colSymbol: 'Symbol', colName: 'Company', colSector: 'Sector', colCap: 'Market cap', colPrice: 'Price', colChange: 'Change', colVolume: 'Volume', colPe: 'P/E', colHigh: 'From high',
     prev: 'Previous', next: 'Next', loading: 'Loading…', error: 'The screener is unavailable right now',
-    note: 'Data: Nasdaq (company list, industries, market caps) · GICS (sectors) · Tencent (prices, P/E, 52-week range). Market cap is the whole company\'s: a company with two listed share classes (GOOGL and GOOG) shows it on both rows. Prices refresh every 10 minutes and may be delayed. For learning only.',
+    note: 'Data: Nasdaq (company list, industries, market caps) · GICS (sectors) · Tencent (prices, P/E, 52-week range). Market cap is the whole company\'s: a company with two listed share classes (GOOGL and GOOG) shows it on both rows. A company with one listed class whose Nasdaq figure is well above Tencent\'s shows Tencent\'s. Prices refresh every 10 minutes and may be delayed. For learning only.',
     peNote: 'Companies without a P/E (losses or no data) are left out of P/E filters',
   },
 }
@@ -42,20 +42,23 @@ L.ja = { ...L.en, eyebrow: 'スクリーナー', title: '米国株スクリー�
   industry: '業種', anyIndustry: '全業種', cap: '時価総額', pe: 'PER', price: '株価 ($)', change: '前日比 (%)', min: '最小', max: '最大', volume: '最低出来高', any: '指定なし',
   fromHigh: '52週高値からの距離', within: (n) => `${n}% 以内`, usOnly: '米国企業のみ', reset: '条件をクリア', none: '該当する企業がありません',
   colSymbol: 'コード', colName: '企業', colSector: 'セクター', colCap: '時価総額', colPrice: '株価', colChange: '前日比', colVolume: '出来高', colPe: 'PER', colHigh: '高値から',
-  prev: '前へ', next: '次へ', loading: '読み込み中…' }
+  prev: '前へ', next: '次へ', loading: '読み込み中…',
+  note: 'データ：Nasdaq（企業リスト、業種、時価総額）・GICS（セクター）・Tencent（株価、PER、52週レンジ）。時価総額は会社全体の値です。上場している株式クラスが2つある会社（GOOGL と GOOG）は、どちらの行にも会社全体の値を表示します。上場クラスが1つで、Nasdaq の値が Tencent の値を大きく上回る会社は Tencent の値を表示します。株価は10分ごとに更新され、遅れることがあります。学習用です。' }
 L.ko = { ...L.en, eyebrow: '스크리너', title: '미국 주식 스크리너', presets: '빠른 검색', all: '전체', biggest: '시가총액 상위', gainers: '오늘의 상승', losers: '오늘의 하락',
   active: '거래 활발', nearHigh: '52주 고점 근접', value: '저평가 대형주', newly: '신규 상장', filters: '조건', search: '티커 또는 기업명', sector: '섹터', anySector: '전체 섹터',
   industry: '업종', anyIndustry: '전체 업종', cap: '시가총액', pe: 'P/E', price: '주가 ($)', change: '등락률 (%)', min: '최소', max: '최대', volume: '최소 거래량', any: '제한 없음',
   fromHigh: '52주 고점 대비', within: (n) => `${n}% 이내`, usOnly: '미국 기업만', reset: '조건 초기화', none: '조건에 맞는 기업이 없습니다',
   colSymbol: '티커', colName: '기업', colSector: '섹터', colCap: '시가총액', colPrice: '주가', colChange: '등락', colVolume: '거래량', colPe: 'P/E', colHigh: '고점 대비',
-  prev: '이전', next: '다음', loading: '불러오는 중…' }
+  prev: '이전', next: '다음', loading: '불러오는 중…',
+  note: '데이터: Nasdaq(기업 목록, 업종, 시가총액) · GICS(섹터) · Tencent(주가, P/E, 52주 범위). 시가총액은 회사 전체 기준입니다. 상장된 주식 종류가 두 가지인 회사(GOOGL과 GOOG)는 두 행 모두 회사 전체 값을 보여 줍니다. 상장 주식이 한 종류이고 Nasdaq 값이 Tencent 값보다 크게 높은 회사는 Tencent 값을 보여 줍니다. 주가는 10분마다 갱신되며 지연될 수 있습니다. 학습용입니다.' }
 L.fr = { ...L.en, eyebrow: 'Filtre', title: 'Filtre d\'actions US', presets: 'Filtres rapides', all: 'Tout', biggest: 'Plus grandes sociétés', gainers: 'Plus fortes hausses', losers: 'Plus fortes baisses',
   active: 'Plus actives', nearHigh: 'Proches du plus haut 52 sem.', value: 'Grandes valeurs peu chères', newly: 'Nouvelles cotations', filters: 'Filtres', search: 'Symbole ou société',
   sector: 'Secteur', anySector: 'Tous les secteurs', industry: 'Industrie', anyIndustry: 'Toutes les industries', cap: 'Capitalisation', pe: 'PER', price: 'Cours ($)',
   change: 'Variation (%)', min: 'Min', max: 'Max', volume: 'Volume minimum', any: 'Indifférent', fromHigh: 'Écart au plus haut 52 sem.', within: (n) => `À ${n}% près`,
   usOnly: 'Sociétés américaines uniquement', reset: 'Effacer les filtres', none: 'Aucune société ne correspond',
   colSymbol: 'Symbole', colName: 'Société', colSector: 'Secteur', colCap: 'Capitalisation', colPrice: 'Cours', colChange: 'Var.', colVolume: 'Volume', colPe: 'PER', colHigh: 'Vs plus haut',
-  prev: 'Précédent', next: 'Suivant', loading: 'Chargement…' }
+  prev: 'Précédent', next: 'Suivant', loading: 'Chargement…',
+  note: 'Données : Nasdaq (liste des sociétés, industries, capitalisations) · GICS (secteurs) · Tencent (cours, PER, plage 52 semaines). La capitalisation est celle de toute la société : une société dont deux catégories d\'actions sont cotées (GOOGL et GOOG) l\'affiche sur les deux lignes. Une société dont une seule catégorie est cotée et dont le chiffre Nasdaq dépasse nettement celui de Tencent affiche celui de Tencent. Les cours sont actualisés toutes les 10 minutes et peuvent être différés. À but pédagogique.' }
 
 const PAGE = 50
 const EMPTY = { q: '', sector: '', industry: '', cap: [], pe_min: '', pe_max: '', price_min: '', price_max: '', change_min: '', change_max: '', volume_min: '', near_high: '', us_only: false, ipo_since: '' }

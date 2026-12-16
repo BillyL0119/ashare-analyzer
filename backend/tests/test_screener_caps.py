@@ -98,6 +98,80 @@ def test_every_class_carries_the_whole_company_as_on_the_quote_pages(loaded):
     assert [r["symbol"] for r in ranked["rows"][:3]] == ["AAPL", "GOOGL", "GOOG"]
 
 
+def test_list_cap_checks_nasdaqs_figure_against_tencents():
+    """Nasdaq's figure (moved to the live price) against Tencent's whole-company one, as both gave them on 2026-12-16
+    at about 13:17 New York time: Nasdaq's cap, the price it was worked out at, the live price, Tencent's cap."""
+    lc = screener.list_cap
+    # Nasdaq counts shares the listing does not have: Tencent's figure, the listed shares at the price
+    assert lc(173_058_771_260, 68.14, 67.86, 84_832_492_000) == 84_832_492_000       # WMB: 2,540M shares for 1,250M
+    assert lc(41_653_941_128, 220.86, 221.12, 16_017_622_000) == 16_017_622_000      # TKO: the units beside Class A
+    assert lc(39_572_758_671, 14.765, 14.49, 31_913_206_000) == 31_913_206_000       # PG&E: 21.7% above
+    assert lc(12_469_114_101, 51.5199, 51.07, 1_509_081_000) == 1_509_081_000        # a fund: 8.2 times
+    # Tencent's agrees (META), Nasdaq's is under CAP_GAP above it (Toyota 11.1%, Accenture 13.6%) or the smaller
+    # (Rio Tinto plc, Brookfield), or Tencent gives none: Nasdaq's, at the live price
+    for cap, at, live, tcap in ((1_681_546_621_048, 657.82, 666.28, 1_703_159_641_000),
+                                (272_448_279_969, 209.03, 203.69, 238_987_379_000),
+                                (152_795_583_992, 227.75, 217.90, 128_718_742_000),
+                                (94_152_652_257, 74.96, 74.20, 120_686_128_000),
+                                (70_912_708_729, 40.30, 40.16, 99_734_028_000),
+                                (94_152_652_257, 74.96, 74.20, None)):
+        assert lc(cap, at, live, tcap) == pytest.approx(cap * live / at), cap
+    assert lc(None, 74.96, 74.20, 120_686_128_000) is None
+    # a company with another listed class keeps the whole company's figure on each, whatever Tencent's says (here
+    # as if it counted GOOGL's 5,868M Class A shares alone)
+    one_class = 5_868_000_000 * 263.47
+    assert lc(3_225_945_600_000, 262.40, 263.47, one_class, other_class=True) == \
+        pytest.approx(3_225_945_600_000 * 263.47 / 262.40)
+    assert lc(3_225_945_600_000, 262.40, 263.47, one_class) == one_class
+
+
+# Nasdaq's list rows of two companies with one listed class on 2026-12-16
+WMB_ROW = {"symbol": "WMB", "name": "Williams Companies Inc. (The) Common Stock", "lastsale": "$68.14", "pctchange": "-0.4%",
+           "volume": "5839210", "marketCap": "173058771260.00", "sector": "Utilities", "industry": "Natural Gas Distribution",
+           "country": "United States", "ipoyear": ""}
+RIO_ROW = {"symbol": "RIO", "name": "Rio Tinto Plc Common Stock", "lastsale": "$74.96", "pctchange": "-1.0%",
+           "volume": "2830154", "marketCap": "94152652257.00", "sector": "Basic Materials", "industry": "Metal Mining",
+           "country": "United Kingdom", "ipoyear": ""}
+
+
+def test_the_lists_take_tencents_figure_where_nasdaq_counts_shares_the_listing_does_not_have(monkeypatch):
+    """WMB was 84th in the screener and a large tile on the heat map at Nasdaq's $172B, twice its 1,250M shares at
+    the price; Tencent's $84.8B puts it 187th. Alphabet keeps the whole company on both rows, as GOOG is listed."""
+    monkeypatch.setattr(screener.requests, "get", lambda *a, **kw: _Answer({"data": {"rows": NASDAQ_ROWS + [WMB_ROW, RIO_ROW]}}),
+                        raising=False)
+    monkeypatch.setattr(screener, "_full_names", {})
+    rows = screener._fetch_universe()
+    live = {**LIVE, "WMB": 67.86, "RIO": 74.20}
+    tcap = {"WMB": 84_832_492_000, "RIO": 120_686_128_000, "AAPL": 14_532_182_000 * 327.68,
+            "GOOGL": 5_868_000_000 * 262.57}                     # as if Tencent counted Class A alone
+    enrich = {s: {"price": p, "change_pct": -0.5, "volume": 1000.0, "pe": 20.0, "high52": p * 1.2, "low52": p * 0.8,
+                  "tcap": tcap.get(s)} for s, p in live.items()}
+    now = time.time()
+    monkeypatch.setattr(screener, "_state", {"rows": rows, "ts": now, "enrich": enrich, "enrich_ts": now})
+    monkeypatch.setattr(screener, "_enrich_ttl", lambda: 1e18)
+    got = {r["symbol"]: r for r in screener._universe()}
+    assert got["WMB"]["market_cap"] == 84_832_492_000
+    assert got["RIO"]["market_cap"] == pytest.approx(94_152_652_257 * 74.20 / 74.96)    # Nasdaq's, the smaller one
+    assert got["GOOGL"]["market_cap"] == pytest.approx(3.228e12, rel=1e-3)
+    assert got["AAPL"]["market_cap"] == pytest.approx(4.7618e12, rel=1e-3)
+    tiles = {t["symbol"]: t for g in heatmap._us(20)["sectors"] for t in g["stocks"]}
+    assert tiles["WMB"]["market_cap"] == 84_832_492_000 and "GOOGL" in tiles
+    # the Statistics tab asks the same list which companies have another listed class
+    assert screener.other_classes("GOOGL") == ["GOOG"] and screener.other_classes("BRK.B") == ["BRK.A"]
+    assert screener.other_classes("WMB") == [] and screener.other_classes("ZZZZ") == []
+
+
+def test_other_classes_never_downloads(monkeypatch):
+    monkeypatch.setattr(screener, "_state", {"rows": [], "ts": 0.0, "enrich": {}, "enrich_ts": 0.0})
+    monkeypatch.setattr(screener.requests, "get", lambda *a, **kw: pytest.fail("downloaded"), raising=False)
+    assert screener.other_classes("GOOGL") is None                      # not known yet, rather than "none"
+
+
+def test_the_statistics_tab_confirms_counts_with_the_lists_gap():
+    from routers import quote_stats
+    assert quote_stats.CONFIRM_GAP == screener.CAP_GAP
+
+
 def test_names_are_the_companies(loaded):
     rows = {r["symbol"]: r for r in screener._universe()}
     assert rows["GOOG"]["name"] == rows["GOOGL"]["name"] == "Alphabet Inc"          # the lists drop the closing period

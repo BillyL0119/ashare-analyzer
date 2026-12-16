@@ -12,8 +12,9 @@ range. Rebuilt in a background thread every 10 min while the US market is open, 
 Market cap is the whole company's, the figure the quote pages show: Nasdaq's (every share class
 at this listing's price), moved to the live price (company_cap). Until 2026-12 the lists took
 Tencent's free-float figure, so Alphabet's GOOG showed $2.84T and BRK.B $689B against $3.18T and
-$1.22T on their quote pages; Tencent's whole-company figure still counts some companies' shares
-differently (BRK.B $1.18T), so the lists keep to Nasdaq's.
+$1.22T on their quote pages. Nasdaq's figure is checked against Tencent's whole-company one
+(list_cap): a company with one listed class whose Nasdaq figure is well above Tencent's shows
+Tencent's, its listed shares at the price (WMB: Nasdaq said $172B, twice its 1,250M shares).
 
 Filters, sorting and paging run in memory, so a query costs a few ms.
 """
@@ -30,7 +31,7 @@ from typing import Optional
 import requests
 from fastapi import APIRouter, Query
 
-from services.company_names import tidy, without_period
+from services.company_names import name_words, same_company, tidy, without_period
 
 router = APIRouter()
 logger = logging.getLogger("screener")
@@ -67,6 +68,36 @@ def company_cap(nasdaq_cap, nasdaq_price, live_price):
     if nasdaq_cap and nasdaq_price and live_price and 0.5 <= live_price / nasdaq_price <= 2:
         return nasdaq_cap * live_price / nasdaq_price
     return nasdaq_cap
+
+
+# How far above Tencent's whole-company figure Nasdaq's may be before a company with one listed class shows Tencent's
+# (list_cap). Measured on 2026-12-16 over the 1,000 largest listings, 977 of them with one listed class and both
+# figures: 910 within 3%; 14 with Nasdaq's lower; 27 with Nasdaq's 3% to 13.6% above, where Tencent counts a few
+# percent fewer of the listed shares (Eli Lilly, SAP, most of the ADRs), Nasdaq a few more (Diageo 9.3%, Sandisk
+# 12.5%, Accenture 13.6%), or both count unlisted classes (Tradeweb 11.0%); none from there to 20%; 26 from 21% (XP)
+# to 8.2 times (Central Securities, a fund), where Nasdaq counts shares the listing does not trade or is plainly
+# wrong. In 21 of those 26 Tencent's count is Nasdaq's own count of the listed shares, within 4.2%.
+CAP_GAP = 0.15
+
+
+def list_cap(nasdaq_cap, nasdaq_price, live_price, tencent_cap, other_class=False):
+    """The market cap the lists show: Nasdaq's figure at the live price (company_cap), unless the company has one
+    listed share class and that figure is more than CAP_GAP above Tencent's whole-company one (its quote's field 45,
+    at the live price); then Tencent's, the listed shares at the price.
+
+    Nasdaq's figure then counts more shares than the listing has: WMB's $173.1B on 2026-12-16 was twice its 1,250M
+    shares at $68 (Nasdaq's own count of them, and Tencent's: $84.8B), which put it 84th in the screener instead of
+    187th. Ferrari's counts its special voting shares, which carry no economic rights; Carvana's, TKO's and Ares
+    Management's count the operating company's units that founders or a parent hold beside an unlisted voting class.
+    In each of them Nasdaq's own count of the listed shares is Tencent's.
+    Nasdaq's figure stands when Tencent's agrees with it (META: both count the unlisted Class B), when it is the
+    smaller one (Rio Tinto plc's leaves out Rio Tinto Limited, which Tencent's takes in), when Tencent gives none,
+    and on every class of a company with another listed class (`other_class`: GOOGL and GOOG, BRK.B and BRK.A), the
+    whole company's, as on the quote pages."""
+    cap = company_cap(nasdaq_cap, nasdaq_price, live_price)
+    if other_class or not cap or not tencent_cap or cap <= tencent_cap * (1 + CAP_GAP):
+        return cap
+    return tencent_cap
 
 
 _GICS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "us_gics_sectors.json")
@@ -169,8 +200,41 @@ def _enrich(rows: list[dict]) -> dict:
                 pe = q.get("pe")
                 out[s] = {"price": q.get("price"), "change_pct": q.get("pct"), "volume": q.get("volume"),
                           "pe": pe if pe and 0 < pe < 2000 else None,
-                          "high52": q.get("high52"), "low52": q.get("low52")}
+                          "high52": q.get("high52"), "low52": q.get("low52"),
+                          "tcap": q.get("market_cap")}            # Tencent's whole-company cap: list_cap checks with it
     return out
+
+
+_classes: list = [(None, {})]        # (the list the map was worked out for, the map), replaced in one step
+
+
+def _class_map(rows: list) -> dict:
+    """symbol -> the other listed share classes of its company among `rows` (services/company_names.same_company:
+    GOOG for GOOGL, BRK.A for BRK.B, FOX for FOXA), worked out once per list (about 10 ms for 5,300 listings)."""
+    done, found = _classes[0]
+    if done is rows:
+        return found
+    by_word: dict = {}
+    for r in rows:
+        by_word.setdefault((name_words(r.get("name")) or [""])[0], []).append(r)
+    found = {}
+    for group in by_word.values():
+        for i, a in enumerate(group):
+            for b in group[i + 1:]:
+                if same_company(a, b):
+                    found.setdefault(a["symbol"], []).append(b["symbol"])
+                    found.setdefault(b["symbol"], []).append(a["symbol"])
+    _classes[0] = (rows, found)
+    return found
+
+
+def other_classes(symbol: str):
+    """The other listed share classes of the company (["GOOG"] for GOOGL), [] when it has none in the list, None before
+    the list has loaded. Never starts a download."""
+    rows = _state["rows"]
+    if not rows:
+        return None
+    return list(_class_map(rows).get(symbol, ()))
 
 
 def _run_enrich(rows):
@@ -200,8 +264,10 @@ def _universe() -> list[dict]:
         _enrich_running.set()
         threading.Thread(target=_run_enrich, args=(list(_state["rows"]),), daemon=True, name="screener-enrich").start()
     enrich = _state["enrich"]
+    rows = _state["rows"]
+    classes = _class_map(rows) if rows else {}
     merged = []
-    for r in _state["rows"]:
+    for r in rows:
         e = enrich.get(r["symbol"]) or {}
         price = e.get("price") or r["price"]
         hi = e.get("high52")
@@ -210,7 +276,7 @@ def _universe() -> list[dict]:
             "price": price,
             "change_pct": e["change_pct"] if e.get("change_pct") is not None else r["change_pct"],
             "volume": e.get("volume") or r["volume"],
-            "market_cap": company_cap(r["market_cap"], r["price"], e.get("price")),
+            "market_cap": list_cap(r["market_cap"], r["price"], e.get("price"), e.get("tcap"), r["symbol"] in classes),
             "pe": e.get("pe"),
             "high52": hi,
             "low52": e.get("low52"),
@@ -318,5 +384,6 @@ def screen(
         "universe": len(rows),
         "enriched": len(_state["enrich"]),
         "updated": datetime.utcfromtimestamp(_state["ts"]).strftime("%Y-%m-%dT%H:%M:%SZ") if _state["ts"] else None,
-        "source": "Nasdaq (company list, industries, market caps) · GICS (sectors) · Tencent (prices, P/E, 52-week range)",
+        "source": "Nasdaq (company list, industries, market caps) · GICS (sectors) · Tencent (prices, P/E, 52-week range; "
+                  "the market cap where Nasdaq's is well above Tencent's)",
     }
