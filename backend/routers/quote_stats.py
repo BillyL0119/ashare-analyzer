@@ -205,11 +205,44 @@ def _split_range(v):
     return None, None
 
 
+# A count further than this from the market cap's own share count belongs to one class of several. Measured on
+# 2026-12-16 against the price the market cap was worked out at: companies with one class, or a very small second
+# one, 0.0% to 2.9% (20 tickers, BABA the largest); companies with more classes 4.0% (V), 4.3% (PLTR), 6.3% (SHOP),
+# 9.9% (NET), 11.9% (UPS), 13.4% (META), 36% (BRK.B), 52% (GOOGL). V and PLTR keep their own count (4% apart).
+CLASS_GAP = 0.05
+
+
+def company_shares(listed, mc, prices):
+    """The share count per-share figures are divided by: every class of the company, as many shares of this class
+    as the market cap buys. Nasdaq's count (`listed`, from the institutional-holdings report) covers only the
+    listed class: GOOGL 5.87B shares at 262.40 against a market cap of 3,226B, i.e. 12.29B shares of every class;
+    BRK.B 1.40B against 2.21B. Dividing the whole company's revenue, cash or equity by one class doubled GOOGL's
+    book value per share.
+
+    `prices` are the prices Nasdaq's market cap may have been worked out at, the likeliest first; the company's
+    count is worked out at that one. It follows the latest trade overnight, a few minutes behind (AAPL at 03:30 on
+    2026-12-16: 4,781B = 14.532B shares x 329.00 against a trade of 329.09 and a close of 327.68), but stays at the
+    "Closed at" price after hours (17:36 on 12-15: 4,761,178,788,660 = 14,532,182,000 x 327.63, BRK.B's likewise).
+    A company keeps Nasdaq's count when that count is within CLASS_GAP of the market cap at any of them: measured
+    at one price only, a one-class company would pass for a multi-class one after a large move outside the session.
+    Without a market cap or a price, Nasdaq's count."""
+    prices = [p for p in prices if p]
+    if not mc or not prices:
+        return listed
+    if listed and any(abs(listed * p / mc - 1) <= CLASS_GAP for p in prices):
+        return listed
+    return mc / prices[0]
+
+
 # ── Compute (pure) ────────────────────────────────────────────────────────────
 
-def compute(ctx, price, summ, today=None):
+def compute(ctx, price, summ, today=None, mc_prices=(), session=None):
     """Ingredients (`_gather`), live price and Nasdaq summaryData -> {key: (value, extra)} per row key.
-    `extra` is a dict of additional row fields (the short-interest settlement date)."""
+    `extra` is a dict of additional row fields (the short-interest settlement date). `mc_prices` are the prices
+    Nasdaq's market cap may be worked out at, the likeliest first (company_shares; the price shown is tried last);
+    `session` is Tencent's bar of the session the price belongs to (quote_summary.week52_range). Without them the
+    price stands in and the 52-week range is Nasdaq's."""
+    from routers.quote_summary import week52_range      # the same 52-week range as the Summary tab
     today = today or datetime.now(nq.ET).date()
     q = ctx.get("quarterly")
     out = {}
@@ -218,8 +251,10 @@ def compute(ctx, price, summ, today=None):
         out[key] = (v, extra)
 
     mc = nq.num(nq.val(summ, "MarketCap"))
-    hi, lo = _split_range(nq.val(summ, "FiftTwoWeekHighLow"))
-    shares = ctx.get("shares_outstanding") or (mc / price if mc and price else None)
+    hi, lo = week52_range(*_split_range(nq.val(summ, "FiftTwoWeekHighLow")), session)
+    prices = [p for p in (*(mc_prices or ()), price) if p]
+    shares = ctx.get("shares_outstanding") or (mc / prices[0] if mc and prices else None)
+    per_share = company_shares(ctx.get("shares_outstanding"), mc, prices)     # revenue, cash and equity per share
 
     # statement ingredients (dollars)
     revenue = _ttm(q, "inc", "Total Revenue")
@@ -273,7 +308,7 @@ def compute(ctx, price, summ, today=None):
     rev_new, rev_old = _yoy(ctx.get("qres") or [], "revenue")
     eps_new, eps_old = _yoy(ctx.get("qres") or [], "eps")
     put("revenue_ttm", round(revenue) if revenue is not None else None)
-    put("revenue_per_share_ttm", _div(revenue, shares))
+    put("revenue_per_share_ttm", _div(revenue, per_share))
     put("quarterly_revenue_growth_yoy", nq.pct_change(rev_new, rev_old) if rev_old and rev_old > 0 else None)
     put("gross_profit_ttm", round(gross) if gross is not None else None)
     put("ebitda_ttm", round(ebitda) if ebitda is not None else None)
@@ -284,12 +319,12 @@ def compute(ctx, price, summ, today=None):
     # balance sheet
     qr = (q["ratios"].get("Quick Ratio") if q else None) or [None]
     put("total_cash_mrq", round(cash) if cash is not None else None)
-    put("cash_per_share_mrq", _div(cash, shares))
+    put("cash_per_share_mrq", _div(cash, per_share))
     put("total_debt_mrq", round(debt) if debt is not None else None)
     put("debt_equity_mrq", _pct(debt, pos_equity))
     put("current_ratio_mrq", _div(cur_a, cur_l))
     put("quick_ratio_mrq", round(qr[0] / 100, 2) if qr[0] is not None else None)     # Nasdaq prints it as a percent
-    put("book_value_per_share_mrq", _div(equity, shares))
+    put("book_value_per_share_mrq", _div(equity, per_share))
 
     # cash flow
     put("operating_cash_flow_ttm", round(ocf) if ocf is not None else None)
@@ -335,8 +370,8 @@ def compute(ctx, price, summ, today=None):
     return out
 
 
-def build_payload(sym, ctx, price, summ, now=None, today=None):
-    vals = compute(ctx, price, summ, today)
+def build_payload(sym, ctx, price, summ, now=None, today=None, mc_prices=(), session=None):
+    vals = compute(ctx, price, summ, today, mc_prices=mc_prices, session=session)
     groups = []
     for gkey, keys in GROUPS:
         rows = []
@@ -430,10 +465,20 @@ def _context(sym, ac):
     return nq.cached(f"stats_ctx_{sym}", 3600, build) or held.get("c") or _gather(sym, ac)
 
 
-def _live_price(sym):
-    i = nq.info(sym) or {}
-    reg, _ = nq.regular_and_extended(i)        # the close after hours, as on the Summary tab
-    return nq.num(reg.get("lastSalePrice"))
+def _live_figures(sym):
+    """(price, market-cap prices, session bar): the close the Summary tab's header shows (the official one after the
+    bell); Nasdaq's "Closed at" price and its latest trade as they came, the prices its market cap is worked out at,
+    the one for the session first (company_shares); Tencent's bar of the session that price belongs to (None if it
+    is of another day)."""
+    from routers import quote_summary as qsum
+    info = nq.info(sym) or {}
+    tq = qsum._tencent_quote(sym)
+    shown = qsum.shown_quote(info, tq)
+    bar = qsum.session_bar(tq)
+    latest = nq.num((info.get("primaryData") or {}).get("lastSalePrice"))
+    closed_at = nq.num((info.get("secondaryData") or {}).get("lastSalePrice"))
+    prices = (closed_at, latest) if shown["status"] == "post" else (latest, closed_at)
+    return shown["price"], prices, bar if bar and bar.get("date") == shown["day"] else None
 
 
 @router.get("/{symbol}/stats")
@@ -445,6 +490,6 @@ def stats(symbol: str):
     if not ac:
         raise HTTPException(status_code=404, detail=f"Unknown symbol {sym}")
     ctx = _context(sym, ac)
-    price = _live_price(sym)
+    price, mc_prices, bar = _live_figures(sym)
     summ = nq.summary(sym) or {}
-    return build_payload(sym, ctx, price, summ)
+    return build_payload(sym, ctx, price, summ, mc_prices=mc_prices, session=bar)

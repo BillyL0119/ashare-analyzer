@@ -66,6 +66,17 @@ const VOCAB = {
   },
 }
 
+// The per-share rows divide by the shares of every class (routers/quote_stats.company_shares): Nasdaq's count is
+// one listed class's (GOOGL's Class A), while revenue, cash and equity are the whole company's.
+const ALL_SHARES = {
+  en: 'shares of every class (market cap ÷ price when the company has more than one)',
+  zh: '各类股份的合计股数（公司有多类股份时为 市值 ÷ 股价）',
+  ja: '全種類の株式数（複数の種類株がある会社は 時価総額 ÷ 株価）',
+  ko: '모든 종류의 주식 수(여러 종류의 주식이 있는 회사는 시가총액 ÷ 주가)',
+  fr: "actions de toutes catégories (capitalisation ÷ cours si l'entreprise en a plusieurs)",
+}
+for (const l of LANGS) VOCAB[l].allshares = ALL_SHARES[l]
+
 const fill = (t, lang) => t.replace(/\{(\w+)\}/g, (_, k) => VOCAB[lang][k] ?? VOCAB.en[k])
 
 // key: { f: template | { lang: text } | null, en, zh, ja, ko, fr }
@@ -314,7 +325,7 @@ const ENTRIES = {
     fr: "Tout l'argent gagné en vendant des produits ou services sur les quatre derniers trimestres, avant tout coût. On parle aussi de ventes ou de « top line ».",
   },
   revenue_per_share_ttm: {
-    f: '{rev} ÷ {shares}',
+    f: '{rev} ÷ {allshares}',
     en: 'Yearly sales divided by the number of shares: the sales "behind" one share.',
     zh: '年销售额除以股数：每一股“背后”对应的销售额。',
     ja: '年間売上を株式数で割った値。1株の「裏付け」となっている売上。',
@@ -380,7 +391,7 @@ const ENTRIES = {
     fr: "La trésorerie en banque plus les placements convertibles en cash en un an, à la fin du dernier trimestre.",
   },
   cash_per_share_mrq: {
-    f: '{cash} ÷ {shares}',
+    f: '{cash} ÷ {allshares}',
     en: 'Cash and short-term investments for each share. Compare it with the share price to see how much of the price is cash.',
     zh: '每股对应的现金和短期投资。与股价对比，可以看出股价中有多大部分是现金。',
     ja: '1株当たりの現金・短期投資。株価と比べると、株価のうちどれだけが現金かが分かる。',
@@ -420,7 +431,7 @@ const ENTRIES = {
     fr: "Une version plus stricte du ratio de liquidité courante, qui exclut les stocks car ils peuvent se vendre lentement. Chiffre de Nasdaq.",
   },
   book_value_per_share_mrq: {
-    f: '{equity} ÷ {shares}',
+    f: '{equity} ÷ {allshares}',
     en: 'What each share would get if the company sold everything at its accounting value and paid all debts. Compare it with the share price.',
     zh: '如果公司按账面价值卖掉所有资产并还清债务，每股能分到多少。可与股价对比。',
     ja: '会社が帳簿価値ですべてを売り、借金を全部返した場合に1株が受け取る額。株価と比べて見る。',

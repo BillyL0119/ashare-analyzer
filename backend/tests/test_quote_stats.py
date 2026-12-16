@@ -214,6 +214,80 @@ def test_a_missing_quarter_blanks_the_ttm_rows(ctx):
     assert by["current_ratio_mrq"]["value"] is not None            # balance-sheet rows only need the latest quarter
 
 
+def test_per_share_figures_count_every_share_class(ctx):
+    """GOOGL and BRK.B on 2026-12-15: Nasdaq's share count is one class's, the market cap and the statements are
+    the whole company's, so book value per share came out twice too high."""
+    assert qs.company_shares(5_868_000_000, 3_225_900_000_000, [262.40]) == pytest.approx(12_294_000_000, rel=1e-3)
+    assert qs.company_shares(1_404_000_000, 1_223_000_000_000, [554.33]) == pytest.approx(2_206_000_000, rel=1e-3)
+    assert qs.company_shares(14_532_000_000, 4_761_178_788_660, [327.63]) == 14_532_000_000    # one class: Nasdaq's count
+    assert qs.company_shares(None, 3_225_900_000_000, [None, 262.40]) == pytest.approx(12_294_000_000, rel=1e-3)
+    assert qs.company_shares(5_868_000_000, None, [262.40]) == 5_868_000_000
+    assert qs.company_shares(None, None, [262.40]) is None and qs.company_shares(None, 1e12, [None]) is None
+    # NET on 12-16: a second class of a tenth of the shares (9.9% apart) is counted; V's 4% is not
+    assert qs.company_shares(323_000_000, 359_000_000 * 350.17, [350.17]) == pytest.approx(359_000_000)
+    assert qs.company_shares(1_723_000_000, 1_796_000_000 * 417.06, [417.06]) == 1_723_000_000
+    # one class's count against the whole company's market cap: the per-share rows follow the market cap
+    mc, price = 5_112_857_593_060, 351.91
+    payload = qs.build_payload("AAPL", {**ctx, "shares_outstanding": 7_266_000_000}, price,
+                               fixture("summary")["summaryData"], today=TODAY)
+    by = {r["key"]: r for g in payload["groups"] for r in g["rows"]}
+    assert by["book_value_per_share_mrq"]["value"] == pytest.approx(112_093_000_000 / (mc / price), abs=0.01)
+    assert price / by["book_value_per_share_mrq"]["value"] == pytest.approx(by["price_book_mrq"]["value"], rel=2e-3)
+    assert by["revenue_per_share_ttm"]["value"] == pytest.approx(by["revenue_ttm"]["value"] / (mc / price), abs=0.01)
+    assert price / by["revenue_per_share_ttm"]["value"] == pytest.approx(by["price_sales_ttm"]["value"], rel=2e-3)
+    assert by["cash_per_share_mrq"]["value"] == pytest.approx(56_722_000_000 / (mc / price), abs=0.01)
+    assert by["shares_outstanding"]["value"] == 7_266_000_000            # the listed class's own count, as before
+    # a company with one class keeps Nasdaq's count for every row
+    _, one = rows(ctx)
+    assert one["book_value_per_share_mrq"]["value"] == round(112_093_000_000 / 14_532_000_000, 2)
+    # Nasdaq's market cap is worked out at its latest trade overnight and at its "Closed at" price after hours,
+    # neither of which need be the close shown. A one-class company 15% up after hours keeps its own count when the
+    # market cap is at its latest trade (`mc_prices` first), or at the "Closed at" price (second)
+    jumped = {**fixture("summary")["summaryData"], "MarketCap": {"label": "Market Cap", "value": f"{mc * 1.15:,.0f}"}}
+    for mc_prices in ((price * 1.15, price), (price * 0.99, price * 1.15)):
+        late = qs.build_payload("AAPL", ctx, price, jumped, today=TODAY, mc_prices=mc_prices)
+        late = {r["key"]: r for g in late["groups"] for r in g["rows"]}
+        assert late["book_value_per_share_mrq"]["value"] == one["book_value_per_share_mrq"]["value"], mc_prices
+    assert qs.company_shares(14_532_000_000, mc * 1.15, [price]) == pytest.approx(mc * 1.15 / price)   # the close alone
+    # GOOGL at 03:30 on 2026-12-16: overnight trade 263.38, close 262.57, market cap 3,243.6B; Class A alone 5.868B.
+    # The company's count is worked out at the first price, the trade the market cap follows
+    assert qs.company_shares(5_868_000_000, 3_243_600_000_000, [263.38, 262.40, 262.57]) == \
+        pytest.approx(3_243_600_000_000 / 263.38)
+
+
+def test_week52_range_takes_in_the_latest_session(ctx):
+    """NVDA on 2026-12-15 closed at 119.22 after a low of 119.11; Nasdaq's 52-week range still began at 123.54 the
+    next morning. The session's own bar widens it; a bar that stays inside the range changes nothing."""
+    summ = {**fixture("summary")["summaryData"], "FiftTwoWeekHighLow": {"label": "52 Week High/Low", "value": "$243.37/$123.54"}}
+    bar = {"date": "2026-12-15", "open": 123.2, "high": 123.565, "low": 119.11, "volume": 300_000_000}
+    by = {r["key"]: r for g in qs.build_payload("NVDA", ctx, 119.22, summ, today=TODAY, session=bar)["groups"] for r in g["rows"]}
+    assert (by["week52_high"]["value"], by["week52_low"]["value"]) == (243.37, 119.11)
+    _, inside = rows(ctx)
+    assert (inside["week52_high"]["value"], inside["week52_low"]["value"]) == (360.83, 243.42)
+
+
+def test_market_cap_prices_follow_the_session(monkeypatch):
+    """Nasdaq's market cap stays at its "Closed at" price after hours (BRK.B at 17:29 on 12-15: 1,223,024,582,286 =
+    2,206,311,371 shares x 554.33, against a close of 554.25) and follows the latest trade overnight, so the
+    company's count is worked out at the "Closed at" price after hours and at the latest trade overnight. The price
+    shown is the official close either way, and the session bar the day's."""
+    from datetime import datetime
+    from routers import quote_summary as qsum
+    cases = (("after_hours_2026-12-15", "BRK.B", datetime(2026, 12, 15, 17, 29), 554.25, (554.33, 554.25)),
+             ("after_hours_2026-12-15", "AAPL", datetime(2026, 12, 15, 18, 45), 327.68, (327.63, 327.1285)),
+             ("overnight_2026-12-16", "AAPL", datetime(2026, 12, 16, 0, 5), 327.68, (329.18, 327.63)))
+    for name, sym, at, close, want in cases:
+        rec = json.loads((FIX / f"{name}.json").read_text())[sym]
+        monkeypatch.setattr(nq, "info", lambda s, r=rec: r["info"])
+        monkeypatch.setattr(qsum, "_tencent_quote", lambda s, r=rec: r["tencent"])
+        monkeypatch.setattr(qsum, "_now_et", lambda a=at.replace(tzinfo=nq.ET): a)
+        price, prices, bar = qs._live_figures(sym)
+        assert (price, prices, bar["date"]) == (close, want, "2026-12-15"), (name, sym)
+    brk = json.loads((FIX / "after_hours_2026-12-15.json").read_text())["BRK.B"]
+    mc = nq.num(brk["summary"]["MarketCap"]["value"])
+    assert qs.company_shares(1_404_000_000, mc, [554.33, 554.25, 554.25]) == pytest.approx(2_206_311_371)
+
+
 def test_etf_without_statements_is_all_dashes_but_valid(monkeypatch):
     monkeypatch.setattr(nq, "get", lambda *a, **kw: None)
     monkeypatch.setattr(nq, "daily_history", lambda sym: HIST["AAPL"])
