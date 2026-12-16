@@ -123,7 +123,7 @@ export default function AITeacherPage({ lang, initialQuestion, embedded }) {
   const [input,     setInput]     = useState('')
   const [busy,      setBusy]      = useState(false)
   const [activeCat, setActiveCat] = useState(0)
-  const bottomRef = useRef(null)
+  const listRef   = useRef(null)
   const inputRef  = useRef(null)
   const zh = lang === 'zh'
   const t  = T[lang] || T.en
@@ -139,8 +139,12 @@ export default function AITeacherPage({ lang, initialQuestion, embedded }) {
     if (initialQuestion) setInput(initialQuestion)
   }, [initialQuestion])
 
+  // A new message scrolls the message list only. scrollIntoView also scrolled the window, so the page opened
+  // 140px down with its title under the header; the greeting alone (on opening, after Clear) stays at its top.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const el = listRef.current
+    if (!el || messages.length < 2) return
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
   }, [messages])
 
   const send = async (text) => {
@@ -230,7 +234,8 @@ export default function AITeacherPage({ lang, initialQuestion, embedded }) {
   return (
     <div style={{
       display: 'flex', flexDirection: 'column',
-      height: embedded ? '100%' : 'calc(100vh - 60px)',
+      // the window below the sticky header (about 111px): the question box shows without scrolling the page
+      height: embedded ? '100%' : 'calc(100vh - 124px)', minHeight: embedded ? undefined : 480,
       background: 'var(--bg-primary)',
       borderRadius: 12, border: `1px solid ${BDR}`,
       overflow: 'hidden',
@@ -343,7 +348,7 @@ export default function AITeacherPage({ lang, initialQuestion, embedded }) {
         {/* ── Chat area ── */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           {/* Messages */}
-          <div style={{ flex: 1, overflowY: 'auto', padding: narrow ? '14px 14px 10px' : '20px 24px 12px' }}>
+          <div ref={listRef} style={{ flex: 1, overflowY: 'auto', padding: narrow ? '14px 14px 10px' : '20px 24px 12px' }}>
             {messages.map((m, i) => <Bubble key={i} msg={m} />)}
             {busy && messages[messages.length - 1]?.streaming && messages[messages.length - 1]?.content === '' && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
@@ -363,7 +368,6 @@ export default function AITeacherPage({ lang, initialQuestion, embedded }) {
                 </div>
               </div>
             )}
-            <div ref={bottomRef} />
           </div>
 
           {/* Input area */}
