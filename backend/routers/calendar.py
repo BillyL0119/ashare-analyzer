@@ -127,6 +127,26 @@ def _dividend_watchlist() -> list[str]:
     return out[:60]
 
 
+def _per10(ratio) -> str:
+    """cninfo's 派息比例 (CNY per 10 shares) as text: at most 3 decimals, no trailing zeros. Its figure is sometimes
+    a share-count adjusted 1.999568 for a declared 2 yuan; declared amounts have up to 3 decimals (1.835)."""
+    try:
+        v = float(ratio)
+    except (TypeError, ValueError):
+        return ""
+    if v != v or v <= 0:
+        return ""
+    return f"{v:.3f}".rstrip("0").rstrip(".")
+
+
+def dividend_titles(ratio) -> tuple:
+    """(title, title_en) of an ex-dividend event."""
+    amount = _per10(ratio)
+    if not amount:
+        return "分红除权", "Ex-dividend"
+    return f"分红除权（每10股派{amount}元）", f"Ex-dividend (CNY {amount} per 10 shares)"
+
+
 def _dividends_for(code: str) -> list:
     try:
         with _cninfo_lock:          # per stock, so other V8 users wait at most ~1s
@@ -138,12 +158,10 @@ def _dividends_for(code: str) -> list:
         d = _cell_date(row.get("除权日"))
         if not d or not _in_window(d):
             continue
-        ratio = row.get("派息比例")
-        detail = f"每10股派{ratio}元" if ratio not in (None, "") and str(ratio) != "nan" else ""
+        title, title_en = dividend_titles(row.get("派息比例"))
         events.append({
             "date": d.isoformat(), "type": "dividend", "symbol": code, "name": _get_name(code),
-            "title": "分红除权" + (f"（{detail}）" if detail else ""),
-            "title_en": "Ex-dividend" + (f" (CNY {ratio} per 10 shares)" if detail else ""),
+            "title": title, "title_en": title_en,
         })
     return events
 
@@ -226,7 +244,12 @@ def _build() -> dict:
     all_events = unique
     _type_order = {"holiday": 0, "earnings": 1, "dividend": 2, "ipo": 3}
     all_events.sort(key=lambda e: (e["date"], _type_order.get(e["type"], 9)))
-    return {"events": all_events, "updated": datetime.now().strftime("%Y-%m-%d %H:%M")}
+    return {"events": all_events, "updated": datetime.now().strftime("%Y-%m-%d %H:%M"), "v": _FORMAT}
+
+
+# Raised when the event texts change: a saved build in an older format is still served after a restart, but a new
+# build starts at once (2: dividend amounts rounded).
+_FORMAT = 2
 
 
 _refreshing = False
@@ -241,7 +264,8 @@ def _load_disk() -> None:
     try:
         with open(_DISK, encoding="utf-8") as f:
             _cache_data = json.load(f)
-        _cache_ts = os.path.getmtime(_DISK)
+        # an older format is out of date whatever its age
+        _cache_ts = os.path.getmtime(_DISK) if _cache_data.get("v") == _FORMAT else 0
     except Exception:
         pass
 
