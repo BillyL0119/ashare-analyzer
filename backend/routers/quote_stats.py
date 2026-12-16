@@ -210,9 +210,14 @@ def _split_range(v):
 # one, 0.0% to 2.9% (20 tickers, BABA the largest); companies with more classes 4.0% (V), 4.3% (PLTR), 6.3% (SHOP),
 # 9.9% (NET), 11.9% (UPS), 13.4% (META), 36% (BRK.B), 52% (GOOGL). V and PLTR keep their own count (4% apart).
 CLASS_GAP = 0.05
+# How far Nasdaq's market cap may be above Tencent's whole-company figure, or below it, and still count as confirmed:
+# the gap the lists allow before they show Tencent's figure instead (screener.CAP_GAP, kept equal by a test), so a
+# company the lists show at Nasdaq's figure divides by the market cap's count. Tradeweb's and Bending Spoons', whose
+# unlisted classes both feeds count, were 11.0% and 10.7% above Tencent's on 2026-12-16.
+CONFIRM_GAP = 0.15
 
 
-def company_shares(listed, mc, prices):
+def company_shares(listed, mc, prices, whole=None, other_class=False):
     """The share count per-share figures are divided by: every class of the company, as many shares of this class
     as the market cap buys. Nasdaq's count (`listed`, from the institutional-holdings report) covers only the
     listed class: GOOGL 5.87B shares at 262.40 against a market cap of 3,226B, i.e. 12.29B shares of every class;
@@ -225,23 +230,38 @@ def company_shares(listed, mc, prices):
     "Closed at" price after hours (17:36 on 12-15: 4,761,178,788,660 = 14,532,182,000 x 327.63, BRK.B's likewise).
     A company keeps Nasdaq's count when that count is within CLASS_GAP of the market cap at any of them: measured
     at one price only, a one-class company would pass for a multi-class one after a large move outside the session.
-    Without a market cap or a price, Nasdaq's count."""
+
+    Nasdaq's market cap is not always the company's, though: WMB's ($173.4B at 68.34 on 12-16) is twice its 1,250M
+    shares, the one class it has, and its book value per share came out at half (6.19 against 12.59); Ferrari's
+    counts its special voting shares, which carry no economic rights; PG&E's and Accenture's count 22% and 13% more
+    shares than they have. So the market cap's count is taken only when the other classes are confirmed: another
+    class of the company is listed (`other_class`: GOOG for GOOGL, BRK.A for BRK.B), or Tencent too counts more
+    shares than the listed class, about as many as the market cap (`whole`, its whole-company market cap over its
+    price, within CONFIRM_GAP: GOOGL 12,294M, META 2,556M, NET 358M). Otherwise, Nasdaq's count: in those four
+    Tencent's count is the listed one. Without a market cap or a price, Nasdaq's count; without that count, the
+    market cap's."""
     prices = [p for p in prices if p]
     if not mc or not prices:
         return listed
-    if listed and any(abs(listed * p / mc - 1) <= CLASS_GAP for p in prices):
+    if not listed:
+        return mc / prices[0]
+    if any(abs(listed * p / mc - 1) <= CLASS_GAP for p in prices):
         return listed
-    return mc / prices[0]
+    confirmed = whole and whole > listed * (1 + CLASS_GAP) and \
+        any(mc / (1 + CONFIRM_GAP) <= whole * p <= mc * (1 + CONFIRM_GAP) for p in prices)
+    return mc / prices[0] if other_class or confirmed else listed
 
 
 # ── Compute (pure) ────────────────────────────────────────────────────────────
 
-def compute(ctx, price, summ, today=None, mc_prices=(), session=None):
+def compute(ctx, price, summ, today=None, mc_prices=(), session=None, whole=None, other_class=False):
     """Ingredients (`_gather`), live price and Nasdaq summaryData -> {key: (value, extra)} per row key.
     `extra` is a dict of additional row fields (the short-interest settlement date). `mc_prices` are the prices
     Nasdaq's market cap may be worked out at, the likeliest first (company_shares; the price shown is tried last);
     `session` is Tencent's bar of the session the price belongs to (quote_summary.week52_range). Without them the
-    price stands in and the 52-week range is Nasdaq's."""
+    price stands in and the 52-week range is Nasdaq's. `whole` (Tencent's count of every share class) and
+    `other_class` (another class of the company is listed) say whether the market cap's share count is the
+    company's (company_shares)."""
     from routers.quote_summary import week52_range      # the same 52-week range as the Summary tab
     today = today or datetime.now(nq.ET).date()
     q = ctx.get("quarterly")
@@ -254,7 +274,8 @@ def compute(ctx, price, summ, today=None, mc_prices=(), session=None):
     hi, lo = week52_range(*_split_range(nq.val(summ, "FiftTwoWeekHighLow")), session)
     prices = [p for p in (*(mc_prices or ()), price) if p]
     shares = ctx.get("shares_outstanding") or (mc / prices[0] if mc and prices else None)
-    per_share = company_shares(ctx.get("shares_outstanding"), mc, prices)     # revenue, cash and equity per share
+    # revenue, cash and equity per share
+    per_share = company_shares(ctx.get("shares_outstanding"), mc, prices, whole=whole, other_class=other_class)
 
     # statement ingredients (dollars)
     revenue = _ttm(q, "inc", "Total Revenue")
@@ -370,8 +391,9 @@ def compute(ctx, price, summ, today=None, mc_prices=(), session=None):
     return out
 
 
-def build_payload(sym, ctx, price, summ, now=None, today=None, mc_prices=(), session=None):
-    vals = compute(ctx, price, summ, today, mc_prices=mc_prices, session=session)
+def build_payload(sym, ctx, price, summ, now=None, today=None, mc_prices=(), session=None, whole=None,
+                  other_class=False):
+    vals = compute(ctx, price, summ, today, mc_prices=mc_prices, session=session, whole=whole, other_class=other_class)
     groups = []
     for gkey, keys in GROUPS:
         rows = []
@@ -466,10 +488,11 @@ def _context(sym, ac):
 
 
 def _live_figures(sym):
-    """(price, market-cap prices, session bar): the close the Summary tab's header shows (the official one after the
-    bell); Nasdaq's "Closed at" price and its latest trade as they came, the prices its market cap is worked out at,
-    the one for the session first (company_shares); Tencent's bar of the session that price belongs to (None if it
-    is of another day)."""
+    """(price, market-cap prices, session bar, whole): the close the Summary tab's header shows (the official one
+    after the bell); Nasdaq's "Closed at" price and its latest trade as they came, the prices its market cap is
+    worked out at, the one for the session first (company_shares); Tencent's bar of the session that price belongs
+    to (None if it is of another day); Tencent's count of every share class, its whole-company market cap over its
+    price (None without them)."""
     from routers import quote_summary as qsum
     info = nq.info(sym) or {}
     tq = qsum._tencent_quote(sym)
@@ -478,7 +501,19 @@ def _live_figures(sym):
     latest = nq.num((info.get("primaryData") or {}).get("lastSalePrice"))
     closed_at = nq.num((info.get("secondaryData") or {}).get("lastSalePrice"))
     prices = (closed_at, latest) if shown["status"] == "post" else (latest, closed_at)
-    return shown["price"], prices, bar if bar and bar.get("date") == shown["day"] else None
+    tcap, tprice = (tq or {}).get("market_cap"), (tq or {}).get("price")
+    whole = tcap / tprice if tcap and tprice else None
+    return shown["price"], prices, bar if bar and bar.get("date") == shown["day"] else None, whole
+
+
+def _other_class(sym) -> bool:
+    """Whether another share class of the company is listed (the screener's list in memory; False before it loads)."""
+    try:
+        from routers import screener
+        return bool(screener.other_classes(sym))
+    except Exception as exc:
+        log.debug("share classes of %s unknown: %s", sym, exc)
+        return False
 
 
 @router.get("/{symbol}/stats")
@@ -490,6 +525,7 @@ def stats(symbol: str):
     if not ac:
         raise HTTPException(status_code=404, detail=f"Unknown symbol {sym}")
     ctx = _context(sym, ac)
-    price, mc_prices, bar = _live_figures(sym)
+    price, mc_prices, bar, whole = _live_figures(sym)
     summ = nq.summary(sym) or {}
-    return build_payload(sym, ctx, price, summ, mc_prices=mc_prices, session=bar)
+    return build_payload(sym, ctx, price, summ, mc_prices=mc_prices, session=bar, whole=whole,
+                         other_class=_other_class(sym))

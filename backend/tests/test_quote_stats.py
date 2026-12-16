@@ -216,20 +216,28 @@ def test_a_missing_quarter_blanks_the_ttm_rows(ctx):
 
 def test_per_share_figures_count_every_share_class(ctx):
     """GOOGL and BRK.B on 2026-12-15: Nasdaq's share count is one class's, the market cap and the statements are
-    the whole company's, so book value per share came out twice too high."""
-    assert qs.company_shares(5_868_000_000, 3_225_900_000_000, [262.40]) == pytest.approx(12_294_000_000, rel=1e-3)
-    assert qs.company_shares(1_404_000_000, 1_223_000_000_000, [554.33]) == pytest.approx(2_206_000_000, rel=1e-3)
-    assert qs.company_shares(14_532_000_000, 4_761_178_788_660, [327.63]) == 14_532_000_000    # one class: Nasdaq's count
+    the whole company's, so book value per share came out twice too high. The market cap's count is taken when it
+    is confirmed: Tencent counts as many shares of every class (`whole`), or another class is listed."""
+    assert qs.company_shares(5_868_000_000, 3_225_900_000_000, [262.40], whole=12_294_000_000) == \
+        pytest.approx(12_294_000_000, rel=1e-3)
+    assert qs.company_shares(5_868_000_000, 3_225_900_000_000, [262.40], other_class=True) == \
+        pytest.approx(12_294_000_000, rel=1e-3)
+    # BRK.B: Tencent's count (2,124.5M B shares) is 3.7% under Nasdaq's 2,206M, and BRK.A is listed
+    assert qs.company_shares(1_404_000_000, 1_223_000_000_000, [554.33], whole=2_124_519_233) == \
+        pytest.approx(2_206_000_000, rel=1e-3)
+    assert qs.company_shares(1_404_000_000, 1_223_000_000_000, [554.33], other_class=True) == \
+        pytest.approx(2_206_000_000, rel=1e-3)
+    assert qs.company_shares(14_532_000_000, 4_761_178_788_660, [327.63], whole=14_532_182_000) == 14_532_000_000
     assert qs.company_shares(None, 3_225_900_000_000, [None, 262.40]) == pytest.approx(12_294_000_000, rel=1e-3)
     assert qs.company_shares(5_868_000_000, None, [262.40]) == 5_868_000_000
     assert qs.company_shares(None, None, [262.40]) is None and qs.company_shares(None, 1e12, [None]) is None
     # NET on 12-16: a second class of a tenth of the shares (9.9% apart) is counted; V's 4% is not
-    assert qs.company_shares(323_000_000, 359_000_000 * 350.17, [350.17]) == pytest.approx(359_000_000)
-    assert qs.company_shares(1_723_000_000, 1_796_000_000 * 417.06, [417.06]) == 1_723_000_000
+    assert qs.company_shares(323_000_000, 359_000_000 * 350.17, [350.17], whole=358_400_000) == pytest.approx(359_000_000)
+    assert qs.company_shares(1_723_000_000, 1_796_000_000 * 417.06, [417.06], whole=1_864_300_000) == 1_723_000_000
     # one class's count against the whole company's market cap: the per-share rows follow the market cap
     mc, price = 5_112_857_593_060, 351.91
     payload = qs.build_payload("AAPL", {**ctx, "shares_outstanding": 7_266_000_000}, price,
-                               fixture("summary")["summaryData"], today=TODAY)
+                               fixture("summary")["summaryData"], today=TODAY, whole=mc / price)
     by = {r["key"]: r for g in payload["groups"] for r in g["rows"]}
     assert by["book_value_per_share_mrq"]["value"] == pytest.approx(112_093_000_000 / (mc / price), abs=0.01)
     assert price / by["book_value_per_share_mrq"]["value"] == pytest.approx(by["price_book_mrq"]["value"], rel=2e-3)
@@ -245,14 +253,71 @@ def test_per_share_figures_count_every_share_class(ctx):
     # market cap is at its latest trade (`mc_prices` first), or at the "Closed at" price (second)
     jumped = {**fixture("summary")["summaryData"], "MarketCap": {"label": "Market Cap", "value": f"{mc * 1.15:,.0f}"}}
     for mc_prices in ((price * 1.15, price), (price * 0.99, price * 1.15)):
-        late = qs.build_payload("AAPL", ctx, price, jumped, today=TODAY, mc_prices=mc_prices)
+        late = qs.build_payload("AAPL", ctx, price, jumped, today=TODAY, mc_prices=mc_prices, whole=14_532_182_000)
         late = {r["key"]: r for g in late["groups"] for r in g["rows"]}
         assert late["book_value_per_share_mrq"]["value"] == one["book_value_per_share_mrq"]["value"], mc_prices
-    assert qs.company_shares(14_532_000_000, mc * 1.15, [price]) == pytest.approx(mc * 1.15 / price)   # the close alone
+    # measured at the close alone the market cap is 15% off the listed count, but nothing confirms a second class:
+    # Tencent's count is the listed one
+    assert qs.company_shares(14_532_000_000, mc * 1.15, [price], whole=14_532_182_000) == 14_532_000_000
+    assert qs.company_shares(14_532_000_000, mc * 1.15, [price]) == 14_532_000_000
     # GOOGL at 03:30 on 2026-12-16: overnight trade 263.38, close 262.57, market cap 3,243.6B; Class A alone 5.868B.
     # The company's count is worked out at the first price, the trade the market cap follows
-    assert qs.company_shares(5_868_000_000, 3_243_600_000_000, [263.38, 262.40, 262.57]) == \
+    assert qs.company_shares(5_868_000_000, 3_243_600_000_000, [263.38, 262.40, 262.57], whole=12_294_000_000) == \
         pytest.approx(3_243_600_000_000 / 263.38)
+
+
+def test_a_market_cap_that_is_not_the_companys_keeps_the_listed_count(ctx):
+    """WMB on 2026-12-16 (one class of shares): Nasdaq's market cap of $173.4B at 68.34 is 2,538M shares, twice the
+    1,250M its own holdings report and Tencent count (Tencent's whole-company cap $85.5B). Taking the market cap's
+    count halved book value per share (12.59 -> 6.19), revenue per share (10.0 -> 4.92) and cash per share. The same
+    happened to Ferrari (special voting shares), PG&E, Accenture and Diageo. Figures as Nasdaq and Tencent gave them."""
+    cases = {           # listed (Nasdaq), Nasdaq's market cap, its price, Tencent's count of every class
+        "WMB": (1_250_000_000, 173_439_734_214, 68.34, 1_250_202_516),
+        "RACE": (175_000_000, 90_974_010_937, 389.05, 175_055_207),
+        "PCG": (2_202_000_000, 38_795_508_416, 14.475, 2_202_400_000),
+        "ACN": (590_000_000, 145_700_000_000, 217.20, 590_700_000),
+        "DEO": (557_000_000, 60_500_000_000, 99.50, 556_159_486),
+        "TM": (1_460_000_000, 265_000_000_000, 203.32, 1_173_289_700),       # all three apart: the listed count
+    }
+    for sym, (listed, mc, price, whole) in cases.items():
+        assert qs.company_shares(listed, mc, [price], whole=whole) == listed, sym
+        assert qs.company_shares(listed, mc, [price]) == listed, sym                    # Tencent unavailable
+    # all three apart again (On Holding: Class B shares carry a tenth of a Class A share's economic rights; XP), and
+    # the lists show Tencent's figure: the listed count, as before 2026-12
+    assert qs.company_shares(302_000_000, 17_065_030_660, [28.28], whole=334_524_658) == 302_000_000
+    assert qs.company_shares(403_000_000, 8_777_373_769, [14.635], whole=495_778_622) == 403_000_000
+    # Tradeweb's market cap counts its unlisted Class B, C and D shares, and Tencent counts them too, a tenth fewer:
+    # confirmed within CONFIRM_GAP, as the lists keep Nasdaq's figure (11.0% above Tencent's, under screener.CAP_GAP)
+    assert qs.company_shares(112_000_000, 28_821_783_017, [124.16], whole=209_077_338) == \
+        pytest.approx(28_821_783_017 / 124.16)
+    # Tencent's count far below the market cap's (ratio 1.18 > 1.15): not confirmed
+    assert qs.company_shares(112_000_000, 28_821_783_017, [124.16], whole=196_000_000) == 112_000_000
+    # WMB's Statistics rows: per-share figures on the listed count, which the shares row shows too
+    summ = {**fixture("summary")["summaryData"], "MarketCap": {"label": "Market Cap", "value": "173,439,734,214"}}
+    wmb = {**ctx, "shares_outstanding": 1_250_000_000}
+    by = {r["key"]: r for g in qs.build_payload("WMB", wmb, 68.34, summ, today=TODAY, whole=1_250_202_516)["groups"]
+          for r in g["rows"]}
+    assert by["book_value_per_share_mrq"]["value"] == round(112_093_000_000 / 1_250_000_000, 2)
+    assert by["shares_outstanding"]["value"] == 1_250_000_000
+    # a listed second class is enough on its own (Tencent's quote failed)
+    goog = {r["key"]: r for g in qs.build_payload("GOOGL", {**ctx, "shares_outstanding": 7_266_000_000}, 351.91,
+                                                  fixture("summary")["summaryData"], today=TODAY,
+                                                  other_class=True)["groups"] for r in g["rows"]}
+    assert goog["book_value_per_share_mrq"]["value"] == pytest.approx(112_093_000_000 / (5_112_857_593_060 / 351.91),
+                                                                     abs=0.01)
+
+
+def test_live_figures_carry_tencents_count_of_every_class(monkeypatch):
+    from datetime import datetime
+    from routers import quote_summary as qsum
+    rec = json.loads((FIX / "after_hours_2026-12-15.json").read_text())["BRK.B"]
+    monkeypatch.setattr(nq, "info", lambda s: rec["info"])
+    monkeypatch.setattr(qsum, "_now_et", lambda: datetime(2026, 12, 15, 17, 29, tzinfo=nq.ET))
+    # Tencent's whole-company figure for BRK.B on 12-16: $1,184.1B at 557.35, i.e. 2,124.5M B shares
+    monkeypatch.setattr(qsum, "_tencent_quote", lambda s: {**rec["tencent"], "market_cap": 11840.90172e8, "price": 557.35})
+    assert qs._live_figures("BRK.B")[3] == pytest.approx(2_124_500_174, rel=1e-6)
+    monkeypatch.setattr(qsum, "_tencent_quote", lambda s: None)                  # Tencent unavailable
+    assert qs._live_figures("BRK.B")[3] is None
 
 
 def test_week52_range_takes_in_the_latest_session(ctx):
@@ -281,11 +346,13 @@ def test_market_cap_prices_follow_the_session(monkeypatch):
         monkeypatch.setattr(nq, "info", lambda s, r=rec: r["info"])
         monkeypatch.setattr(qsum, "_tencent_quote", lambda s, r=rec: r["tencent"])
         monkeypatch.setattr(qsum, "_now_et", lambda a=at.replace(tzinfo=nq.ET): a)
-        price, prices, bar = qs._live_figures(sym)
+        price, prices, bar, whole = qs._live_figures(sym)
         assert (price, prices, bar["date"]) == (close, want, "2026-12-15"), (name, sym)
+        assert whole is None                                        # these Tencent quotes were saved without a cap
     brk = json.loads((FIX / "after_hours_2026-12-15.json").read_text())["BRK.B"]
     mc = nq.num(brk["summary"]["MarketCap"]["value"])
-    assert qs.company_shares(1_404_000_000, mc, [554.33, 554.25, 554.25]) == pytest.approx(2_206_311_371)
+    assert qs.company_shares(1_404_000_000, mc, [554.33, 554.25, 554.25], other_class=True) == \
+        pytest.approx(2_206_311_371)
 
 
 def test_etf_without_statements_is_all_dashes_but_valid(monkeypatch):
