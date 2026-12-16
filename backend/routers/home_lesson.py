@@ -84,7 +84,8 @@ def _cn():
                 "change_pct": pct((ov.get(k) or {}).get("change_pct"))} for k, zh, en in names if isinstance(ov.get(k), dict)]
     hot = hot_stocks("cn") or []
     codes = [h["code"] for h in hot if h.get("code")]
-    prefix = lambda c: ("sh" if c.startswith(("6", "9")) else "bj" if c.startswith(("4", "8")) else "sz") + c   # noqa: E731
+    # Beijing exchange codes are 920xxx since 2024 (not Shanghai's 9xxxxx B shares)
+    prefix = lambda c: ("bj" if c.startswith(("4", "8", "92")) else "sh" if c.startswith(("6", "9")) else "sz") + c   # noqa: E731
     quotes = {}
     try:
         raw = tq([prefix(c) for c in codes])

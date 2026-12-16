@@ -114,9 +114,13 @@ def yahoo_cn_symbol(code: str) -> str:
 
 
 def _is_b_share(code: str) -> bool:
-    """200xxx = Shenzhen B share, 900xxx = Shanghai B share."""
-    c = code.lstrip("shszbj")
-    return c.startswith("2") or c.startswith("9")
+    """200xxx = Shenzhen B share, 900xxx = Shanghai B share. Beijing exchange codes (920xxx) are A shares: they
+    take Sina's A-share history like any other stock (the B-share feed has nothing for them, so every BSE
+    chart was a 404)."""
+    c = code.strip().lower()
+    if c[:2] in ("sh", "sz", "bj"):
+        c = c[2:]
+    return c.startswith(("200", "900"))
 
 
 _stock_list: List[dict] = []
@@ -159,6 +163,19 @@ def _is_index(sina_symbol: str) -> bool:
     return (ex == "sh" and not code.startswith(("6", "5", "9"))) or (ex == "sz" and code.startswith("399"))
 
 
+def _has_page(sina_symbol: str) -> bool:
+    """Codes a stock page can chart: Shanghai 60/68 shares, 900 B shares, 5 funds and 110/111/113/118 convertibles;
+    Shenzhen 00/30 shares, 200 B shares, 15/16/18 funds and 123/127/128 convertibles; Beijing 92 shares. Search
+    used to offer local-government bonds (江西2413 197203) and NEEQ companies (帮实科技 872038) whose page
+    shows nothing but errors."""
+    ex, code = sina_symbol[:2], sina_symbol[2:]
+    if ex == "sh":
+        return code.startswith(("60", "68", "900", "5", "110", "111", "113", "118"))
+    if ex == "sz":
+        return code.startswith(("00", "30", "200", "15", "16", "18", "123", "127", "128"))
+    return ex == "bj" and code.startswith("92")
+
+
 def _search_via_sina(q: str) -> List[dict]:
     """Try Sina's suggest API. Works fast from China-based servers."""
     try:
@@ -178,7 +195,9 @@ def _search_via_sina(q: str) -> List[dict]:
         results = []
         for entry in raw.split(";"):
             parts = entry.strip().split(",")
-            if len(parts) >= 5 and parts[1] in ("11", "12") and not _is_index(parts[3].strip()):
+            # the 9th field is 0 for delisted stocks (退市长油, 华新B股...): Sina keeps no history for them
+            if (len(parts) >= 5 and parts[1] in ("11", "12") and not _is_index(parts[3].strip())
+                    and _has_page(parts[3].strip()) and not (len(parts) > 8 and parts[8].strip() == "0")):
                 code = parts[2].strip()
                 name = parts[4].strip() or parts[0].strip()
                 if code and name:
@@ -203,9 +222,10 @@ def _search_via_eastmoney(q: str) -> List[dict]:
         for item in data.get("QuotationCodeTable", {}).get("Data") or []:
             code = item.get("Code", "").strip()
             name = item.get("Name", "").strip()
-            market = item.get("MktNum", "")
-            # Only A-shares: market 0=SZ, 1=SH
-            if code and name and str(market) in ("0", "1") and not _is_index(("sh" if str(market) == "1" else "sz") + code):
+            market = str(item.get("MktNum", ""))
+            # Only China's exchanges: market 1 = Shanghai, 0 = Shenzhen and the Beijing exchange (NEEQ too)
+            sym = "sh" + code if market == "1" else ("bj" if code.startswith(("4", "8", "92")) else "sz") + code
+            if code and name and market in ("0", "1") and not _is_index(sym) and _has_page(sym):
                 _name_cache[code] = name
                 results.append({"code": code, "name": name})
         return results[:30]
@@ -224,7 +244,7 @@ def _search_via_local(q: str) -> List[dict]:
     for s in stocks:
         code = s.get("code", "")
         name = s.get("name", "")
-        if q_lower in code.lower() or q_lower in name.lower():
+        if (q_lower in code.lower() or q_lower in name.lower()) and _has_page(_get_sina_symbol(code)):
             results.append({"code": code, "name": name})
         if len(results) >= 30:
             break
@@ -257,10 +277,13 @@ def get_stock_name(symbol: str) -> str:
 
 
 def _resample_to_period(df: pd.DataFrame, period: str) -> pd.DataFrame:
-    """Resample daily OHLCV to weekly or monthly."""
+    """Resample daily OHLCV to weekly or monthly. Each bar carries the date of its last trading day, as the
+    HK and Japan charts do: the period-end label put this week's unfinished bar on a Friday still to come
+    and a month's bar on its 31st, even when that is a Saturday."""
     df = df.copy()
     df["date"] = pd.to_datetime(df["date"])
     df = df.set_index("date").sort_index()
+    df["last_day"] = df.index
 
     freq = "W-FRI" if period == "weekly" else "ME"
     agg = {
@@ -271,13 +294,13 @@ def _resample_to_period(df: pd.DataFrame, period: str) -> pd.DataFrame:
         "volume": "sum",
         "amount": "sum",
         "turnover": "sum",
+        "last_day": "max",
     }
     resampled = df.resample(freq).agg(agg).dropna(subset=["close"])
     resampled = resampled[resampled["close"] > 0]
     resampled["pct_change"] = resampled["close"].pct_change() * 100
-    resampled = resampled.reset_index()
-    resampled["date"] = resampled["date"].dt.strftime("%Y-%m-%d")
-    return resampled
+    resampled["date"] = resampled.pop("last_day").dt.strftime("%Y-%m-%d")
+    return resampled.reset_index(drop=True)
 
 
 def _is_fund(code: str) -> bool:
