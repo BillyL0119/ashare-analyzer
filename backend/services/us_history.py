@@ -12,6 +12,7 @@ from services import us_calendar
 ET = ZoneInfo("America/New_York")
 
 LIVE_TTL = 60            # seconds a copy is used while the day's bar is still forming
+RETRY = LIVE_TTL         # seconds an out-of-date copy keeps answering after a refresh that failed or was refused
 OPEN = (9, 30)           # New York time
 SETTLED = (16, 15)       # the closing prints are in by then (Tencent's last quote of a session is stamped about 16:09)
 
@@ -36,6 +37,25 @@ def history_fresh(fetched_at: float, now: float) -> bool:
         return now - fetched_at < LIVE_TTL
     last = day if trading and t >= _at(day, SETTLED) else us_calendar.prev_trading_day(day)
     return fetched_at >= _at(last, SETTLED).timestamp()
+
+
+def refreshed(cached: list, fresh: list):
+    """The copy that replaces `cached` (daily bars, oldest first) once a refresh has brought `fresh`, or None to keep
+    `cached`.
+
+    A refresh asks for as many bars as the copy has plus one, room for a session that started since, and keeps them
+    from the copy's first day on: the copy's own span, never a longer one. (The first in-session refreshes asked for
+    the age of the first bar plus a week. Tencent turns days into bars with a margin, so each refresh reached about
+    10% further back: NVDA's copy grew from 282 bars to 629 in one morning, AAPL's to Tencent's 1,340-bar limit,
+    five years downloaded and rewritten every minute.) `fresh` is refused when it is empty, ends on an earlier day
+    than the copy, or, cut at the copy's first day, is more than one bar short of it (a cut-off answer; one bar may
+    go when the feed drops a bad one)."""
+    if not fresh or not cached:
+        return None
+    out = [c for c in fresh if c.get("date") and c["date"] >= cached[0]["date"]]
+    if not out or out[-1]["date"] < cached[-1]["date"] or len(out) < len(cached) - 1:
+        return None
+    return out
 
 
 def resample(daily: list, period: str) -> list:

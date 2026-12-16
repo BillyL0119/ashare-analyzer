@@ -126,8 +126,8 @@ from routers import us_stocks as _us  # noqa: E402
 _real_history = _us._tencent_history
 
 
-def _history_or_production(sym, days=365):
-    rows = _real_history(sym, days)
+def _history_or_production(sym, days=365, bars=0):
+    rows = _real_history(sym, days, bars=bars)
     if rows:
         return rows
     import requests

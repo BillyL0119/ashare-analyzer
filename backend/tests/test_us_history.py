@@ -1,7 +1,8 @@
 """services/us_history.py (when a cached US history is out of date, weekly and monthly candles, the quote feed's
 "no such ticker") and the /api/us/stock routes that use it: unknown tickers, Weekly / Monthly. No network."""
 import json
-from datetime import datetime
+import types
+from datetime import date, datetime
 
 import pytest
 
@@ -113,6 +114,7 @@ def test_quote_feed_answers():
 def no_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(us, "CACHE_DIR", str(tmp_path))
     monkeypatch.setattr(us, "_hist_span", {})
+    monkeypatch.setattr(us, "_hist_asked", {})
     return tmp_path
 
 
@@ -137,7 +139,8 @@ def test_a_stale_copy_is_fetched_again_and_a_fresh_one_is_not(no_cache, monkeypa
     old = [day("2026-12-14", 1, 1, 1, 1), day("2026-12-15", 701.15, 701.88, 693.31, 693.97, 20274276)]
     new = [day("2026-12-14", 1, 1, 1, 1), day("2026-12-15", 701.15, 701.89, 688.45, 688.57, 75841505)]
     calls = []
-    monkeypatch.setattr(us, "_tencent_history", lambda sym, days=365: calls.append(days) or [dict(c) for c in new])
+    monkeypatch.setattr(us, "_tencent_history",
+                        lambda sym, days=365, bars=0: calls.append(days) or [dict(c) for c in new])
     today = datetime.now().strftime("%Y-%m-%d")
     us.write_cache(f"SPY_history_{today}", old)
     us._hist_span[("SPY", today)] = 365
@@ -146,8 +149,152 @@ def test_a_stale_copy_is_fetched_again_and_a_fresh_one_is_not(no_cache, monkeypa
     monkeypatch.setattr(uh, "history_fresh", lambda fetched, now: False)
     assert us._fetch_history_candles("SPY", 365)[-1]["close"] == 688.57 and len(calls) == 1
     assert us.read_cache(f"SPY_history_{today}")[-1]["volume"] == 75841505
-    monkeypatch.setattr(us, "_tencent_history", lambda sym, days=365: [])          # Tencent down: keep the copy
+    monkeypatch.setattr(us, "_tencent_history", lambda sym, days=365, bars=0: [])   # Tencent down: keep the copy
     assert us._fetch_history_candles("SPY", 365)[-1]["close"] == 688.57
+
+
+# A long real-looking history for the refresh tests: one bar per weekday up to today, closes rising a cent a day.
+def _weekdays(n):
+    out, d = [], datetime.now().date()
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(d.isoformat())
+        d = date.fromordinal(d.toordinal() - 1)
+    return out[::-1]
+
+
+class FakeTencent:
+    """Tencent's K-line feed over a fixed history: the latest `bars` bars, or as many as `days` becomes (with the
+    same margin as _tencent_history), never more than 1,340. Counts what it was asked."""
+
+    def __init__(self, dates):
+        self.rows = [day(d, 100 + i / 100, 100 + i / 100, 100 + i / 100, 100 + i / 100) for i, d in enumerate(dates)]
+        self.asked, self.down = [], False
+
+    def __call__(self, sym, days=365, bars=0):
+        n = min(bars, 1340) if bars else max(min(int(days * 0.72) + 20, 1340), 60)
+        self.asked.append(("bars", n) if bars else ("days", days))
+        return [] if self.down else [dict(c) for c in self.rows[-n:]]
+
+
+def test_refreshes_keep_the_copys_span_instead_of_reaching_further_back(no_cache, monkeypatch):
+    """2026-12-16 on the merged server: each in-session refresh asked for the first bar's age plus a week, so NVDA's
+    copy grew from 282 bars to 629 by 09:39 and AAPL's to 1,340 (from 2021-08-17), rewritten every minute."""
+    feed = FakeTencent(_weekdays(2000))
+    monkeypatch.setattr(us, "_tencent_history", feed)
+    today = datetime.now().strftime("%Y-%m-%d")
+    first = us._fetch_history_candles("NVDA", 400)                       # /history?count=...: a 400-day span
+    assert len(first) == int(400 * 0.72) + 20 == 308 and feed.asked == [("days", 400)]
+    monkeypatch.setattr(uh, "history_fresh", lambda fetched, now: False)  # in the session: a minute old each time
+    for _ in range(30):
+        again = us._fetch_history_candles("NVDA", 400)
+        assert len(again) == 308 and again[0]["date"] == first[0]["date"]
+    assert feed.asked[1:] == [("bars", 309)] * 30                         # the copy's own bars, plus one
+    assert len(us.read_cache(f"NVDA_history_{today}")) == 308
+    # a new session's bar: it is added, and the copy still starts on its first day
+    nxt = date.fromisoformat(feed.rows[-1]["date"]).toordinal() + 1
+    feed.rows.append(day(date.fromordinal(nxt).isoformat(), 130, 131, 129, 130.5))
+    again = us._fetch_history_candles("NVDA", 400)
+    assert len(again) == 309 and again[0]["date"] == first[0]["date"] and again[-1]["close"] == 130.5
+    # the routes cut by date: a 1-year request is still answered from this copy, without a wider fetch
+    assert us._fetch_history_candles("NVDA", 365)[0]["date"] == first[0]["date"]
+    assert ("days", 365) not in feed.asked
+
+
+def test_a_young_stock_keeps_its_first_bar_and_a_full_copy_stays_at_the_limit(no_cache, monkeypatch):
+    feed = FakeTencent(_weekdays(40))                                     # listed eight weeks ago
+    monkeypatch.setattr(us, "_tencent_history", feed)
+    assert len(us._fetch_history_candles("NEWCO", 365)) == 40
+    monkeypatch.setattr(uh, "history_fresh", lambda fetched, now: False)
+    nxt = date.fromisoformat(feed.rows[-1]["date"]).toordinal() + 1
+    feed.rows.append(day(date.fromordinal(nxt).isoformat(), 9, 9, 9, 9))
+    again = us._fetch_history_candles("NEWCO", 365)
+    assert len(again) == 41 and again[0]["date"] == feed.rows[0]["date"]  # the listing day stays
+    # a 5-year copy at Tencent's limit: asked for 1,340 bars (1,341 gets no data at all), and a new bar pushes out
+    # the oldest
+    big = FakeTencent(_weekdays(2000))
+    monkeypatch.setattr(us, "_tencent_history", big)
+    monkeypatch.setattr(uh, "history_fresh", lambda fetched, now: True)
+    assert len(us._fetch_history_candles("AAPL", 2000)) == 1340
+    monkeypatch.setattr(uh, "history_fresh", lambda fetched, now: False)
+    nxt = date.fromisoformat(big.rows[-1]["date"]).toordinal() + 1
+    big.rows.append(day(date.fromordinal(nxt).isoformat(), 9, 9, 9, 9))
+    again = us._fetch_history_candles("AAPL", 365)
+    assert big.asked[-1] == ("bars", 1340) and len(again) == 1340 and again[-1]["close"] == 9
+
+
+def test_a_failed_refresh_is_not_tried_again_on_every_request(no_cache, monkeypatch):
+    """A Tencent outage in the session: the copy answers, and Tencent is asked once a minute, not once a request
+    (each attempt held a worker for up to 8 s per exchange, 24 s after a restart)."""
+    feed = FakeTencent(_weekdays(600))
+    monkeypatch.setattr(us, "_tencent_history", feed)
+    clock = [datetime.now().timestamp()]                                  # near the real time: the cache checks age
+    monkeypatch.setattr(us, "time", types.SimpleNamespace(time=lambda: clock[0]))
+    today = datetime.now().strftime("%Y-%m-%d")
+    copy = us._fetch_history_candles("AAPL", 400)
+    monkeypatch.setattr(uh, "history_fresh", lambda fetched, now: False)
+    feed.down = True
+    for _ in range(10):
+        assert us._fetch_history_candles("AAPL", 400) == copy
+    assert len(feed.asked) == 2                                           # the first fetch and one refresh
+    clock[0] += uh.RETRY - 1
+    assert us._fetch_history_candles("AAPL", 400) == copy and len(feed.asked) == 2
+    clock[0] += 2                                                         # a minute after the failed attempt
+    assert us._fetch_history_candles("AAPL", 400) == copy and len(feed.asked) == 3
+    # an answer cut short is refused like a failure, and remembered the same way
+    feed.down = False
+    monkeypatch.setattr(us, "_tencent_history", lambda sym, days=365, bars=0: feed(sym, days, bars)[-50:])
+    clock[0] += uh.RETRY + 1
+    assert us._fetch_history_candles("AAPL", 400) == copy and len(feed.asked) == 4
+    assert us._fetch_history_candles("AAPL", 400) == copy and len(feed.asked) == 4
+    # Tencent is back: the next attempt replaces the copy and the note goes
+    monkeypatch.setattr(us, "_tencent_history", feed)
+    nxt = date.fromisoformat(feed.rows[-1]["date"]).toordinal() + 1
+    feed.rows.append(day(date.fromordinal(nxt).isoformat(), 7, 7, 7, 7))
+    clock[0] += uh.RETRY + 1
+    assert us._fetch_history_candles("AAPL", 400)[-1]["close"] == 7 and len(feed.asked) == 5
+    assert ("AAPL", today) not in us._hist_asked
+    assert us.read_cache(f"AAPL_history_{today}")[-1]["close"] == 7
+
+
+def test_requests_during_a_refresh_get_the_copy(no_cache, monkeypatch):
+    feed = FakeTencent(_weekdays(600))
+    monkeypatch.setattr(us, "_tencent_history", feed)
+    copy = us._fetch_history_candles("SPY", 365)
+    monkeypatch.setattr(uh, "history_fresh", lambda fetched, now: False)
+    seen = []
+
+    def slow_feed(sym, days=365, bars=0):          # another request arrives while Tencent is being asked
+        seen.append(us._fetch_history_candles("SPY", 365))
+        return feed(sym, days, bars)
+    monkeypatch.setattr(us, "_tencent_history", slow_feed)
+    us._fetch_history_candles("SPY", 365)
+    assert seen == [copy] and len(feed.asked) == 2
+
+
+def test_tencent_history_asks_for_bars_or_a_span(monkeypatch):
+    asked = []
+
+    class Answer:
+        def json(self):
+            return {"data": {}}
+    monkeypatch.setattr(us.requests, "get", lambda url, params=None, **kw: asked.append(params["param"]) or Answer())
+    monkeypatch.setitem(us._TENCENT_SUFFIX, "ZZZQ", ".OQ")
+    for kw in ({"days": 400}, {"days": 9999}, {"bars": 309}, {"bars": 1341}):
+        us._tencent_history("ZZZQ", **kw)
+    assert asked == ["usZZZQ.OQ,day,,,308,qfq", "usZZZQ.OQ,day,,,1340,qfq", "usZZZQ.OQ,day,,,309,qfq",
+                     "usZZZQ.OQ,day,,,1340,qfq"]
+
+
+def test_refreshed_cuts_at_the_copys_first_day_and_refuses_short_answers():
+    copy = [day("2026-12-10", 1, 1, 1, 1), day("2026-12-11", 2, 2, 2, 2), day("2026-12-14", 3, 3, 3, 3)]
+    older = [day("2026-12-09", 0, 0, 0, 0)]
+    assert uh.refreshed(copy, older + copy) == copy                                   # the extra bar asked for goes
+    assert uh.refreshed(copy, copy + [day("2026-12-15", 4, 4, 4, 4)])[-1]["date"] == "2026-12-15"
+    assert uh.refreshed(copy, copy[1:]) == copy[1:]                                   # one bar dropped by the feed
+    assert uh.refreshed(copy, copy[2:]) is None                                       # a cut-off answer
+    assert uh.refreshed(copy, older + copy[:2]) is None                               # ends before the copy
+    assert uh.refreshed(copy, []) is None and uh.refreshed([], copy) is None
 
 
 def test_weekly_and_monthly_are_no_longer_daily(no_cache, monkeypatch):

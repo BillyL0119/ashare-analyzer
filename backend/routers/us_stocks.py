@@ -19,6 +19,7 @@ from datetime import datetime, timedelta
 import json
 import os
 import re
+import threading
 import time
 import requests
 
@@ -325,11 +326,12 @@ _TENCENT_SUFFIX: dict = {s: ".AM" for s in
                          ("SPY", "XLK", "XLF", "XLV", "XLE", "XLI", "XLP", "XLY", "XLB", "XLU", "XLRE", "XLC", "GLD", "SLV")}
 
 
-def _tencent_history(sym: str, days: int = 365) -> list:
-    """Daily candles (forward-adjusted) from Tencent's kline feed: no key, no rate limit. [] on failure."""
+def _tencent_history(sym: str, days: int = 365, bars: int = 0) -> list:
+    """Daily candles (forward-adjusted) from Tencent's kline feed: no key, no rate limit. [] on failure. `bars` asks
+    for the latest that many bars instead of a span of `days` (a refresh of a cached copy)."""
     import requests
     # trading days; Tencent answers "limit error" (no data at all) above 1340 bars, about 5.3 years
-    want = max(min(int(days * 0.72) + 20, 1340), 60)
+    want = max(min(bars, 1340), 5) if bars else max(min(int(days * 0.72) + 20, 1340), 60)
     sym = sym.replace("-", ".")                         # BRK-B -> BRK.B
     suffixes = [_TENCENT_SUFFIX[sym]] if sym in _TENCENT_SUFFIX else [".OQ", ".N", ".AM"]
     for suf in suffixes:
@@ -358,6 +360,8 @@ def _tencent_history(sym: str, days: int = 365) -> list:
 
 
 _hist_span: dict = {}     # (symbol, day) -> longest span in days fetched into that day's cache
+_hist_asked: dict = {}    # (symbol, day) -> when a refresh of that day's copy last started, or last failed
+_hist_lock = threading.Lock()
 
 
 def _fetched_at(cache_key: str) -> float:
@@ -367,16 +371,31 @@ def _fetched_at(cache_key: str) -> float:
         return 0.0
 
 
+def _keep_history(cache_key: str, key: tuple, rows: list, span: int):
+    """Write the day's copy and note the span it was fetched for; notes of other days go."""
+    write_cache(cache_key, rows)
+    for notes in (_hist_span, _hist_asked):
+        for k in list(notes):
+            if k[1] != key[1]:
+                notes.pop(k, None)
+    _hist_span[key] = span
+    _hist_asked.pop(key, None)
+
+
 def _fetch_history_candles(sym: str, days: int = 365, stale_fallback_days: int = 30) -> list:
     """
     Fetch daily OHLCV: Tencent kline first, Polygon aggregates as the fallback.
     Returns list of candle dicts sorted by date ASC.
     Cached until the bars can have changed (services/us_history.history_fresh): a minute while a session's bar
-    is forming, otherwise until the next open. Falls back to recent stale cache on API error.
+    is forming, otherwise until the next open. A copy that is out of date is fetched again over its own span
+    (us_history.refreshed). While that refresh is under way, and for a minute after one failed (a Tencent outage),
+    the copy answers without asking Tencent: a failed refresh used to be tried again on every request, each one
+    holding a worker for up to 8 s per exchange. Falls back to recent stale cache on API error.
     stale_fallback_days: how old a cached file can be before we ignore it as fallback.
     """
-    from services.us_history import history_fresh
+    from services.us_history import history_fresh, refreshed, RETRY
     today = datetime.now().strftime("%Y-%m-%d")
+    key = (sym, today)
     cache_key = f"{sym}_history_{today}"
     want = max(days, 365)
     cached = read_cache(cache_key, max_age_hours=24)
@@ -385,22 +404,24 @@ def _fetch_history_candles(sym: str, days: int = 365, stale_fallback_days: int =
         # 5-year request. It is long enough if it reaches back far enough, or if it was already
         # fetched for this span (a young stock has no more history to give).
         reach = (datetime.now() - timedelta(days=want - 7)).strftime("%Y-%m-%d")
-        long_enough = cached[0]["date"] <= reach or _hist_span.get((sym, today), 0) >= want
-        if long_enough and history_fresh(_fetched_at(cache_key), time.time()):
-            return cached
-        try:          # the copy that replaces it reaches back at least as far, so it is not refused as shorter
-            want = max(want, (datetime.now() - datetime.strptime(cached[0]["date"], "%Y-%m-%d")).days + 7)
-        except (KeyError, TypeError, ValueError):
-            pass
+        if cached[0]["date"] <= reach or _hist_span.get(key, 0) >= want:
+            with _hist_lock:
+                if history_fresh(_fetched_at(cache_key), time.time()) or time.time() - _hist_asked.get(key, 0) < RETRY:
+                    return cached
+                _hist_asked[key] = time.time()
+            new = refreshed(cached, _tencent_history(sym, want, bars=len(cached) + 1))
+            if new is None:                   # failed or refused: the copy answers, Tencent is asked again in a minute
+                _hist_asked[key] = time.time()
+                return cached
+            _keep_history(cache_key, key, new, max(want, _hist_span.get(key, 0)))
+            return new
 
     tc = _tencent_history(sym, want)
     if tc and (not cached or len(tc) >= len(cached)):
-        write_cache(cache_key, tc)
-        for k in [k for k in _hist_span if k[1] != today]:
-            _hist_span.pop(k, None)
-        _hist_span[(sym, today)] = want
+        _keep_history(cache_key, key, tc, want)
         return tc
     if cached:
+        _hist_asked[key] = time.time()
         return cached
 
     to_date = datetime.now().strftime("%Y-%m-%d")
