@@ -98,6 +98,43 @@ export function visibleWindow(len, zoom, span, lowest = 0) {
   return [clamp(from), clamp(Math.max(to, from))]
 }
 
+// ECharts' own rounding of an axis step: 1, 2, 3, 5 or 10 times a power of ten
+function niceStep(raw) {
+  const exp = Math.floor(Math.log10(raw))
+  const f = raw / 10 ** exp
+  return (f < 1.5 ? 1 : f < 2.5 ? 2 : f < 4 ? 3 : f < 7 ? 5 : 10) * 10 ** exp
+}
+
+/**
+ * The price scale for the candles from index `from` to `to` (an index outside the history is skipped): their
+ * lowest to their highest price, rounded out to the steps an axis of `splits` intervals labels, as ECharts rounds
+ * them. The moving averages and Bollinger bands are left out on purpose and may run past the pane: after a long
+ * fall or a reverse split a 200-bar average can stand far above every candle in view (CDT: candles up to 3,449.5,
+ * average 10,282.87), and fitting it pressed the candles into a flat line at the bottom.
+ * `candles` holds ECharts candlestick values, [open, close, low, high]. Returns { min, max, interval } (interval:
+ * the step between labels, which ECharts would otherwise work out again from the rounded range), or null.
+ */
+export function candleScale(candles, from, to, splits = 5) {
+  let lo = Infinity
+  let hi = -Infinity
+  const last = Math.min((candles?.length || 0) - 1, Math.floor(to))
+  for (let i = Math.max(0, Math.ceil(from)); i <= last; i++) {
+    for (const v of candles[i] || []) {
+      if (isNum(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v) }
+    }
+  }
+  if (lo > hi) return null
+  if (lo === hi) {
+    const pad = Math.abs(lo) * 0.01 || 1
+    lo -= pad
+    hi += pad
+  }
+  const clean = (v) => Number(v.toPrecision(12))      // 0.33 / 0.005 is 66.00000000000001, not 66
+  const step = niceStep(clean((hi - lo) / splits))
+  const round = (v) => Number(v.toFixed(Math.min(20, Math.max(0, -Math.floor(Math.log10(step))))))
+  return { min: round(Math.floor(clean(lo / step)) * step), max: round(Math.ceil(clean(hi / step)) * step), interval: round(step) }
+}
+
 // ── Indicators ───────────────────────────────────────────────────────────────
 // The textbook definitions, the same ones the back-test trades on (backend/services/backtest_engine.py), so a
 // buy or sell mark on the chart sits where the lines drawn here say it should.

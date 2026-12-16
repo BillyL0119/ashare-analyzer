@@ -6,7 +6,7 @@ import { chartFont, maLineColors } from '../../utils/chartTheme'
 import useChartChoice from './chartChoice'
 import useQuoteApi from './useQuoteApi'
 import { DASH, fmtCompact, fmtDate, fmtPrice, fmtShortDate, fmtSigned, fmtSignedPct, isNum, changeColor } from './format'
-import { MA_PERIODS, boll, dotLonePoints, macd, rsi, sma, visibleWindow, withLiveBar } from './kline'
+import { MA_PERIODS, boll, candleScale, dotLonePoints, macd, rsi, sma, visibleWindow, withLiveBar } from './kline'
 import { LINE_WIDTH, dateLabelRule, firstSlot, forgetChart, priceDigits, rememberChart, roomBefore, textWidth } from './klineLook'
 import { RULES, parseRule, ruleUrl, tradeMarks } from './marks'
 import useCompareStore from '../../store/compareStore'
@@ -248,6 +248,24 @@ export default function KLineView({ code, lang, live, interval }) {
   const option = useMemo(() => (ok && slots ? buildOption({ rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId, slots }) : null),
     [ok, rows, lines, hidden, lang, interval, theme, bands, pane, ind, colors, trades, chartId, slots])
 
+  // The price scale follows the candles in view (kline.js candleScale), set again whenever the window or the
+  // candles change; ECharts would fit the averages and bands as well, and a 200-day average far above the candles
+  // after a long fall pressed them flat. The averages and bands may run past the pane instead.
+  const fitScale = useCallback((chart, o = chart.getOption()) => {
+    // no option yet (o undefined) while a chart drawn anew (a pane added or taken away) is still being set up
+    const z = o?.dataZoom?.[0]
+    const k = o?.series?.find((x) => x.id === 'k')
+    if (!z || !k || !isNum(z.startValue) || !isNum(z.endValue)) return
+    const s = candleScale(k.data, z.startValue, z.endValue)
+    const y = o.yAxis?.[0]
+    if (!s || (y && y.min === s.min && y.max === s.max && y.interval === s.interval)) return
+    chart.setOption({ yAxis: [s] })              // merged into the price axis alone
+  }, [])
+  useEffect(() => {
+    const chart = chartRef.current?.getEchartsInstance?.()
+    if (chart && !chart.isDisposed() && option) fitScale(chart)   // a new price can move the top or bottom of the candles in view
+  }, [option, fitScale])
+
   // When today's candle is added and the reader was at the right edge, move the window on with it
   const len = rows.length
   useEffect(() => {
@@ -267,6 +285,7 @@ export default function KLineView({ code, lang, live, interval }) {
     zoom.current = { from, to, len: n }
     setSpan([from, to])
     chart.dispatchAction({ type: 'dataZoom', startValue: from, endValue: to })
+    fitScale(chart)
   }
   const onEvents = useMemo(() => ({
     datazoom: (_e, chart) => {
@@ -276,13 +295,14 @@ export default function KLineView({ code, lang, live, interval }) {
       const n = o.xAxis[0].data.length
       zoom.current = { from: z.startValue, to: z.endValue, len: n }
       setSpan((was) => (was && was[0] === z.startValue && was[1] === z.endValue ? was : [z.startValue, z.endValue]))
+      fitScale(chart, o)
     },
     updateAxisPointer: (e) => {
       const i = e.axesInfo?.find((a) => a.axisDim === 'x')?.value
       setHover(isNum(i) ? i : null)
     },
     globalout: () => setHover(null),
-  }), [])
+  }), [fitScale])
 
   // The candle the row describes: under the pointer, else the last one in view
   const inView = (i) => i !== null && i >= 0 && i < len

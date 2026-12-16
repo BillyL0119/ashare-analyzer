@@ -1,7 +1,7 @@
 // Run with:  node --test frontend/src/components/quotepage/kline.test.js
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { MA_PERIODS, sma, periodKey, withLiveBar, visibleWindow, ema, macd, rsi, boll, dotLonePoints } from './kline.js'
+import { MA_PERIODS, sma, periodKey, withLiveBar, visibleWindow, ema, macd, rsi, boll, dotLonePoints, candleScale } from './kline.js'
 
 test('dotLonePoints: only a value with no neighbour gets a dot', () => {
   assert.deepEqual(dotLonePoints([null, null, 3]), [null, null, { value: 3, symbol: 'circle', symbolSize: 5 }])
@@ -164,4 +164,24 @@ test('boll: the 20-bar average and two standard deviations of those 20 closes ea
   }
   const flat = boll(new Array(40).fill(12.5))
   near(flat.up[39], 12.5); near(flat.lo[39], 12.5)                                         // no movement, no width
+})
+
+test('candleScale: the price scale fits the candles in view, rounded out like an ECharts axis', () => {
+  // BRK.A: candles 729,578 to 894,950 -> 720,000 to 900,000 (what ECharts shows for them by itself)
+  assert.deepEqual(candleScale([[730000, 760000, 729578, 761000], [880000, 890000, 870000, 894950]], 0, 1), { min: 720000, max: 900000, interval: 30000 })
+  // CDT after a 99.99% fall: only the candles count, whatever the averages above them; the axis starts at 0
+  const cdt = [[3400, 3300, 3200, 3449.5], [2, 1.5, 1.2, 2.1], [0.05, 0.04, 0.037, 0.06]]
+  assert.deepEqual(candleScale(cdt, 0, 2), { min: 0, max: 3500, interval: 500 })
+  // the window: only candles from..to, the empty room before a short history (index < 0) and past the end skipped
+  assert.deepEqual(candleScale(cdt, 1, 2), { min: 0, max: 2.5, interval: 0.5 })
+  assert.deepEqual(candleScale(cdt, -30, 0), { min: 3200, max: 3450, interval: 50 })
+  assert.deepEqual(candleScale(cdt, 2, 9), { min: 0.035, max: 0.06, interval: 0.005 })
+  // small prices keep their decimals without float noise (0.33 / 0.005 is 66.00000000000001 in floating point)
+  assert.deepEqual(candleScale([[0.31, 0.32, 0.3, 0.33]], 0, 0), { min: 0.3, max: 0.33, interval: 0.005 })
+  assert.deepEqual(candleScale([[12.5, 13.1, 12.43, 13.27]], 0, 0), { min: 12.4, max: 13.4, interval: 0.2 })   // steps of 0.2
+  // one flat price still gets a scale around it; missing values are skipped; nothing in view: null
+  assert.deepEqual(candleScale([[10, 10, 10, 10]], 0, 0), { min: 9.9, max: 10.1, interval: 0.05 })
+  assert.deepEqual(candleScale([[null, 5, 4, 6]], 0, 0), { min: 4, max: 6, interval: 0.5 })
+  assert.equal(candleScale(cdt, 5, 9), null)
+  assert.equal(candleScale([], 0, 0), null)
 })
