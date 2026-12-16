@@ -3,6 +3,7 @@ import useLangStore from '../store/langStore'
 import useCompareStore from '../store/compareStore'
 import { T } from '../i18n/translations'
 import { sourceName } from '../utils/newsSources'
+import { newsTime } from '../utils/newsTime'
 import { getNews } from '../api/stockApi'
 import { THEME } from '../utils/chartHelpers'
 import useThemeStore from '../store/themeStore'
@@ -176,7 +177,7 @@ function NewsItem({ item, t }) {
           )}
           <div style={{ display: 'flex', gap: 10, marginTop: 5, fontSize: 11, color: 'var(--text-muted)' }}>
             <span>{sourceName(item.source, useLangStore.getState().lang)}</span>
-            {item.time && <span>{item.time.slice(0, 16)}</span>}
+            {item.time && <span>{newsTime(item.time, useLangStore.getState().lang)}</span>}
             {item.lang === 'en' && (
               <span style={{ color: '#4f86f7', fontSize: 10, background: 'rgba(79,134,247,0.1)', padding: '1px 5px', borderRadius: 3 }}>EN</span>
             )}

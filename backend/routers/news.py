@@ -1019,14 +1019,17 @@ def _fetch_nasdaq_symbol_news(symbol: str, limit: int = 40) -> list[dict]:
         if not title:
             continue
         m = _AGO_RE.search(row.get("ago") or "")
-        if m:
-            n, unit = int(m.group(1)), m.group(2).lower()
-            dt = now - timedelta(**{unit + "s": n})
+        unit = m.group(2).lower() if m else ""
+        if unit in ("minute", "hour"):
+            dt = now - timedelta(**{unit + "s": int(m.group(1))})
         else:
+            # "3 days ago", "1 week ago" or no "ago": only the day is known. Midnight UTC of Nasdaq's own date
+            # stands for "that day, time unknown" (the pages show the day without a made-up time of day).
             try:
                 dt = datetime.strptime(row.get("created") or "", "%b %d, %Y").replace(tzinfo=timezone.utc)
             except ValueError:
-                dt = now
+                day = now - timedelta(**{unit + "s": int(m.group(1))}) if m else now
+                dt = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
         url = row.get("url") or ""
         out.append({
             "title": title,

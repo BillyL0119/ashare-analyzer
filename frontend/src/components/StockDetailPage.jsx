@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { T } from '../i18n/translations'
 import { THEME, riseColor, fallColor } from '../utils/chartHelpers'
+import { parseNewsTime } from '../utils/newsTime'
 const BDR  = 'var(--border-primary)'
 const BG   = 'var(--bg-tertiary)'
 
@@ -10,11 +11,13 @@ const fmtCap = (v, market, lang) => new Intl.NumberFormat(LOCALE[lang] || 'en-US
   notation: 'compact', style: 'currency', currency: market === 'us' ? 'USD' : 'CNY', maximumFractionDigits: 2,
 }).format(v)
 
-// A-share feeds give "2026-10-20 15:21:50", Yahoo gives "Tue, 27 Oct 2026 05:07:00 +0000"
+// A-share feeds give "2026-10-20 15:21:50", Nasdaq / Yahoo give "Tue, 27 Oct 2026 05:07:00 +0000"; midnight UTC
+// there means only the day is known (utils/newsTime.js), and that day is shown as it is in every time zone
 const newsDate = (s, lang) => {
   if (/^\d{4}-\d\d-\d\d/.test(s)) return s.slice(0, 10)
-  const d = new Date(s)
-  return isNaN(d) || d.getFullYear() < 2000 ? s.slice(0, 16) : d.toLocaleDateString(LOCALE[lang] || 'en-US')
+  const p = parseNewsTime(s)
+  return !p || p.at.getUTCFullYear() < 2000 ? s.slice(0, 16)
+    : p.at.toLocaleDateString(LOCALE[lang] || 'en-US', p.dayOnly ? { timeZone: 'UTC' } : undefined)
 }
 
 const SENT_COLOR = {

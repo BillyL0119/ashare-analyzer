@@ -1,14 +1,17 @@
 import useQuoteApi from './useQuoteApi'
 import { LOCALE } from './format'
 import summaryStrings from './summaryStrings'
+import { parseNewsTime } from '../../utils/newsTime'
 import './quotepage.css'
 import './summary.css'
 
 // The news feed sends RFC dates ("Wed, 18 Nov 2026 12:31:11 +0000"); show the day, in the reader's language.
+// Midnight UTC means the feed gave only the day (utils/newsTime.js): that day is shown as it is.
 function newsDate(s, lang) {
-  const d = new Date(s)
-  if (!s || Number.isNaN(d.getTime()) || d.getFullYear() < 2000) return null
-  return d.toLocaleDateString(LOCALE[lang] || 'en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' })
+  const p = parseNewsTime(s)
+  if (!p || p.at.getUTCFullYear() < 2000) return null
+  return p.at.toLocaleDateString(LOCALE[lang] || 'en-US', { month: 'short', day: 'numeric', year: 'numeric',
+    timeZone: p.dayOnly ? 'UTC' : 'America/New_York' })
 }
 
 export default function SummaryNews({ code, lang }) {

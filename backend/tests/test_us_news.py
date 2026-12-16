@@ -6,6 +6,7 @@ No network."""
 import json
 import pathlib
 import time
+from datetime import datetime
 
 import pytest
 
@@ -129,3 +130,22 @@ def test_yahoo_is_not_asked_for_us_stocks(monkeypatch):
     news._get_news_base("AAPL", "us")
     assert urls and all("nasdaq.com" in u for u in urls)
     assert not hasattr(news, "_fetch_yahoo_rss_us")
+
+
+def test_times_known_only_to_the_day_carry_no_made_up_hour(monkeypatch):
+    """'2 days ago' / '1 week ago' give only the day: Nasdaq's own date at midnight UTC (the pages then show the day
+    without a time). Minutes and hours keep their time."""
+    nasdaq_says(monkeypatch, SAMPLE)
+    by_ago = {r.get("ago"): r for r in SAMPLE["data"]["rows"]}
+    rows = {r["title"]: r for r in news._fetch_nasdaq_symbol_news("AAPL")}
+    for row in SAMPLE["data"]["rows"]:
+        if not row.get("title"):
+            continue
+        t = rows[row["title"]]["time"]
+        if row["ago"].split()[1].startswith(("day", "week")):
+            assert t.endswith(" 00:00:00 +0000"), t
+            created = datetime.strptime(row["created"], "%b %d, %Y")
+            assert t.startswith(created.strftime("%a, %d %b %Y")), (t, row["created"])
+        else:
+            assert not t.endswith(" 00:00:00 +0000"), t
+    assert by_ago["2 days ago"]["created"] == "Nov 14, 2026"
