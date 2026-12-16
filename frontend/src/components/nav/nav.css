@@ -126,13 +126,22 @@
 .bfs-btn-secondary:hover { background: var(--bg-hover); }
 .bfs-btn-primary:active, .bfs-btn-secondary:active { transform: scale(0.98); }
 
-/* US index levels at the right of the nav row (MarketTicker). Narrow windows keep the data credit instead. */
+/* US index levels at the right of the nav row (MarketTicker). Narrow windows keep the data credit instead.
+   Whole indices only: the menu row keeps its full width (it used to shrink, so the ticker started on top of the
+   English "Universities & careers" menu), and indices that do not fit in the rest wrap onto a second line that the
+   18px height cuts off: the last ones drop out instead of "Russell 2000 256.57 −1." being cut mid-number. */
+.bfs-site-nav:not(.is-mobile) .bfs-site-nav-row { flex-shrink: 0; }
 .bfs-site-nav-ticker {
-  margin-left: auto; display: flex; align-items: center; gap: 18px; min-width: 0; overflow: hidden;
+  margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: flex-start; align-items: center;
+  column-gap: 18px; height: 18px; line-height: 18px; min-width: 0; overflow: hidden;
   font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
+/* an empty first item that takes no room (its margin cancels the gap after it), so even the first index wraps
+   away, rather than being cut, when there is no room for it. It is a full line high: a first line of no height
+   would leave the second one in view. */
+.bfs-site-nav-ticker::before { content: ''; width: 0; height: 18px; margin-right: -18px; }
 .bfs-site-nav.with-ticker .bfs-site-nav-source { display: none; }
-.bfs-tick-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); flex: none; }
+.bfs-tick-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); flex: none; align-self: center; margin-right: 8px; }
 .bfs-tick-dot.is-live { background: var(--green-bright, #4cc38a); }
 .bfs-tick { display: inline-flex; align-items: baseline; gap: 6px; }
 .bfs-tick .n { color: var(--text-muted); }
