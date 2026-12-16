@@ -5,10 +5,15 @@ Universe: every US-listed common stock from Nasdaq's public screener feed (~7,00
 day change, volume, market cap, sector, industry, country, IPO year), refreshed every 15 min.
 Sectors are GICS (data/us_gics_sectors.json, the S&P 500 and large ADRs) with Nasdaq's sector,
 renamed to the GICS word, for the rest; industries stay Nasdaq's. The US heatmap groups by the same.
-Live layer: Nasdaq's bulk feed lags a trading day, so price, day change, volume and market cap
-come from Tencent batch quotes (the same source as the stock pages), together with P/E and the
-52-week range. Rebuilt in a background thread every 10 min while the US market is open, 30 min
-otherwise (~20-40s per build; until the first one finishes the Nasdaq values are shown).
+Live layer: Nasdaq's bulk feed lags a trading day, so price, day change and volume come from
+Tencent batch quotes (the same source as the stock pages), together with P/E and the 52-week
+range. Rebuilt in a background thread every 10 min while the US market is open, 30 min otherwise
+(~20-40s per build; until the first one finishes the Nasdaq values are shown).
+Market cap is the whole company's, the figure the quote pages show: Nasdaq's (every share class
+at this listing's price), moved to the live price (company_cap). Until 2026-12 the lists took
+Tencent's free-float figure, so Alphabet's GOOG showed $2.84T and BRK.B $689B against $3.18T and
+$1.22T on their quote pages; Tencent's whole-company figure still counts some companies' shares
+differently (BRK.B $1.18T), so the lists keep to Nasdaq's.
 
 Filters, sorting and paging run in memory, so a query costs a few ms.
 """
@@ -25,6 +30,8 @@ from typing import Optional
 import requests
 from fastapi import APIRouter, Query
 
+from services.company_names import tidy, without_period
+
 router = APIRouter()
 logger = logging.getLogger("screener")
 
@@ -39,9 +46,7 @@ _NOT_COMMON = re.compile(r"\b(warrants?|rights?|units?|depositary shares? repres
 # (CCZ "Comcast Holdings ZONES" showed $221B, three times Comcast)
 _DEBT = re.compile(r"\d\s?%|\bZONES\b|\bsubordinated\b|\bsenior notes?\b|\bmortgage bonds?\b|\bperpetual\b|"
                    r"\bfixed[- ]to[- ]floating\b|\bcumulative\b", re.I)
-_NAME_TAIL = re.compile(r"\s+(Class [A-C] )?(Common Stock|Ordinary Shares|American Deposit[ao]ry Shares?|Common Shares|Capital Stock|Shares of Beneficial Interest)\b.*$", re.I)
 _THE_TAIL = re.compile(r"^(.+?),?\s*\(The\)(.*)$")
-_OPEN_PAREN = re.compile(r"\s*\([^)]*$")      # what _NAME_TAIL leaves of "ADR (representing Ten Class B Common Shares)"
 
 
 def tidy_company_name(name: str) -> str:
@@ -50,6 +55,18 @@ def tidy_company_name(name: str) -> str:
     name = " ".join((name or "").split())
     m = _THE_TAIL.match(name)
     return f"The {m.group(1)}{m.group(2)}".strip() if m else name
+
+
+def company_cap(nasdaq_cap, nasdaq_price, live_price):
+    """The whole company's market cap at the live price, the figure the quote pages show.
+
+    Nasdaq prices every share class of the company at this listing's price (GOOG and GOOGL both $3.2T, BRK.A and BRK.B
+    both $1.22T), but its bulk feed can be a day old, so the figure moves with the live price. A ratio beyond a halving
+    or a doubling is more likely a split the old figure does not know about than a day's move: that day the figure is
+    Nasdaq's own, which a split does not change."""
+    if nasdaq_cap and nasdaq_price and live_price and 0.5 <= live_price / nasdaq_price <= 2:
+        return nasdaq_cap * live_price / nasdaq_price
+    return nasdaq_cap
 
 
 _GICS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "us_gics_sectors.json")
@@ -84,6 +101,7 @@ def _enrich_ttl() -> float:
     except Exception:
         return 1800
 _state = {"rows": [], "ts": 0.0, "enrich": {}, "enrich_ts": 0.0}
+_full_names: dict = {}     # symbol -> the company's name with its closing period ("Apple Inc."), for page titles
 _lock = threading.Lock()
 _enrich_running = threading.Event()
 
@@ -106,21 +124,23 @@ def _num(v):
 
 
 def _fetch_universe() -> list[dict]:
+    global _full_names
     r = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true",
                      headers=_HEADERS, timeout=30)
     rows = ((r.json() or {}).get("data") or {}).get("rows") or []
-    out = []
+    out, names = [], {}
     for x in rows:
         sym = (x.get("symbol") or "").strip().upper().replace("/", ".")
-        name = " ".join((x.get("name") or "").split())      # single spaces, so _NAME_TAIL matches "Common  Stock"
+        name = " ".join((x.get("name") or "").split())      # single spaces, so the filters match "Common  Stock"
         cap = _num(x.get("marketCap"))
         price = _num(x.get("lastsale"))
         if not _SYM_OK.match(sym) or not cap or not price or _NOT_COMMON.search(name) or _DEBT.search(name):
             continue
         ipo = _num(x.get("ipoyear"))
+        names[sym] = tidy(name)
         out.append({
             "symbol": sym,
-            "name": tidy_company_name(_OPEN_PAREN.sub("", _NAME_TAIL.sub("", name)).strip(" ,.") or name),
+            "name": without_period(names[sym]),
             "price": price,
             "change_pct": _num(x.get("pctchange")),
             "volume": _num(x.get("volume")),
@@ -130,6 +150,8 @@ def _fetch_universe() -> list[dict]:
             "country": (x.get("country") or "").strip() or None,
             "ipo_year": int(ipo) if ipo else None,
         })
+    if out:
+        _full_names = names
     return out
 
 
@@ -146,7 +168,6 @@ def _enrich(rows: list[dict]) -> dict:
             if q:
                 pe = q.get("pe")
                 out[s] = {"price": q.get("price"), "change_pct": q.get("pct"), "volume": q.get("volume"),
-                          "market_cap": q.get("market_cap"),
                           "pe": pe if pe and 0 < pe < 2000 else None,
                           "high52": q.get("high52"), "low52": q.get("low52")}
     return out
@@ -189,13 +210,19 @@ def _universe() -> list[dict]:
             "price": price,
             "change_pct": e["change_pct"] if e.get("change_pct") is not None else r["change_pct"],
             "volume": e.get("volume") or r["volume"],
-            "market_cap": e.get("market_cap") or r["market_cap"],
+            "market_cap": company_cap(r["market_cap"], r["price"], e.get("price")),
             "pe": e.get("pe"),
             "high52": hi,
             "low52": e.get("low52"),
             "off_high_pct": round((price - hi) / hi * 100, 2) if hi and price else None,
         })
     return merged
+
+
+def company_name(symbol: str) -> Optional[str]:
+    """The company's name, tidied from Nasdaq's list with its closing period ("Apple Inc.", "The Bank of Nova Scotia"):
+    None before the list has loaded and for a ticker it does not have (funds, preferreds). Never starts a download."""
+    return _full_names.get(symbol)
 
 
 def warmup():
@@ -291,5 +318,5 @@ def screen(
         "universe": len(rows),
         "enriched": len(_state["enrich"]),
         "updated": datetime.utcfromtimestamp(_state["ts"]).strftime("%Y-%m-%dT%H:%M:%SZ") if _state["ts"] else None,
-        "source": "Nasdaq (company list, industries) · GICS (sectors) · Tencent (prices, P/E, 52-week range)",
+        "source": "Nasdaq (company list, industries, market caps) · GICS (sectors) · Tencent (prices, P/E, 52-week range)",
     }

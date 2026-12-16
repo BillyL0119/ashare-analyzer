@@ -519,6 +519,11 @@ def test_pick_peers():
     uni2 = [row("ME", 100, "A"), row("B", 90, "A"), row("F", 100, "Z"), row("H", 50, "Y")]
     assert qs.pick_peers(uni2, "ME")[0] == "sector"                    # fewer than 3 in the industry
     assert qs.pick_peers(uni, "SPY") == (None, None, [])               # an ETF is not in the universe
+    # another share class of the company has the whole company's market cap, the nearest of all: it is not a peer
+    alphabet = [{**row("GOOGL", 3228e9, "Software"), "name": "Alphabet Inc", "price": 262.57},
+                {**row("GOOG", 3183e9, "Software"), "name": "Alphabet Inc", "price": 258.92},
+                row("META", 1681e9, "Software"), row("MSFT", 3136e9, "Software"), row("ORCL", 300e9, "Software")]
+    assert [p["symbol"] for p in qs.pick_peers(alphabet, "GOOGL")[2]] == ["MSFT", "META", "ORCL"]
 
 
 def stub_nasdaq(monkeypatch, info, summ, eps=None):

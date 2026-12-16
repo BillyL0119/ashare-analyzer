@@ -3,11 +3,13 @@ Market heatmap — /api/heatmap?market=us|cn|hk|jp&limit=N
 
 Tiles sized by market cap and coloured by today's move, grouped by sector.
   us: the largest N US-listed companies from the screener universe (live Tencent quotes,
-      refreshed by the screener's background enrichment), grouped by its GICS sector.
+      refreshed by the screener's background enrichment), grouped by its GICS sector. Tiles are sized by
+      the whole company's market cap, and a company with several listed share classes has one tile.
   cn: the ~210 followed A-shares in data/industry_map.json, grouped by those industries,
       quoted in one Tencent batch (cached 60s).
   hk: the largest N Hong Kong equities (HKEX securities list), grouped by Hang Seng Industry
-      Classification industry as shown on HKEX's own quote pages (cached on disk, weekly).
+      Classification industry as shown on HKEX's own quote pages (cached on disk, weekly). Temporary
+      counters opened for parallel trading are left out: the company already has its own tile.
   jp: the largest N Tokyo equities (JPX list), grouped by the TSE 33 sectors from that list.
 Each sector also gets a cap-weighted change so the group header says how it did.
 """
@@ -22,6 +24,8 @@ import time
 import requests
 
 from fastapi import APIRouter, Query
+
+from services.company_names import name_words, same_company
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -52,8 +56,30 @@ def _group(rows: list[dict], key: str) -> list[dict]:
     return out
 
 
-# A second listing of a company already on the map: Berkshire's A shares, Comcast's exchangeable notes
-_US_SKIP = {"BRK.A", "CCZ"}
+# A second listing of a company already on the map: Berkshire's A shares, Alphabet's C shares (the A shares, GOOGL,
+# stay), Comcast's exchangeable notes. Other companies' second classes are found by one_tile_per_company.
+_US_SKIP = {"BRK.A", "GOOG", "CCZ"}
+
+
+def _traded(r: dict) -> float:
+    return (r.get("price") or 0) * (r.get("volume") or 0)
+
+
+def one_tile_per_company(rows: list) -> list:
+    """`rows` (largest first) without the other listed share classes of a company already in it: each class carries
+    the whole company's market cap, so a tile for each would draw the company twice (same_company() says which
+    listings are one company). Of the classes, the one with the most dollars traded today stays: the one people trade."""
+    groups: list = []
+    by_word: dict = {}                              # first word of the name -> its groups (one company, one first word)
+    for r in rows:
+        word = (name_words(r.get("name")) or [""])[0]
+        g = next((g for g in by_word.get(word, ()) if same_company(r, g[0])), None)
+        if g is None:
+            g = []
+            groups.append(g)
+            by_word.setdefault(word, []).append(g)
+        g.append(r)
+    return [max(g, key=_traded) for g in groups]
 
 
 def _us(limit: int) -> dict:
@@ -61,6 +87,7 @@ def _us(limit: int) -> dict:
     rows = [r for r in _universe()
             if r.get("market_cap") and r.get("change_pct") is not None and r["symbol"] not in _US_SKIP]
     rows.sort(key=lambda r: -r["market_cap"])
+    rows = one_tile_per_company(rows[:limit + 50])
     tiles = [{
         "symbol": r["symbol"], "name": r["name"], "market_cap": r["market_cap"],
         "change_pct": round(r["change_pct"], 2), "price": r.get("price"),
@@ -197,12 +224,24 @@ if not standby():
 _intl_cache: dict = {}
 
 
+_OLD_EN, _OLD_ZH = re.compile(r"-OLD$"), re.compile(r"(?:[(（]旧[)）]|-旧)$")
+
+
+def temporary_counter(r: dict) -> bool:
+    """A Hong Kong counter opened for a few weeks of parallel trading while a company changes its board lot or
+    consolidates its shares: HKEX names it "<name>-OLD" (02963 STAR SHINE-OLD beside 01440 STAR SHINE-NEW) and
+    Tencent "<name>(旧)" or "<name>-旧". It carries the company's whole market cap, so its tile would draw the company
+    twice."""
+    return bool(_OLD_EN.search(str(r.get("name_en") or "").strip()) or _OLD_ZH.search(str(r.get("name_zh") or "").strip()))
+
+
 def _intl(market: str, limit: int) -> dict:
     hit = _intl_cache.get((market, limit))
     if hit and time.time() - hit[0] < 60:
         return hit[1]
     from routers.global_stocks import _universe, tencent_quotes as intl_quotes
-    rows = [r for r in (_universe.get(market) or []) if not r.get("etf") and r.get("cap")]
+    rows = [r for r in (_universe.get(market) or []) if not r.get("etf") and r.get("cap")
+            and not (market == "hk" and temporary_counter(r))]
     rows.sort(key=lambda r: -r["cap"])
     rows = rows[:limit]
     quotes = intl_quotes(market, [r["code"] for r in rows])

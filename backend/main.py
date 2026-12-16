@@ -460,7 +460,12 @@ def seo_us_stock(symbol: str, lang: str = ""):
     q = _seo_quote(sym)
     if not q:  # unknown ticker: serve the plain SPA shell
         return Response(content=page, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
-    page = seo_stock.render(page, sym, q["name"], q["price"], q["pct"], "en" if lang == "en" else "zh")
+    # The company's name from Nasdaq's list, tidied as the site's lists have it; the quote feed's own, mended, for a
+    # ticker the list lacks (funds) or before it has loaded ("Jp Morgan Chase & Co." -> "JP Morgan Chase & Co.")
+    from routers.screener import company_name
+    from services.company_names import feed_name
+    name = company_name(sym) or feed_name(q["name"]) or sym
+    page = seo_stock.render(page, sym, name, q["price"], q["pct"], "en" if lang == "en" else "zh")
     return Response(content=page, media_type="text/html; charset=utf-8", headers={"Cache-Control": "no-cache"})
 
 app.include_router(stocks.router, prefix="/api/stocks", tags=["stocks"])

@@ -223,7 +223,10 @@ def parse_quote(fields: list) -> dict | None:
         "volume": _f(fields[36]) or _f(fields[6]),
         "amount": _f(fields[37]),
         "pe": _f(fields[39]),
-        "market_cap": (_f(fields[44]) or 0) * 1e8 or None,
+        # field 45 is the market cap of all the company's shares (总市值), like Nasdaq's on the quote pages; field 44
+        # counts only the listing's shares in free float (流通市值): on 2026-12-15 GOOG $3.18T against $2.84T, BRK.B
+        # $1.18T against $689B
+        "market_cap": (_f(fields[45]) or 0) * 1e8 or None,
         "high52": _f(fields[48]),
         "low52": _f(fields[49]),
         "time": fields[30],

@@ -23,6 +23,7 @@ import requests
 from fastapi import APIRouter, HTTPException, Query
 
 from services import nasdaq as nq
+from services.company_names import same_company
 
 router = APIRouter()
 log = logging.getLogger("quote_summary")
@@ -743,7 +744,9 @@ def pick_peers(universe: list, sym: str, limit: int = 6) -> tuple:
         group = me.get(basis)
         if not group:
             continue
-        pool = [r for r in universe if r.get(basis) == group and r["symbol"] != sym and r.get("market_cap")]
+        # the company's other share classes (GOOG beside GOOGL) carry its own market cap: the company, not a peer
+        pool = [r for r in universe if r.get(basis) == group and r["symbol"] != sym and r.get("market_cap")
+                and not same_company(r, me)]
         if len(pool) >= 3 or basis == "sector":
             pool.sort(key=lambda r: abs(math.log(r["market_cap"] / me["market_cap"])))
             return basis, group, pool[:limit]
