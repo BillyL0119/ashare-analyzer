@@ -1,4 +1,4 @@
-import { delayNote } from '../../utils/quoteDelay'
+import { delayNote, fromDailyNote } from '../../utils/quoteDelay'
 import useLangStore from '../../store/langStore'
 import useThemeStore from '../../store/themeStore'
 import { useEffect, useMemo, useState } from 'react'
@@ -395,7 +395,10 @@ export default function StockDetail() {
             <span style={{ display: 'grid', gap: 3 }}><Pill value={p} market={market} width={86} /><span className="m-num" style={{ color: c, fontSize: 12.5, fontWeight: 600, paddingLeft: 4 }}>{d.change > 0 ? '+' : ''}{num(d.change, pd)}</span></span>
           </div>
         )}
-        {price != null && delayNote(market, lang) && <div className="m-note" style={{ marginTop: 2 }}>{delayNote(market, lang)}</div>}
+        {/* HK / Japan with no live quote yet (a new listing): the price is the last daily close, and the note says so */}
+        {price != null && (d.from_daily
+          ? <div className="m-note" style={{ marginTop: 2 }}>{fromDailyNote(d.as_of, lang)}</div>
+          : delayNote(market, lang) && <div className="m-note" style={{ marginTop: 2 }}>{delayNote(market, lang)}</div>)}
         {us && live.now && <SessionLines d={live.now} lang={lang} />}
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
           <span style={{ fontWeight: 600, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span><span className="m-sub" style={{ flex: 'none' }}>{code}</span><span className="m-chip" style={{ flex: 'none', whiteSpace: 'nowrap' }}>{t(chipLabel(market))}</span>
