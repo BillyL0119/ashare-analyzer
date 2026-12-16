@@ -35,6 +35,7 @@ const zh = {
   lbEmpty: '还没有人在这里交易过，完成第一笔交易就能上榜。', you: '（我）',
   reset: '重置账户', resetTitle: '重置四个账户？', resetBody: '所有持仓、委托、成交记录和自动规则都会清除，资金恢复初始值。比赛不受影响。', confirm: '确认', cancelBtn: '取消',
   guest: '你现在是游客模式，数据只保存在这台设备上。登录后可以在手机和电脑间同步。', signIn: '登录 / 注册',
+  loadFail: '暂时连不上模拟账户，可能是网络断了或网站正在更新。请稍后再试。', signInAgain: '登录已过期，请重新登录后再打开这个账户。', retry: '重试',
   rules: {
     us: '美股：零佣金（卖出收极少的 SEC 费），1 股起，可当日卖出，支持卖空。',
     cn: 'A股：买入 0.03%、卖出 0.13%（含印花税），每笔最低 ¥5；100 股一手；T+1，今天买的明天才能卖；不支持卖空。',
@@ -93,6 +94,7 @@ const en = {
   lbEmpty: 'Nobody has traded here yet. Make a trade to get on the board.', you: ' (you)',
   reset: 'Reset accounts', resetTitle: 'Reset all four accounts?', resetBody: 'Positions, orders, history and automatic rules are cleared and cash goes back to the starting amount. Competitions are not affected.', confirm: 'Confirm', cancelBtn: 'Cancel',
   guest: "You're trading as a guest; your data is saved on this device only. Sign in to sync between phone and computer.", signIn: 'Sign in',
+  loadFail: 'Could not reach your paper account. The connection may have dropped, or the site is updating. Please try again.', signInAgain: 'Your sign-in has expired. Sign in again to open this account.', retry: 'Retry',
   rules: {
     us: 'US: zero commission (a tiny SEC fee on sales), any number of shares, same-day selling, short selling allowed.',
     cn: 'China A-shares: 0.03% to buy, 0.13% to sell (incl. stamp duty), ¥5 minimum; lots of 100; T+1, shares bought today can be sold tomorrow; no short selling.',
@@ -150,6 +152,7 @@ const ja = {
   lbEmpty: 'まだ誰も取引していません。最初の取引でランキングに載ります。', you: '（自分）',
   reset: '口座をリセット', resetTitle: '4つの口座をリセットしますか？', resetBody: '保有・注文・履歴・自動ルールが消え、資金が初期値に戻ります。大会には影響しません。', confirm: '確認', cancelBtn: 'キャンセル',
   guest: 'ゲストとして取引中です。データはこの端末にのみ保存されます。ログインすると端末間で同期できます。', signIn: 'ログイン',
+  loadFail: '模擬取引の口座に接続できませんでした。通信が切れたか、サイトの更新中の可能性があります。もう一度お試しください。', signInAgain: 'ログインの有効期限が切れました。もう一度ログインしてからこの口座を開いてください。', retry: '再試行',
   rules: {
     us: '米国株：手数料無料（売却時にごく小さなSEC手数料）、1株から売買可、当日売却可、空売り可。',
     cn: '中国A株：買い0.03%、売り0.13%（印紙税込み）、最低5元；100株単位；T+1（当日買った株は翌日から売却可）；空売り不可。',
@@ -207,6 +210,7 @@ const ko = {
   lbEmpty: '아직 이곳에서 거래한 사람이 없습니다. 첫 거래를 하면 순위에 오릅니다.', you: ' (나)',
   reset: '계좌 초기화', resetTitle: '네 계좌를 모두 초기화할까요?', resetBody: '보유·주문·내역·자동 규칙이 지워지고 자금이 처음으로 돌아갑니다. 대회에는 영향이 없습니다.', confirm: '확인', cancelBtn: '취소',
   guest: '게스트로 거래 중입니다. 데이터는 이 기기에만 저장됩니다. 로그인하면 기기 간 동기화됩니다.', signIn: '로그인',
+  loadFail: '모의투자 계좌에 연결하지 못했습니다. 네트워크가 끊겼거나 사이트를 업데이트하는 중일 수 있습니다. 다시 시도하세요.', signInAgain: '로그인이 만료되었습니다. 다시 로그인한 뒤 이 계좌를 여세요.', retry: '다시 시도',
   rules: {
     us: '미국 주식: 수수료 무료(매도 시 아주 작은 SEC 수수료), 1주 단위 거래, 당일 매도 가능, 공매도 가능.',
     cn: '중국 A주: 매수 0.03%, 매도 0.13%(인지세 포함), 최소 5위안; 100주 단위; T+1(오늘 산 주식은 내일부터 매도 가능); 공매도 불가.',
@@ -264,6 +268,7 @@ const fr = {
   lbEmpty: "Personne n'a encore négocié ici. Passez un ordre pour entrer au classement.", you: ' (vous)',
   reset: 'Réinitialiser', resetTitle: 'Réinitialiser les quatre comptes ?', resetBody: "Positions, ordres, historique et règles automatiques sont effacés et les liquidités reviennent au départ. Les compétitions ne sont pas touchées.", confirm: 'Confirmer', cancelBtn: 'Annuler',
   guest: 'Vous négociez en invité ; les données restent sur cet appareil. Connectez-vous pour synchroniser.', signIn: 'Se connecter',
+  loadFail: 'Impossible de joindre votre compte d’entraînement. La connexion a peut-être été coupée, ou le site est en cours de mise à jour. Réessayez.', signInAgain: 'Votre connexion a expiré. Reconnectez-vous pour ouvrir ce compte.', retry: 'Réessayer',
   rules: {
     us: 'États-Unis : sans commission (petite taxe SEC à la vente), à l\'unité, revente le jour même, vente à découvert possible.',
     cn: 'Actions A chinoises : 0,03 % à l\'achat, 0,13 % à la vente (droit de timbre inclus), minimum 5 ¥ ; lots de 100 ; T+1, les titres achetés aujourd\'hui se vendent demain ; pas de vente à découvert.',

@@ -139,6 +139,7 @@ function StockMC({ stock, color, nSims, nDays, trigger }) {
   const { data, loading } = useStockData(stock.code, { period, startDate, endDate, adjust, market })
   const key = `${market}:${stock.code}:${nDays}:${nSims}:${trigger}`
   const [res, setRes] = useState(null)
+  const [attempt, setAttempt] = useState(0)   // "Retry" after a failed request asks again with the same settings
 
   useEffect(() => {
     let alive = true
@@ -150,14 +151,18 @@ function StockMC({ stock, color, nSims, nDays, trigger }) {
       .then((d) => { if (alive) setRes({ key, result: fromApi(d) }) })
       .catch(() => { if (alive) setRes({ key, error: true }) })
     return () => { alive = false }
-  }, [key, stock.code, market, nDays, nSims, trigger])
+  }, [key, stock.code, market, nDays, nSims, trigger, attempt])
   const current = res?.key === key ? res : null
   const result = current?.result
 
   if (current?.error) {
     return (
-      <div style={{ height: 120, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-        {lang === 'zh' ? '暂时无法模拟这只股票，请稍后再试。' : 'This stock cannot be simulated right now. Please try again later.'}
+      <div role="alert" style={{ minHeight: 120, display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: 13, textAlign: 'center', padding: '12px 16px' }}>
+        <span>{t.mcError}</span>
+        <button onClick={() => { setRes(null); setAttempt((n) => n + 1) }} style={{
+          padding: '6px 16px', borderRadius: 6, border: `1px solid ${THEME.border}`, cursor: 'pointer',
+          fontSize: 13, fontWeight: 600, background: 'var(--bg-hover)', color: 'var(--text-primary)',
+        }}>{t.retry}</button>
       </div>
     )
   }

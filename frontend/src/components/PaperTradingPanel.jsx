@@ -29,7 +29,7 @@ const MARKETS = ['us', 'cn', 'hk', 'jp']
 async function postJSON(path, body) {
   const r = await fetch(`/api/paper/${path}`, { method: 'POST', headers: paperHeaders(), body: JSON.stringify(body) })
   const d = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Error')
+  if (!r.ok) throw Object.assign(new Error(typeof d.detail === 'string' ? d.detail : 'Error'), { status: r.status })
   return d
 }
 
@@ -59,6 +59,7 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
   const [account, setAccount] = useState(null)
   const [gameView, setGameView] = useState(null)
   const [err, setErr] = useState(null)
+  const [retrying, setRetrying] = useState(false)   // the Retry button under a failed first load
   const [active, setActive] = useState(prefillUrl?.market || 'us')     // 'us' | 'cn' | 'hk' | 'jp' | 'g:<id>'
   const [tab, setTab] = useState(openRules ? 'rules' : 'positions')
   const [prefill, setPrefill] = useState(prefillUrl)
@@ -110,7 +111,7 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
       const a = await postJSON('account', { device_id: accountKey, lang })
       setAccount(a); setErr(null)
       if (gameId) setGameView(await postJSON('games/account', { device_id: accountKey, game_id: gameId }))
-    } catch (e) { setErr(e.message) }
+    } catch (e) { setErr(e) }   // the page words it (below): the raw "Failed to fetch" used to be the whole page
   }, [accountKey, gameId, lang])   // a new language reloads the missions in it
 
   useEffect(() => { if (!authLoading) load() }, [load, authLoading])
@@ -179,7 +180,21 @@ export default function PaperTradingPanel({ lang, onOpenAuth }) {
   }
   const inviteText = game ? `${s.game.inviteText(game.name, game.code)} ${window.location.origin}/paper` : ''
 
-  if (err && !account) return <div style={{ textAlign: 'center', padding: '60px 0', color: DOWN }}>{err}</div>
+  // The account could not be loaded (no connection, a deploy, an expired sign-in): say so in the reader's language
+  // and offer to try again (the 30 s refresh also keeps trying)
+  if (err && !account) {
+    const signedOut = err.status === 401        // the server's "Please sign in again to use this account"
+    return (
+      <div role="alert" style={{ display: 'grid', justifyItems: 'center', gap: 14, textAlign: 'center', padding: '60px 16px' }}>
+        <h1 style={{ margin: 0, fontSize: 22 }}>{s.title}</h1>
+        <p style={{ margin: 0, maxWidth: 480, fontSize: 14, lineHeight: 1.6, color: 'var(--text-secondary)' }}>{signedOut ? s.signInAgain : s.loadFail}</p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+          {signedOut && onOpenAuth && <Button onClick={onOpenAuth}>{s.signIn}</Button>}
+          <Button ghost={signedOut} disabled={retrying} onClick={async () => { setRetrying(true); await load(); setRetrying(false) }}>{s.retry}</Button>
+        </div>
+      </div>
+    )
+  }
   if (!account) return <div style={{ textAlign: 'center', padding: '60px 0', color: MUTED }}>…</div>
 
   return (
