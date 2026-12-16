@@ -337,12 +337,16 @@ def quotes(symbols: str = Query(..., min_length=1, max_length=400)):
 
 
 _SUFFIXES = {"oq", "n", "am", "ps", "ob", "pk", "ar", "us"}
+# Over-the-counter listings (Tencent marks pink sheets ".ps"; ".ob" and ".pk" are the older OTC marks). Nasdaq, which
+# the quote pages are built on, has no quote, statistics or history for any of them ("Symbol not exists" for TOYOF,
+# TCEHY, TCTZF, NSRGY), so their pages showed a price and then error boxes that Try again could not fix. Search
+# leaves them out; the exchange listing of the same company (TM for Toyota) stays.
+_OTC_SUFFIXES = {"ps", "ob", "pk"}
 
 
-def _search(q: str) -> list:
-    r = requests.get("https://smartbox.gtimg.cn/s3/", params={"v": 2, "q": q, "t": "us"}, timeout=6)
-    text = r.content.decode("utf-8", errors="ignore")
-    m = re.search(r'v_hint="(.*)"', text)
+def hint_symbols(text: str) -> list:
+    """Tickers in a smartbox answer, in its order: US stocks and ETFs listed on an exchange, without the suffix."""
+    m = re.search(r'v_hint="(.*)"', text or "")
     if not m or not m.group(1):
         return []
     body = m.group(1).encode("utf-8").decode("unicode_escape") if "\\u" in m.group(1) else m.group(1)
@@ -353,10 +357,17 @@ def _search(q: str) -> list:
             continue
         code = parts[1].upper()
         base, _, suf = code.rpartition(".")
+        if base and suf.lower() in _OTC_SUFFIXES:
+            continue
         sym = base if suf.lower() in _SUFFIXES and base else code
         if _SYMBOL_RE.match(sym) and sym not in syms:
             syms.append(sym)
-    syms = syms[:8]
+    return syms
+
+
+def _search(q: str) -> list:
+    r = requests.get("https://smartbox.gtimg.cn/s3/", params={"v": 2, "q": q, "t": "us"}, timeout=6)
+    syms = hint_symbols(r.content.decode("utf-8", errors="ignore"))[:8]
     live = us_quotes(syms) if syms else {}
     return [{"symbol": s, "name": live[s]["name"], "name_zh": live[s]["name_zh"], "price": live[s]["price"], "pct": live[s]["pct"]} for s in syms if s in live]
 
