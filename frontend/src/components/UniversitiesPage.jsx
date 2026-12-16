@@ -1892,8 +1892,9 @@ function UniCard({ uni, lang, onClick, isCompared = false, onToggleCompare, rank
       <UgLine uni={uni} />
 
       {/* Footer: tuition + CTA */}
-      <div style={{ marginTop: 'auto', paddingTop: 6, borderTop: '1px solid var(--border-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <span style={{ fontSize: 11, color: 'var(--text-muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginRight: 8 }}>
+      {/* the fee wraps: on one line "~S$26,200/year with Tuition Grant or ~S$47,700/year without" was cut to "~S$26,200/year wi…" */}
+      <div style={{ marginTop: 'auto', paddingTop: 6, borderTop: '1px solid var(--border-primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <span style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--text-muted)', minWidth: 0, overflowWrap: 'anywhere', marginRight: 8 }}>
           {uni.tuition_usd ? uni.tuition_usd.split(' · ')[0] : (tx('学费见官网', 'Tuition: see website'))}
         </span>
         <span style={{
