@@ -354,7 +354,9 @@ def summary(sym: str):
 def daily_history(sym: str) -> list:
     """Ten years of daily bars, oldest first: [{"date", "open", "high", "low", "close", "volume"}].
     Split-adjusted (Nasdaq rewrites history on a split), not dividend-adjusted. Completed sessions only:
-    today's bar appears after the close. Cached 6 h, on disk."""
+    today's bar appears after the close. Cached 6 h, on disk.
+    For the few listed tickers whose table Nasdaq answers empty (BF.B and BF.A: "totalRecords": 0, while BRK.B
+    works) the bars come from Tencent on the same basis (tencent_daily) and carry "source": "Tencent"."""
     def fetch():
         ac = asset_class(sym)
         if not ac:
@@ -373,8 +375,60 @@ def daily_history(sym: str) -> list:
             out.append({"date": day, "open": num(r.get("open")), "high": num(r.get("high")),
                         "low": num(r.get("low")), "close": close, "volume": num(r.get("volume"))})
         out.sort(key=lambda x: x["date"])
+        if not out and isinstance(d, dict) and not d.get("totalRecords"):
+            return tencent_daily(sym)           # Nasdaq answered and has no table for this ticker
         return out
     return cached(f"hist_{sym}", 6 * 3600, fetch, disk=True) or []
+
+
+def history_source(rows: list) -> str:
+    """Who daily_history's bars came from: "Nasdaq", or "Tencent" for a ticker Nasdaq has no daily table for."""
+    return "Tencent" if rows and rows[-1].get("source") == "Tencent" else "Nasdaq"
+
+
+def split_adjusted_bars(raw: list, today: str = None, settled: bool = True) -> list:
+    """Daily bars on today's shares from Tencent's unadjusted K-line rows [date, open, close, high, low, volume,
+    notes?] (oldest first): prices divided and volumes multiplied by the splits noted after each day (the notes
+    carry "每1股拆分成4股"), so they are on Nasdaq's basis (split-adjusted, not dividend-adjusted). `today`'s bar
+    is left out unless its session has `settled`: Nasdaq's table has completed sessions only, and the pages add the
+    bar in progress themselves."""
+    from services.total_return import split_ratio
+    days, splits = {}, []
+    for row in raw or []:
+        try:
+            day, o, c, h, lo, v = row[0], float(row[1]), float(row[2]), float(row[3]), float(row[4]), float(row[5])
+        except (IndexError, TypeError, ValueError):
+            continue
+        notes = row[6] if len(row) > 6 and isinstance(row[6], dict) else None
+        ratio = split_ratio(notes.get("hgcgContent") or "") if notes else None
+        if ratio and abs(ratio - 1) > 1e-9:
+            splits.append({"date": day, "ratio": ratio})
+        if c > 0 and not (day == today and not settled):
+            days[day] = (o, h, lo, c, v)
+    out = []
+    for day in sorted(days):
+        o, h, lo, c, v = days[day]
+        f = split_factor_after(splits, day)
+        out.append({"date": day, "open": round(o / f, 4) if o > 0 else None, "high": round(h / f, 4) if h > 0 else None,
+                    "low": round(lo / f, 4) if lo > 0 else None, "close": round(c / f, 4),
+                    "volume": round(v * f) if v >= 0 else None, "source": "Tencent"})
+    return out
+
+
+def tencent_daily(sym: str) -> list:
+    """Ten years of daily bars from Tencent's unadjusted K-line (two five-year requests, like corporate_actions),
+    put on today's shares (split_adjusted_bars). [] when Tencent does not answer."""
+    code = tencent_code(sym)
+    if not code:
+        return []
+    now = datetime.now(ET)
+    today = now.date()
+    mid = today - timedelta(days=1826)
+    halves = [_tencent_rows(code, (today - timedelta(days=3660)).isoformat(), mid.isoformat(), 1400),
+              _tencent_rows(code, (mid + timedelta(days=1)).isoformat(), today.isoformat(), 1400)]
+    if any(h is None for h in halves):
+        return []
+    return split_adjusted_bars(halves[0] + halves[1], today.isoformat(), settled=(now.hour, now.minute) >= (16, 15))
 
 
 def cached_history(sym: str) -> list:

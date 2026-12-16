@@ -149,6 +149,7 @@ def test_nvda_split_has_no_jump_in_real_data():
 
 def test_route(monkeypatch):
     monkeypatch.setattr(nq, "clean_symbol", nq.clean_symbol)
+    monkeypatch.setattr(qh, "_live_quote", lambda s: None)
     monkeypatch.setattr(nq, "daily_history", lambda s: DAILY if s == "XYZ" else [])
     monkeypatch.setattr(nq, "dividends", lambda s: [] if s == "TSLA" else [{"ex_date": "2026-01-12", "amount": 0.7, "source": "Tencent"}])
     monkeypatch.setattr(qh, "datetime", type("D", (), {"now": staticmethod(lambda tz=None: __import__("datetime").datetime(2026, 3, 1, tzinfo=tz))}))
@@ -169,3 +170,45 @@ def test_route(monkeypatch):
     with pytest.raises(HTTPException) as e:
         qh.history("NOPE", "1y", "1d")
     assert e.value.status_code == 404
+
+
+# ── the session that has closed, before Nasdaq's table has it ──
+
+# AAPL on 2026-12-15 at 18:40 New York time: the table ended on 12-14 while the page header said "At close Dec 15"
+TABLE = [{"date": "2026-12-11", "open": 330.0, "high": 334.0, "low": 329.0, "close": 333.1, "volume": 41e6},
+         {"date": "2026-12-14", "open": 333.0, "high": 335.2, "low": 331.9, "close": 332.67, "volume": 38e6}]
+LIVE = {"market_status": "post", "trade_date": "2026-12-15", "price": 327.63, "prev_close": 332.67,
+        "session_bar": {"date": "2026-12-15", "open": 332.21, "high": 333.38, "low": 327.63, "volume": 39990611}}
+
+
+def test_the_closed_session_is_added_from_the_quote():
+    row = qh.closed_session_row(TABLE, LIVE)
+    assert row == {"date": "2026-12-15", "open": 332.21, "high": 333.38, "low": 327.63, "close": 327.63, "volume": 39990611}
+    assert qh.closed_session_row(TABLE, {**LIVE, "market_status": "closed"}) == row          # later that night
+    assert qh.closed_session_row(TABLE, {**LIVE, "price": 333.5})["high"] == 333.5           # the range holds the close
+
+
+def test_nothing_is_added_when_it_does_not_fit():
+    assert qh.closed_session_row(TABLE, {**LIVE, "market_status": "open"}) is None          # the session runs
+    assert qh.closed_session_row(TABLE + [{"date": "2026-12-15", "close": 327.63}], LIVE) is None   # Nasdaq has it
+    assert qh.closed_session_row(TABLE[:1], LIVE) is None                                    # a session missing between
+    assert qh.closed_session_row(TABLE, {**LIVE, "prev_close": 83.17}) is None               # a split in one of them
+    assert qh.closed_session_row(TABLE, {**LIVE, "session_bar": {**LIVE["session_bar"], "date": "2026-12-14"}}) is None
+    assert qh.closed_session_row(TABLE, {**LIVE, "session_bar": None}) is None
+    assert qh.closed_session_row(TABLE, None) is None and qh.closed_session_row([], LIVE) is None
+
+
+def test_route_adds_the_row_and_names_the_source(monkeypatch):
+    monkeypatch.setattr(nq, "daily_history", lambda s: [dict(r) for r in TABLE])
+    monkeypatch.setattr(nq, "dividends", lambda s: [])
+    monkeypatch.setattr(qh, "_live_quote", lambda s: LIVE)
+    monkeypatch.setattr(qh, "datetime", type("D", (), {"now": staticmethod(lambda tz=None: __import__("datetime").datetime(2026, 12, 15, 18, 40, tzinfo=tz))}))
+    r = qh.history("AAPL", "1m", "1d")
+    assert [x["date"] for x in r["rows"]][:2] == ["2026-12-15", "2026-12-14"] and r["to"] == "2026-12-15"
+    assert r["rows"][0]["close"] == 327.63 and r["last_row_from"] == "quote" and r["source"] == "Nasdaq"
+    monkeypatch.setattr(qh, "_live_quote", lambda s: None)
+    r = qh.history("AAPL", "1m", "1d")
+    assert r["to"] == "2026-12-14" and r["last_row_from"] == "nasdaq"
+    tencent = [{**x, "source": "Tencent"} for x in TABLE]                                     # BF.B
+    monkeypatch.setattr(nq, "daily_history", lambda s: tencent)
+    assert qh.history("BF.B", "1m", "1d")["source"] == "Tencent"

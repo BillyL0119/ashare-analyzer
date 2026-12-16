@@ -100,7 +100,7 @@ def kline(symbol: str, interval: str = Query("1d")):
         "columns": ["date", "open", "high", "low", "close", "volume"] + ([] if interval == "1d" else ["end"]),
         "bars": rows,
         "from": rows[0][0], "to": rows[-1][-1] if interval != "1d" else rows[-1][0],
-        "adjusted": "splits", "source": "Nasdaq",
+        "adjusted": "splits", "source": nasdaq.history_source(daily),
         "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
@@ -192,5 +192,5 @@ def ma(symbol: str):
     out = ma_summary(sym, daily, latest)
     if not out:
         raise HTTPException(404, "Not enough price history for this ticker")
-    return {"symbol": sym, "currency": "USD", **out, "adjusted": "splits", "source": "Nasdaq",
+    return {"symbol": sym, "currency": "USD", **out, "adjusted": "splits", "source": nasdaq.history_source(daily),
             "close_from": "quote" if latest and out["day"] == latest[0] else "history"}

@@ -1,7 +1,8 @@
 """
 Quote pages, Historical data tab: /api/us/quote/{symbol}/history
 
-Daily bars come from Nasdaq (split-adjusted already). Dividends come from services/nasdaq.dividends: Nasdaq's
+Daily bars come from Nasdaq (split-adjusted already; Tencent's on the same basis for the few tickers Nasdaq has no
+table for, see nasdaq.daily_history), plus the session that has just closed until Nasdaq adds it (closed_session_row). Dividends come from services/nasdaq.dividends: Nasdaq's
 table, or Tencent's ex-date notes when Nasdaq lists none (NYSE listings, ETFs), already divided by the splits
 since (Tencent's split records), so they compare with the split-adjusted prices. We add the adjusted close
 ourselves, aggregate to weeks and months, and cut the range. Pure functions first (tested
@@ -13,7 +14,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query
 
-from services import nasdaq
+from services import nasdaq, us_calendar
 
 router = APIRouter()
 
@@ -126,6 +127,39 @@ def build_history(daily: list, divs: list, rng: str, interval: str, today: date,
     return {"from": first, "to": last, "rows": rows, "dividends": shown}
 
 
+PREV_CLOSE_TOLERANCE = 0.005     # the table's last close and the quote's previous close agree this well (no split between)
+
+
+def closed_session_row(daily: list, live: dict):
+    """The row of the latest session once it has closed, while the daily table does not have it yet (Nasdaq adds a
+    day's bar hours after the close: at 18:40 New York time on 2026-12-15 the tab still ended on 12-14, under a
+    header saying "At close Dec 15"). Taken from the live quote, the page header's own figures: its close, and the
+    open, high, low and volume of Tencent's snapshot of that session (`session_bar`). None while the session runs,
+    when the table has the day, is more than one session behind, or does not end on the quote's previous close (a
+    split not yet in one of them), or when the snapshot is of another day."""
+    if not daily or not live or live.get("market_status") not in ("post", "closed", "pre"):
+        return None
+    day, close, bar = live.get("trade_date"), live.get("price"), live.get("session_bar") or {}
+    if not day or not close or close <= 0 or bar.get("date") != day or day <= daily[-1]["date"]:
+        return None
+    if daily[-1]["date"] != us_calendar.prev_trading_day(day).isoformat():
+        return None
+    prev, last = live.get("prev_close"), daily[-1].get("close")
+    if not prev or not last or abs(last / prev - 1) > PREV_CLOSE_TOLERANCE:
+        return None
+    return {"date": day, "open": bar["open"], "high": max(bar["high"], close), "low": min(bar["low"], close),
+            "close": close, "volume": bar.get("volume")}
+
+
+def _live_quote(sym: str):
+    """The quote page's live answer (the quick one is enough: price, session and session bar), or None."""
+    try:
+        from routers import quote_summary
+        return quote_summary.live(sym, fast=True)
+    except Exception:
+        return None
+
+
 # ── Route ─────────────────────────────────────────────────────────────────────
 
 @router.get("/{symbol}/history")
@@ -138,12 +172,18 @@ def history(symbol: str, range: str = Query("1y"), interval: str = Query("1d")):
     daily = nasdaq.daily_history(sym)
     if not daily:
         raise HTTPException(404, "No price history for this ticker")
+    source = nasdaq.history_source(daily)
+    latest = closed_session_row(daily, _live_quote(sym))
+    if latest:
+        daily = daily + [latest]
     divs = nasdaq.dividends(sym)
     today = datetime.now(nasdaq.ET).date()
     body = build_history(daily, divs, range, interval, today)
     return {
         "symbol": sym, "currency": "USD", "range": range, "interval": interval, **body,
-        "adjusted": True, "dividend_data": bool(divs), "source": "Nasdaq",
+        "adjusted": True, "dividend_data": bool(divs), "source": source,
         "dividend_source": divs[-1]["source"] if divs and divs[-1].get("source") else None,
         "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        # the newest row is the closing quote's while the daily table does not have that session yet
+        "last_row_from": "quote" if latest else source.lower(),
     }

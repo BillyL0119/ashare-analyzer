@@ -251,3 +251,54 @@ def test_disk_backed_values_leave_memory_but_come_back_from_disk(monkeypatch):
     for k in range(5, 9):
         nq.cached(f"hist_T{k}", 3600, lambda k=k: fetch(k), disk=True)
     assert nq.peek("live_x", 60) == {"p": 1}
+
+
+# ── tickers Nasdaq has no daily table for, and symbols it does not have ──
+
+def test_tencent_rows_are_put_on_todays_shares():
+    # NVDA's 10-for-1 split on 2024-06-10, as Tencent's unadjusted K-line notes it (rows: date, open, close, high,
+    # low, volume, notes); Nasdaq's adjusted table has 120.888 and 121.79 for these two days
+    raw = [["2024-06-07", "1197.70", "1208.88", "1216.92", "1180.22", "41238580.000"],
+           ["2024-06-10", "120.37", "121.79", "123.10", "117.01", "314162650.000",
+            {"hgcgContent": "每1股拆分成10股", "FHcontent": ""}],
+           ["2024-06-11", "121.77", "120.91", "122.87", "118.74", "222551159.000"]]
+    bars = nq.split_adjusted_bars(raw)
+    assert [b["close"] for b in bars] == [120.888, 121.79, 120.91]
+    assert bars[0]["volume"] == 412385800 and bars[0]["open"] == 119.77 and bars[1]["volume"] == 314162650
+    assert all(b["source"] == "Tencent" for b in bars) and nq.history_source(bars) == "Tencent"
+    # a session that has not settled is left out, as Nasdaq's table leaves it out
+    assert [b["date"] for b in nq.split_adjusted_bars(raw, "2024-06-11", settled=False)] == ["2024-06-07", "2024-06-10"]
+    assert nq.split_adjusted_bars([["2024-06-12", "x"], []]) == []
+
+
+def test_an_empty_nasdaq_table_falls_back_to_tencent_but_a_failed_request_does_not(monkeypatch):
+    bfb = [{"date": "2026-12-15", "open": 28.75, "high": 28.75, "low": 27.88, "close": 28.02, "volume": 1800076,
+            "source": "Tencent"}]
+    calls = []
+    monkeypatch.setattr(nq, "tencent_daily", lambda sym: calls.append(sym) or bfb)
+    # BF.B on 2026-12-16: Nasdaq knows the ticker (info answers) and its historical table is empty
+    monkeypatch.setattr(nq, "get", lambda path, params=None, timeout=8: {"symbol": None, "totalRecords": 0, "tradesTable": None})
+    assert nq.daily_history("BF.B") == bfb and calls == ["BF.B"]
+    monkeypatch.setattr(nq, "get", lambda *a, **kw: None)                      # request failed: retried next time
+    assert nq.daily_history("XYZ") == [] and calls == ["BF.B"]
+    monkeypatch.setattr(nq, "get", lambda path, params=None, timeout=8: fixture("historical"))
+    rows = nq.daily_history("AAPL")
+    assert rows and nq.history_source(rows) == "Nasdaq" and "source" not in rows[-1]
+
+
+_REAL_ASSET_CLASS = nq.asset_class          # the offline fixture replaces it in every test
+
+
+def test_no_such_symbol_only_when_nasdaq_says_so(monkeypatch):
+    missing = {"data": None, "message": None,
+               "status": {"rCode": 400, "bCodeMessage": [{"code": 1001, "errorMessage": "Symbol not exists."}]}}
+    assert nq.says_no_such_symbol(missing) and not nq.says_no_such_symbol(None) and not nq.says_no_such_symbol({"data": {}})
+    monkeypatch.setattr(nq, "asset_class", _REAL_ASSET_CLASS)
+    monkeypatch.setattr(nq, "_no_such", {})
+    monkeypatch.setattr(nq, "get_answer", lambda path, params=None, timeout=8: missing)
+    assert nq.asset_class("NOPEZZ") is None and nq.no_such_symbol("NOPEZZ")
+    monkeypatch.setattr(nq, "get_answer", lambda path, params=None, timeout=8: None)      # Nasdaq not reachable
+    assert nq.asset_class("AAPL") is None and not nq.no_such_symbol("AAPL")
+    monkeypatch.setattr(nq, "get_answer", lambda path, params=None, timeout=8:
+                        {"data": {"primaryData": {"lastSalePrice": "$28.12"}}} if params["assetclass"] == "stocks" else missing)
+    assert nq.asset_class("NOPEZZ") == "stocks" and not nq.no_such_symbol("NOPEZZ")

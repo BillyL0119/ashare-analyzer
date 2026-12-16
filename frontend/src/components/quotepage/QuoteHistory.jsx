@@ -160,7 +160,8 @@ export default function QuoteHistory({ stocks, lang }) {
             <div className="qh-foot">
               <p>{S.foot1}</p>
               {data.adjusted && <p>{S.foot2}</p>}
-              <p>{S.source}</p>
+              {data.last_row_from === 'quote' && <p>{fill(S.lastFromQuote, { date: fmtDate(data.to, lang) })}</p>}
+              <p>{data.source === 'Tencent' ? S.sourceTencent : S.source}</p>
             </div>
           </>
         )}
