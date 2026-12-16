@@ -13,7 +13,8 @@ ROOT = "https://bestfriendstock.com"
 
 
 def texts(name: str, sym: str, price: float, pct: float, lang: str) -> tuple:
-    """(title, description) for one language; `name` is already HTML-escaped."""
+    """(title, description) for one language, as plain text: render() escapes each where it goes into the page.
+    (The name used to arrive escaped and was escaped again there: "AT&T" reached search results as "AT&amp;T".)"""
     sign = "+" if pct > 0 else ""
     if lang == "en":
         return (f"{name} ({sym}) Stock Price, Chart and AI Analysis | Best Friend Stock",
@@ -28,7 +29,8 @@ def texts(name: str, sym: str, price: float, pct: float, lang: str) -> tuple:
 def render(page: str, sym: str, name: str, price: float, pct: float, lang: str = "zh") -> str:
     lang = "en" if lang == "en" else "zh"
     e = html.escape
-    title, desc = texts(e(name), sym, price, pct, lang)
+    title, desc = texts(name, sym, price, pct, lang)
+    title, desc = e(title, quote=True), e(desc, quote=True)          # escaped once, here
     zh_url = f"{ROOT}/stock/us/{sym}"
     en_url = f"{zh_url}?lang=en"
     url = en_url if lang == "en" else zh_url
@@ -38,16 +40,19 @@ def render(page: str, sym: str, name: str, price: float, pct: float, lang: str =
         page = re.sub(pattern, lambda _m: repl, page, count=1)
     sub(r'<html lang="[^"]*"', f'<html lang="{"en" if lang == "en" else "zh-CN"}" data-static="1"')
     sub(r"<title>.*?</title>", f"<title>{title}</title>")
-    sub(r'<meta name="description" content="[^"]*"', f'<meta name="description" content="{e(desc, quote=True)}"')
+    sub(r'<meta name="description" content="[^"]*"', f'<meta name="description" content="{desc}"')
     sub(r'<meta property="og:title" content="[^"]*"', f'<meta property="og:title" content="{title}"')
-    sub(r'<meta property="og:description" content="[^"]*"', f'<meta property="og:description" content="{e(desc, quote=True)}"')
+    sub(r'<meta property="og:description" content="[^"]*"', f'<meta property="og:description" content="{desc}"')
     sub(r'<meta property="og:url" content="[^"]*"', f'<meta property="og:url" content="{url}"')
     sub(r'<meta property="og:locale" content="[^"]*"', f'<meta property="og:locale" content="{"en_US" if lang == "en" else "zh_CN"}"')
     sub(r'<meta name="twitter:title" content="[^"]*"', f'<meta name="twitter:title" content="{title}"')
-    sub(r'<meta name="twitter:description" content="[^"]*"', f'<meta name="twitter:description" content="{e(desc, quote=True)}"')
+    sub(r'<meta name="twitter:description" content="[^"]*"', f'<meta name="twitter:description" content="{desc}"')
     sub(r'<link rel="canonical" href="[^"]*"\s*/?>',
         f'<link rel="canonical" href="{url}" />\n    <link rel="alternate" hreflang="zh" href="{zh_url}" />'
         f'\n    <link rel="alternate" hreflang="en" href="{en_url}" />\n    <link rel="alternate" hreflang="x-default" href="{en_url}" />')
-    summary = (f'<noscript><h1>{e(name)} ({sym})</h1><p>{e(desc)}</p>'
-               f'<p><a href="{ROOT}/">Best Friend Stock</a></p></noscript>')
+    if lang == "en":
+        # index.html's own text for readers without scripts is Chinese: the English page carries only its own below
+        page = re.sub(r"<body>\s*<noscript>[\s\S]*?</noscript>", "<body>", page, count=1)
+    summary = (f'<noscript><h1>{e(name)} ({e(sym)})</h1><p>{desc}</p>'
+               f'<p><a href="{ROOT}/{"?lang=en" if lang == "en" else ""}">Best Friend Stock</a></p></noscript>')
     return page.replace("<body>", "<body>" + summary, 1) if "<body>" in page else page

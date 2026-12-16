@@ -41,3 +41,30 @@ def test_english_page_has_its_own_tags():
 
 def test_unknown_language_means_chinese():
     assert 'lang="zh-CN"' in seo_stock.render(SHELL, "MSFT", "Microsoft", 1.0, 0.0, "fr")
+
+
+def test_names_are_escaped_exactly_once():
+    # search results showed "At&amp;T Inc." and "Johnson &amp; Johnson": the description was escaped twice (2026-12-16)
+    for lang in ("zh", "en"):
+        out = seo_stock.render(SHELL, "T", "AT&T Inc.", 22.3, -1.11, lang)
+        assert "&amp;amp;" not in out
+        assert '<meta name="description" content="AT&amp;T Inc.' in out
+        assert '<meta property="og:description" content="AT&amp;T Inc.' in out
+        assert '<meta name="twitter:description" content="AT&amp;T Inc.' in out
+        assert "<title>AT&amp;T Inc. (T) " in out and '<meta property="og:title" content="AT&amp;T Inc. (T) ' in out
+        assert "<noscript><h1>AT&amp;T Inc. (T)</h1><p>AT&amp;T Inc." in out
+    title, desc = seo_stock.texts("Johnson & Johnson", "JNJ", 150.0, 0.5, "zh")
+    assert title.startswith("Johnson & Johnson (JNJ)") and desc.startswith("Johnson & Johnson（JNJ）")   # plain text
+
+
+NOSCRIPT_SHELL = SHELL.replace("<body>", "<body>\n    <noscript><p>Best Friend Stock 是一个给学生用的免费股票与经济学学习网站。</p></noscript>\n")
+
+
+def test_english_page_drops_the_chinese_text_for_readers_without_scripts():
+    en = seo_stock.render(NOSCRIPT_SHELL, "AAPL", "Apple Inc.", 355.58, 0.43, "en")
+    assert "学习网站" not in en and en.count("<noscript>") == 1
+    assert '<noscript><h1>Apple Inc. (AAPL)</h1><p>Apple Inc. (AAPL) US stock' in en
+    assert 'href="https://bestfriendstock.com/?lang=en"' in en
+    assert '<div id="root"></div>' in en
+    zh = seo_stock.render(NOSCRIPT_SHELL, "AAPL", "Apple Inc.", 355.58, 0.43, "zh")
+    assert "学习网站" in zh and zh.count("<noscript>") == 2               # the Chinese page keeps the site's own text
