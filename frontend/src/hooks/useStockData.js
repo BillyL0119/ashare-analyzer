@@ -4,8 +4,9 @@ import visibleInterval from '../utils/visibleInterval'
 
 const cache = new Map()
 
-// Hong Kong / Japan: the server has no prices at all for this code ("No data found": a very new listing). Shown as
-// such, without a Retry that cannot help.
+// Hong Kong / Japan: the server says this code is a listing too new to have any prices (code "no_prices" on its 404,
+// routers/global_stocks.py). Shown as such, without a Retry that cannot help. A failed source (503), a delisted or an
+// unknown code keep the usual error and its Retry.
 export const NO_PRICES = 'no_prices'
 
 function cacheKey(market, symbol, period, startDate, endDate, adjust) {
@@ -61,7 +62,7 @@ export function useStockData(symbol, { period, startDate, endDate, adjust, marke
         setData(res.data)
       } catch (e) {
         const detail = e.response?.data?.detail
-        setError((market === 'hk' || market === 'jp') && e.response?.status === 404 && /^No data found/.test(String(detail))
+        setError((market === 'hk' || market === 'jp') && e.response?.status === 404 && e.response.data?.code === 'no_prices'
           ? NO_PRICES : detail || e.message || 'Failed to fetch data')
         setErrorStatus(e.response?.status ?? null)
       } finally {

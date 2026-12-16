@@ -26,6 +26,7 @@ from typing import Optional
 import pandas as pd
 import requests
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse
 
 from routers.us_stocks import _compute_ma, _compute_macd, _compute_rsi, _safe, _fmt_date
 from services import total_return
@@ -290,9 +291,10 @@ _ft_names: dict = {}              # code -> FT's company name, for listings the 
 
 
 def _ft_search(code: str) -> Optional[dict]:
-    """FT's entry for a Tokyo code ({"xid", "name", ...}), None when FT has none."""
+    """FT's entry for a Tokyo code ({"xid", "name", ...}), None when FT has none. Raises when FT does not answer."""
     r = requests.get("https://markets.ft.com/data/searchapi/searchsecurities", params={"query": code},
                      headers=_UA, timeout=8)
+    r.raise_for_status()            # an error page is no answer, not "FT has no such code" (that is a 200, empty)
     return next((s for s in (r.json().get("data") or {}).get("security") or []
                  if s.get("symbol") == f"{code}:TYO"), None)
 
@@ -331,6 +333,11 @@ def _hk_history(code: str, days: int) -> list:
     return total_return.hk_history(code, int(days * 0.7) + 30)
 
 
+# FT's chart API answers a security with no prices with a 400 that says so: {"Status": 0, "StatusString": "Unable to
+# successfully retrieve any valid price or event data for XID: 1128635482 . ..."} (672A on 2026-12-16)
+_FT_NO_PRICES = "Unable to successfully retrieve any valid price"
+
+
 def _jp_history(code: str, days: int) -> list:
     xid = _ft_xid_for(code)
     if not xid:
@@ -339,6 +346,9 @@ def _jp_history(code: str, days: int) -> list:
             "yFormat": "0.###", "timeServiceFormat": "JSON", "returnDateType": "ISO8601",
             "elements": [{"Type": "price", "Symbol": xid}, {"Type": "volume", "Symbol": xid}]}
     r = requests.post("https://markets.ft.com/data/chartapi/series", json=body, headers=_UA, timeout=12)
+    if r.status_code == 400 and _FT_NO_PRICES in (r.text or ""):
+        return []                   # FT has no prices for it yet (672A, already in FT's search, on 2026-12-16)
+    r.raise_for_status()            # any other error is a failure, not "no prices"
     d = r.json()
     dates = [s[:10] for s in d.get("Dates") or []]
     series = {}
@@ -359,21 +369,43 @@ def _jp_history(code: str, days: int) -> list:
     return out
 
 
-def history(market: str, code: str, days: int = 1100) -> list:
-    """Daily candles, oldest first; today's bar is patched from the live quote when the feed lags."""
+class HistoryUnavailable(Exception):
+    """The daily-price source failed and no earlier copy is kept: no answer either way, which is not "no prices"."""
+
+
+def history(market: str, code: str, days: int = 1100, strict: bool = False) -> list:
+    """Daily candles, oldest first; today's bar is patched from the live quote when the feed lags.
+
+    [] means no prices: the source answered with none and Tencent has no quote for the code either (a listing too
+    new for any, a delisted code, one nobody lists). That answer is kept for 5 minutes. No candles any other way is
+    a failure of the source: a request that failed, or an empty answer for a code Tencent quotes (it trades, so the
+    candles are missing at the source). A failure gives the last copy kept, else [] (strict=False) or
+    HistoryUnavailable (strict=True: the routes, which must not call an outage "no prices"). Nothing is kept for a
+    failure, so the next request asks again."""
     key = (market, code)
     hit = _hist_cache.get(key)
     if hit and time.time() - hit[0] < _HIST_TTL:
         return hit[1]
+    kept = hit[1] if hit else []                    # an older copy: prices, if not the latest
     try:
         candles = _hk_history(code, days) if market == "hk" else _jp_history(code, days)
     except Exception as e:
         logger.warning("%s history %s failed: %s", market, code, e)
-        candles = []
+        if kept or not strict:
+            return kept
+        raise HistoryUnavailable(f"{market} {code}") from e
     if not candles:
-        if not (hit and hit[1]):    # nothing anywhere yet (a code the sources do not carry yet): ask again in
-            _hist_cache[key] = (time.time() - _HIST_TTL + 300, [])      # 5 minutes, not on every request
-        return hit[1] if hit else []
+        if kept:
+            return kept
+        failed: list = []
+        if tencent_quotes(market, [code], failed=failed).get(code) or failed:
+            logger.warning("%s history %s: no candles from the source for a code Tencent quotes (or could not be "
+                           "asked)", market, code)
+            if strict:
+                raise HistoryUnavailable(f"{market} {code}")
+            return []
+        _hist_cache[key] = (time.time() - _HIST_TTL + 300, [])      # no prices anywhere: asked again in 5 minutes,
+        return []                                                     # not on every request
     q = tencent_quotes(market, [code]).get(code)
     if q and q.get("time"):
         qd = q["time"][:10].replace("/", "-")
@@ -472,8 +504,9 @@ def _jp_indices() -> list:
 def quote_from_daily(market: str, code: str) -> Optional[dict]:
     """The last two daily candles as a quote, for a stock Tencent does not quote yet. New Japanese listings are the
     case: 669A (listed 2026-12-03) had FT candles for weeks while Tencent had nothing, and the JPX list is
-    monthly. None with fewer than two candles: the change from the day before would have to be made up."""
-    daily = history(market, code)
+    monthly. None with fewer than two candles: the change from the day before would have to be made up. Raises
+    HistoryUnavailable when the daily source failed (the next poll may get a price)."""
+    daily = history(market, code, strict=True)
     if len(daily) < 2:
         return None
     last, prev = daily[-1], daily[-2]["close"]
@@ -500,6 +533,36 @@ def _name_en(market: str, code: str, row: dict, q: dict | None) -> str:
     return (HK_EN.get(code) if market == "hk" else None) or row.get("name_en") or (q or {}).get("name_en") or ""
 
 
+def _route_history(market: str, code: str) -> list:
+    """history() for the price routes: a failed source answers 503 (worth trying again), never "no prices"."""
+    try:
+        return history(market, code, strict=True)
+    except HistoryUnavailable:
+        raise HTTPException(503, "History source unavailable")
+
+
+def _new_listing(market: str, code: str) -> bool:
+    """For a code with no prices (no candles and no Tencent quote, history()): is it a real listing, too new for any?
+    Yes for a code on HKEX's list of securities (refreshed daily), or a Tokyo code FT lists that the monthly JPX list
+    does not have yet (672A on 2026-12-16). Not a delisted code (6502), a fund the sources do not carry (1306, on the
+    JPX list since 2001) or a code nobody lists (HK 99999). False while the exchange list is not loaded (a process
+    that has just started): then it cannot be told."""
+    if not _universe[market]:
+        return False
+    if market == "hk":
+        return bool(_find(market, code))
+    return not _find(market, code) and bool(_ft_name_for(code))
+
+
+def _no_data_404(market: str, code: str) -> JSONResponse:
+    """The 404 for a code with no prices. code "no_prices" (new, optional) says it is a listing too new to have any:
+    the page says so, without a Retry. Without it the page shows its usual error. The detail text is as before."""
+    body = {"detail": f"No data found for {code}"}
+    if _new_listing(market, code):
+        body["code"] = "no_prices"
+    return JSONResponse(body, status_code=404)
+
+
 def make_router(market: str) -> APIRouter:
     router = APIRouter()
 
@@ -511,7 +574,10 @@ def make_router(market: str) -> APIRouter:
         if not q and not failed:
             # Tencent answered and carries no quote for this code (a listing newer than its list): the last daily
             # candle stands in, and the answer says so
-            q = quote_from_daily(market, code)
+            try:
+                q = quote_from_daily(market, code)
+            except HistoryUnavailable:      # the daily source failed too: no answer either way, so not a 404
+                raise HTTPException(503, "Quote source unavailable")
         if not q:
             if failed:          # Tencent did not answer: the next poll may get a quote
                 raise HTTPException(503, "Quote source unavailable")
@@ -535,17 +601,17 @@ def make_router(market: str) -> APIRouter:
     def stock_history(symbol: str, count: int = Query(250, ge=1, le=1000)):
         """Latest `count` daily candles, the shape of /api/us/stock/{sym}/history (phone UI, iOS)."""
         code = normalize_code(market, symbol)
-        daily = history(market, code)
+        daily = _route_history(market, code)
         if not daily:
-            raise HTTPException(404, f"No data found for {code}")
+            return _no_data_404(market, code)
         return {"symbol": code, "market": market, "currency": CURRENCY[market], "data": daily[-count:]}
 
     @router.get("/stock/{symbol}")
     def stock(symbol: str, period: str = "daily", start_date: Optional[str] = None, end_date: Optional[str] = None):
         code = normalize_code(market, symbol)
-        daily = history(market, code)
+        daily = _route_history(market, code)
         if not daily:
-            raise HTTPException(404, f"No data found for {code}")
+            return _no_data_404(market, code)
         allc = _resample(daily, period)
         start = _fmt_date(start_date) or (datetime.now() - timedelta(days=365)).strftime("%Y-%m-%d")
         end = _fmt_date(end_date) or datetime.now().strftime("%Y-%m-%d")
