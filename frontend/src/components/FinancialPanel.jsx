@@ -30,12 +30,65 @@ const CARD_SECTIONS = [
   {
     titleKey: 'financialCashflow',
     metrics: [
-      { key: 'operating_cf', labelKey: 'financialOperatingCF', src: 'cashflow', unit: '亿', noYoY: true },
+      // Sina's financial summary (the source) has no total operating cash flow, only the figure per share
+      { key: 'operating_cf_per_share', textKey: 'cfPerShare', src: 'cashflow', unit: 'CNY', noYoY: true, captionKey: 'cfNoTotal' },
     ],
   },
 ]
 
-function MetricCard({ label, value, unit, yoy, date, lang }) {
+// Texts this panel adds; ja/ko/fr like the market names in EarningsPanel
+const FIN_TEXT = {
+  zh: {
+    cfPerShare: '每股经营现金流', cny: '元',
+    cfNoTotal: '新浪财务摘要只有每股数据，没有总额',
+    grossBasis: '主营业务：100% 减成本率',
+    left: (list) => `新浪财务摘要里没有这家公司的${list}，这几项不显示。`,
+    ratiosFailed: '暂时读不到新浪的财务指标，请稍后再试。',
+    sep: '、',
+  },
+  en: {
+    cfPerShare: 'Operating cash flow per share', cny: 'CNY',
+    cfNoTotal: "Sina's financial summary gives this per share only, with no total",
+    grossBasis: 'Main business: 100% minus the cost ratio',
+    left: (list) => `Not in Sina's financial summary for this company, so not shown: ${list}.`,
+    ratiosFailed: 'Financial ratios could not be loaded from Sina just now. Please try again later.',
+    sep: ', ',
+  },
+  ja: {
+    cfPerShare: '1株当たり営業キャッシュフロー', cny: '元',
+    cfNoTotal: '新浪の財務サマリーは1株当たりの数値のみで、総額はありません',
+    grossBasis: '主要事業：100%から原価率を引いた値',
+    left: (list) => `新浪の財務サマリーにこの企業のデータがないため表示していません：${list}`,
+    ratiosFailed: '新浪の財務指標を今は読み込めません。しばらくしてからもう一度お試しください。',
+    sep: '、',
+  },
+  ko: {
+    cfPerShare: '주당 영업현금흐름', cny: 'CNY',
+    cfNoTotal: '시나 재무 요약에는 주당 수치만 있고 총액은 없습니다',
+    grossBasis: '주력 사업: 100%에서 원가율을 뺀 값',
+    left: (list) => `시나 재무 요약에 이 회사의 데이터가 없어 표시하지 않습니다: ${list}`,
+    ratiosFailed: '지금은 시나의 재무 지표를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    sep: ', ',
+  },
+  fr: {
+    cfPerShare: 'Flux de tréso. opérationnel par action', cny: 'CNY',
+    cfNoTotal: 'Le résumé financier de Sina ne donne que le montant par action, sans total',
+    grossBasis: 'Activité principale : 100 % moins le taux de coût',
+    left: (list) => `Absent du résumé financier de Sina pour cette société, donc non affiché : ${list}.`,
+    ratiosFailed: 'Les ratios financiers de Sina sont indisponibles pour le moment. Réessayez plus tard.',
+    sep: ', ',
+  },
+}
+const finText = (lang) => FIN_TEXT[lang] || FIN_TEXT.en
+
+// What the answer lists under "unavailable", in the order of the cards (the per-share cash flow has its own text;
+// the total cash flow is covered by that card's caption)
+const LEFT_OUT = [
+  ['gross_margin', 'financialGrossMargin'], ['net_margin', 'financialNetMargin'], ['roe', 'financialROE'],
+  ['revenue_growth', 'financialRevenueGrowth'],
+]
+
+function MetricCard({ label, value, unit, yoy, date, caption, lang }) {
   const t = T[lang]
   const isPositive = yoy !== null && yoy !== undefined && yoy > 0
   const isNegative = yoy !== null && yoy !== undefined && yoy < 0
@@ -67,7 +120,7 @@ function MetricCard({ label, value, unit, yoy, date, lang }) {
         <span style={{ fontSize: 22, fontWeight: 600, color: 'var(--text-primary)' }}>
           {fmtVal(value)}
         </span>
-        <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{unit === '亿' && lang !== 'zh' ? ' × CNY 100M' : unit}</span>
+        <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{unit === 'CNY' ? finText(lang).cny : unit}</span>
       </div>
 
       {hasYoY && (
@@ -96,12 +149,21 @@ function MetricCard({ label, value, unit, yoy, date, lang }) {
           {t.financialReportDate}: {date}
         </div>
       )}
+
+      {caption && (
+        <div style={{ fontSize: 11, color: 'var(--text-muted)', lineHeight: 1.4, maxWidth: 220 }}>{caption}</div>
+      )}
     </div>
   )
 }
 
-function SectionBlock({ titleKey, metrics, data, lang }) {
+function SectionBlock({ titleKey, metrics: allMetrics, data, lang }) {
   const t = T[lang]
+  const tx = finText(lang)
+  // a figure the source has none of for this company is left out (a note under the cards names it)
+  const missing = new Set(data?.unavailable || [])
+  const metrics = allMetrics.filter((m) => !missing.has(m.key))
+  if (!metrics.length) return null
 
   return (
     <div style={{ marginBottom: 20 }}>
@@ -119,7 +181,7 @@ function SectionBlock({ titleKey, metrics, data, lang }) {
         {t[titleKey]}
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        {metrics.map(({ key, labelKey, src, unit, noYoY }) => {
+        {metrics.map(({ key, labelKey, textKey, src, unit, noYoY, captionKey }) => {
           const bucket = data?.[src] || {}
           const raw = bucket[key]
           let value, yoy, date
@@ -133,15 +195,18 @@ function SectionBlock({ titleKey, metrics, data, lang }) {
             yoy = undefined
             date = undefined
           }
+          // gross margin: Sina's own margin row is empty, so the server takes 100% minus its cost ratio
+          const caption = captionKey ? tx[captionKey] : raw?.basis === 'cost_ratio' ? tx.grossBasis : null
 
           return (
             <MetricCard
               key={key}
-              label={t[labelKey]}
+              label={textKey ? tx[textKey] : t[labelKey]}
               value={value}
               unit={unit}
               yoy={yoy}
               date={date}
+              caption={caption}
               lang={lang}
             />
           )
@@ -149,6 +214,23 @@ function SectionBlock({ titleKey, metrics, data, lang }) {
       </div>
     </div>
   )
+}
+
+// Says plainly what is not shown and why, instead of cards with a dash
+function LeftOutNote({ data, lang }) {
+  const t = T[lang]
+  const tx = finText(lang)
+  let text = null
+  if (data.ratios_ok === false) {
+    text = tx.ratiosFailed
+  } else {
+    const missing = new Set(data.unavailable || [])
+    const names = LEFT_OUT.filter(([key, labelKey]) => labelKey && missing.has(key)).map(([, labelKey]) => t[labelKey])
+    if (missing.has('operating_cf_per_share')) names.push(tx.cfPerShare)
+    if (names.length) text = tx.left(names.join(tx.sep))
+  }
+  if (!text) return null
+  return <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: 1.5 }}>{text}</div>
 }
 
 export default function FinancialPanel({ stocks }) {
@@ -250,15 +332,18 @@ export default function FinancialPanel({ stocks }) {
 
             {data && !loading && (
               <div>
-                {CARD_SECTIONS.map(({ titleKey, metrics }) => (
-                  <SectionBlock
-                    key={titleKey}
-                    titleKey={titleKey}
-                    metrics={metrics}
-                    data={data}
-                    lang={lang}
-                  />
-                ))}
+                {/* ratios_ok false: Sina could not be read, so only the quote's P/E and P/B are known */}
+                {CARD_SECTIONS.filter((s) => data.ratios_ok !== false || s.titleKey === 'financialValuation')
+                  .map(({ titleKey, metrics }) => (
+                    <SectionBlock
+                      key={titleKey}
+                      titleKey={titleKey}
+                      metrics={metrics}
+                      data={data}
+                      lang={lang}
+                    />
+                  ))}
+                <LeftOutNote data={data} lang={lang} />
               </div>
             )}
           </div>

@@ -112,6 +112,62 @@ def _financial_indicator(symbol: str, start_year: str) -> pd.DataFrame:
     return out_df
 
 
+# Row names on Sina's guideline page, the source of every ratio below. Checked on the 2020-2026 pages of 600519,
+# 000858, 300750, 002594, 688981, 000001 and 601318 (2026-12-16). The Eastmoney-style names the code used to look for
+# ("营业总收入同比增长(%)", "经营活动产生的现金流量净额(元)") are not on it, so three cards were always empty.
+_ROWS = {
+    "net_margin": "销售净利率(%)",
+    "roe": "净资产收益率(%)",                    # year to date: the 9-month figure at 09-30, the full year at 12-31
+    "revenue_growth": "主营业务收入增长率(%)",      # year-to-date revenue against the same months a year earlier
+    "operating_cf_per_share": "每股经营性现金流(元)",  # year to date, CNY per share
+}
+# Sina's own gross-margin row is "--" in every period of every stock checked, but its cost ratio is filled in: gross
+# margin is 100 minus it (600519, 2024 annual: 100 - 8.0688 = 91.93%, the margin in Moutai's annual report).
+_GROSS_ROW, _COST_RATIO_ROW = "销售毛利率(%)", "主营业务成本率(%)"
+# The page has no total operating cash flow (only the per-share figure and ratios): "operating_cf" stays empty and
+# is listed under "unavailable", with the per-share figure in "operating_cf_per_share".
+_RATIO_KEYS = ("gross_margin", "net_margin", "roe", "revenue_growth", "operating_cf_per_share")
+
+
+def _series(rows: list, name: str, transform=None) -> list:
+    """[{"date", "value"}] oldest first for one row of the guideline table; periods Sina shows as "--" are left out."""
+    out = []
+    for r in rows:
+        v = _safe(r.get(name))
+        if v is not None:
+            out.append({"date": str(r.get("日期", ""))[:10], "value": transform(v) if transform else v})
+    return out
+
+
+def _latest(points: list, fallback_date: str) -> dict:
+    """{"value", "yoy", "date"}: the newest figure with its own report date, and its change against the same report
+    date a year earlier (year-to-date figures are only comparable with the same months)."""
+    if not points:
+        return {"value": None, "yoy": None, "date": fallback_date}
+    last = points[-1]
+    year_ago = f"{int(last['date'][:4]) - 1}{last['date'][4:]}" if last["date"][:4].isdigit() else ""
+    prev = next((p["value"] for p in points if p["date"] == year_ago), None)
+    return {"value": last["value"], "yoy": round(last["value"] - prev, 2) if prev is not None else None,
+            "date": last["date"]}
+
+
+def _ratios(rows: list) -> dict:
+    """The ratio part of the answer from the guideline rows (oldest first, as _financial_indicator gives them):
+    {"latest": {key: {"value", "yoy", "date"}}, "history": {key: [...]}, "gross_basis", "unavailable", "date"}."""
+    rows = sorted(rows, key=lambda r: str(r.get("日期", "")))
+    report_date = str(rows[-1].get("日期", ""))[:10] if rows else ""
+    history = {key: _series(rows, name) for key, name in _ROWS.items()}
+    history["gross_margin"] = _series(rows, _GROSS_ROW)
+    gross_basis = "reported" if history["gross_margin"] else None
+    if not history["gross_margin"]:
+        history["gross_margin"] = _series(rows, _COST_RATIO_ROW, lambda c: round(100 - c, 4))
+        gross_basis = "cost_ratio" if history["gross_margin"] else None
+    latest = {key: _latest(history[key], report_date) for key in _RATIO_KEYS}
+    unavailable = [key for key in _RATIO_KEYS if latest[key]["value"] is None] + ["operating_cf"]
+    return {"latest": latest, "history": history, "gross_basis": gross_basis, "unavailable": unavailable,
+            "date": report_date}
+
+
 _result_cache: dict = {}     # symbol -> (expires, result); quarterly figures, so 12h is plenty
 
 
@@ -138,18 +194,24 @@ def _build_financial(symbol: str) -> dict:
         "valuation": {},      # PE, PB
         "profitability": {},  # Gross Margin, Net Margin, ROE
         "growth": {},         # Revenue YoY
-        "cashflow": {},       # Operating Cash Flow
-        "history": {
+        "cashflow": {},       # Operating cash flow (per share: Sina has no total)
+        "history": {          # Sina's page has no P/E or P/B: those two stay empty
             "pe": [],
             "pb": [],
             "gross_margin": [],
             "net_margin": [],
             "roe": [],
             "revenue_growth": [],
+            "operating_cf": [],
+            "operating_cf_per_share": [],
         },
+        # figures the source has none of for this company (banks and insurers report no margins or revenue
+        # growth there); the page leaves those cards out and says so
+        "unavailable": [],
+        "ratios_ok": False,   # False: Sina's pages could not be read just now (nothing is known to be missing)
     }
 
-    # ── Valuation: PE / PB from yfinance ──────────────────────────────────────
+    # ── Valuation: PE / PB from Tencent quotes ────────────────────────────────
     try:
         val = _get_yf_valuation(symbol)
         result["valuation"]["pe_ttm"] = val.get("pe_ttm")
@@ -157,89 +219,24 @@ def _build_financial(symbol: str) -> dict:
     except Exception as e:
         print(f"[financial] valuation error for {symbol}: {e}")
 
-    # ── Financial ratios from stock_financial_analysis_indicator ──────────────
+    # ── Financial ratios from Sina's guideline pages ──────────────────────────
     try:
         df_fin = _financial_indicator(symbol, "2020")
         if df_fin is not None and not df_fin.empty:
-            # Normalise column names (strip whitespace)
-            df_fin.columns = [c.strip() for c in df_fin.columns]
-            df_fin = df_fin.sort_values("日期", ascending=True)
-
-            # Map Chinese column names to keys (AkShare column names vary by version)
-            col_map = {
-                "gross_margin": ["销售毛利率(%)", "毛利率(%)", "销售毛利率"],
-                "net_margin": ["净利率(%)", "销售净利率(%)", "净利率"],
-                "roe": ["净资产收益率(%)", "加权净资产收益率(%)", "净资产收益率"],
-                "revenue_growth": ["营业总收入同比增长(%)", "营业收入同比增长(%)", "营业总收入同比增长率(%)"],
-                "operating_cf": ["经营活动产生的现金流量净额(元)", "经营现金流量净额(元)", "经营活动现金流量净额(元)"],
-            }
-
-            def find_col(df, candidates):
-                for c in candidates:
-                    if c in df.columns:
-                        return c
-                # fuzzy: partial match
-                for c in candidates:
-                    base = c.rstrip("(%)")
-                    for col in df.columns:
-                        if base in col:
-                            return col
-                return None
-
-            def build_history(df, col_name, transform=None):
-                if col_name is None:
-                    return []
-                hist = []
-                for _, row in df.iterrows():
-                    v = _safe(row.get(col_name))
-                    if v is not None:
-                        if transform:
-                            v = transform(v)
-                        hist.append({"date": str(row["日期"])[:10], "value": v})
-                return hist
-
-            latest_fin = df_fin.iloc[-1]
-            prev_year_idx = max(0, len(df_fin) - 5)  # roughly 1 year back (quarterly)
-            prev_fin = df_fin.iloc[prev_year_idx]
-
-            for key, candidates in col_map.items():
-                col = find_col(df_fin, candidates)
-                val = _safe(latest_fin.get(col)) if col else None
-                prev_val = _safe(prev_fin.get(col)) if col else None
-                yoy = None
-                if val is not None and prev_val is not None and prev_val != 0:
-                    yoy = round(val - prev_val, 2)
-
-                if key == "operating_cf":
-                    result["cashflow"]["operating_cf"] = {
-                        "value": None,
-                        "yoy": None,
-                        "date": str(latest_fin.get("日期", ""))[:10],
-                    }
-                    raw_col = find_col(df_fin, candidates)
-                    if raw_col:
-                        raw_val = _safe(latest_fin.get(raw_col))
-                        # heuristic: if value > 1e4, it's in yuan, convert to 亿
-                        if raw_val is not None and abs(raw_val) > 1e4:
-                            result["cashflow"]["operating_cf"]["value"] = round(raw_val / 1e8, 2)
-                        else:
-                            result["cashflow"]["operating_cf"]["value"] = raw_val
-                    result["history"]["operating_cf"] = build_history(df_fin, raw_col)
-                elif key in ("gross_margin", "net_margin", "roe"):
-                    result["profitability"][key] = {
-                        "value": val,
-                        "yoy": yoy,
-                        "date": str(latest_fin.get("日期", ""))[:10],
-                    }
-                    result["history"][key] = build_history(df_fin, col)
-                elif key == "revenue_growth":
-                    result["growth"]["revenue_growth"] = {
-                        "value": val,
-                        "yoy": None,
-                        "date": str(latest_fin.get("日期", ""))[:10],
-                    }
-                    result["history"]["revenue_growth"] = build_history(df_fin, col)
-
+            df_fin.columns = [str(c).strip() for c in df_fin.columns]
+            ratios = _ratios(df_fin.to_dict("records"))
+            latest, date = ratios["latest"], ratios["date"]
+            for key in ("gross_margin", "net_margin", "roe"):
+                result["profitability"][key] = latest[key]
+            if ratios["gross_basis"] == "cost_ratio":
+                result["profitability"]["gross_margin"]["basis"] = "cost_ratio"   # 100 - 主营业务成本率
+            # the growth rate's own change in points was never shown: yoy stays empty
+            result["growth"]["revenue_growth"] = {**latest["revenue_growth"], "yoy": None}
+            result["cashflow"]["operating_cf"] = {"value": None, "yoy": None, "date": date}
+            result["cashflow"]["operating_cf_per_share"] = latest["operating_cf_per_share"]
+            result["history"].update(ratios["history"])
+            result["unavailable"] = ratios["unavailable"]
+            result["ratios_ok"] = True
     except Exception as e:
         print(f"[financial] ratios error for {symbol}: {e}")
 
