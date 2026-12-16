@@ -169,7 +169,9 @@ function CompanyFundamentals({ code, t }) {
 function Financials({ data, t }) {
   const [freq, setFreq] = useState('annual')
   const f = (freq === 'annual' ? data.annual : data.quarterly) || data.annual
-  const option = useMemo(() => ({
+  // THEME is read when the option is built: a theme switch must build it again (it kept the dark colours on white)
+  const theme = useThemeStore((s) => s.theme)
+  const option = useMemo(() => (void theme, {
     backgroundColor: 'transparent',
     grid: { left: 64, right: 52, top: 36, bottom: 28 },
     legend: { top: 0, left: 0, itemWidth: 12, itemHeight: 8, textStyle: { color: THEME.text, fontSize: 11 } },
@@ -187,7 +189,7 @@ function Financials({ data, t }) {
       { name: t.netIncome, type: 'bar', data: f.net_income.map((v) => ({ value: v, itemStyle: { color: v < 0 ? RED : TEAL } })), barMaxWidth: 34, itemStyle: { color: TEAL, borderRadius: [3, 3, 0, 0] } },
       { name: t.netMargin, type: 'line', yAxisIndex: 1, data: f.net_margin, symbolSize: 6, lineStyle: { width: 2, color: AMBER }, itemStyle: { color: AMBER } },
     ],
-  }), [f, t])
+  }), [f, t, theme])
 
   const growth = f.revenue.map((v, i) => {
     const j = freq === 'annual' ? i - 1 : -1   // quarterly YoY would need 8 quarters; we only get 4
@@ -231,7 +233,8 @@ function Financials({ data, t }) {
 }
 
 function Earnings({ rows, t }) {
-  const option = useMemo(() => ({
+  const theme = useThemeStore((s) => s.theme)   // THEME colours, read when the option is built
+  const option = useMemo(() => (void theme, {
     backgroundColor: 'transparent',
     grid: { left: 44, right: 12, top: 30, bottom: 24 },
     legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: THEME.text, fontSize: 11 } },
@@ -242,7 +245,7 @@ function Earnings({ rows, t }) {
       { name: t.estimate, type: 'scatter', symbol: 'circle', symbolSize: 13, data: rows.map((r) => r.estimate), itemStyle: { color: 'transparent', borderColor: THEME.text, borderWidth: 2 } },
       { name: t.actual, type: 'scatter', symbolSize: 13, data: rows.map((r) => ({ value: r.eps, itemStyle: { color: r.eps >= (r.estimate ?? r.eps) ? GREEN : RED } })), itemStyle: { color: GREEN } },
     ],
-  }), [rows, t])
+  }), [rows, t, theme])
   return (
     <section className="fu-card">
       <h4 className="fu-h">{t.earnings}</h4>
