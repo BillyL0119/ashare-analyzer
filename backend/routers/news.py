@@ -21,6 +21,7 @@ import xml.etree.ElementTree as ET
 
 from services import news_gist
 from datetime import datetime, timezone, timedelta
+from urllib.parse import urlparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 logger = logging.getLogger("news")
@@ -431,39 +432,66 @@ def _fetch_rss_source(name: str, url: str, lang: str, limit: int = 10) -> list[d
         return []
 
 
-def _fetch_sina_global(limit: int = 15) -> list[dict]:
+# Sina's roll feed (feed.mix.sina.com.cn, pageid 153): the channel ids 2513 and 2514 this code used to read now give
+# entertainment (ent.sina.com.cn film stories) and military news from 2023 (mil.news.sina.com.cn), which the pages
+# showed as finance and "breaking" news (found 2026-12-15). Finance channels checked the same day, all items on
+# finance.sina.com.cn and from the last hours: 2516 财经, 2517 股市, 2518 美股 / global markets. Whatever a channel
+# turns into later, only finance.sina.com.cn articles of the last few days are kept.
+_SINA_ROLL = 'https://feed.mix.sina.com.cn/api/roll/get'
+SINA_GLOBAL_LID, SINA_STOCKS_LID, SINA_FINANCE_LID = 2518, 2517, 2516
+_SINA_MAX_AGE = 3 * 86400
+
+
+def _sina_published(item: dict, now: float) -> Optional[int]:
+    """When a roll item was published (its mtime, else ctime), or None unless it is a finance.sina.com.cn article
+    first published within the last few days."""
+    host = (urlparse((item.get('url') or '').strip()).hostname or '').lower()
+    if host != 'finance.sina.com.cn' and not host.endswith('.finance.sina.com.cn'):
+        return None
+    stamps = {}
+    for k in ('mtime', 'ctime'):
+        try:
+            stamps[k] = int(item.get(k))
+        except (TypeError, ValueError):
+            pass
+    if not stamps or now - min(stamps.values()) > _SINA_MAX_AGE or max(stamps.values()) > now + 3600:
+        return None
+    return stamps.get('mtime', stamps.get('ctime'))
+
+
+def _sina_roll(lid: int, num: int, source: str, classify) -> list[dict]:
+    """One Sina finance channel as news items (finance articles of the last few days only)."""
     try:
-        r = requests.get(
-            'https://feed.mix.sina.com.cn/api/roll/get',
-            params={'pageid': 153, 'lid': 2513, 'k': '', 'num': limit, 'page': 1},
-            headers={'User-Agent': 'Mozilla/5.0', 'Referer': 'https://finance.sina.com.cn'},
-            timeout=8,
-        )
-        data = r.json()
-        items_raw = data.get('result', {}).get('data', [])
-        result = []
-        for item in items_raw:
-            title = (item.get('title') or '').strip()
-            if not title:
-                continue
-            mtime = item.get('mtime', '')
-            try:
-                pub_iso = _bj_iso(datetime.fromtimestamp(int(mtime), _BJ))
-            except Exception:
-                pub_iso = _bj_iso()
-            result.append({
-                'title': title,
-                'summary': (item.get('intro') or '')[:300],
-                'source': '新浪财经',
-                'published_at': pub_iso,
-                'url': (item.get('url') or '').strip(),
-                'lang': 'cn',
-                'category': _classify(title),
-            })
-        return result
+        r = requests.get(_SINA_ROLL, params={'pageid': 153, 'lid': lid, 'k': '', 'num': num, 'page': 1},
+                         headers={'User-Agent': 'Mozilla/5.0', 'Referer': 'https://finance.sina.com.cn'}, timeout=8)
+        items_raw = (r.json().get('result') or {}).get('data') or []
     except Exception as exc:
-        logger.warning("Sina Finance fetch failed: %s", exc)
+        logger.warning("Sina roll lid=%s failed: %s", lid, exc)
         return []
+    now = time.time()
+    result = []
+    for item in items_raw:
+        title = (item.get('title') or '').strip()
+        published = _sina_published(item, now)
+        if not title or published is None:
+            continue
+        result.append({
+            'title': title,
+            'summary': (item.get('intro') or '')[:300],
+            'source': source,
+            'published_at': _bj_iso(datetime.fromtimestamp(published, _BJ)),
+            'url': (item.get('url') or '').strip(),
+            'lang': 'cn',
+            'category': classify(title),
+        })
+    dropped = len(items_raw) - len(result)
+    if dropped:
+        logger.info("Sina roll lid=%s: kept %d, dropped %d (not finance.sina.com.cn or too old)", lid, len(result), dropped)
+    return result
+
+
+def _fetch_sina_global(limit: int = 15) -> list[dict]:
+    return _sina_roll(SINA_GLOBAL_LID, limit, '新浪财经', _classify)
 
 
 @router.get('/global')
@@ -538,77 +566,13 @@ def _classify_daily(text: str) -> str:
 
 
 def _fetch_em_market_flash() -> list[dict]:
-    """东方财富市场快讯（全市场要闻）."""
-    try:
-        r = requests.get(
-            'https://feed.mix.sina.com.cn/api/roll/get',
-            params={'pageid': 153, 'lid': 2516, 'k': '', 'num': 20, 'page': 1},
-            headers={'User-Agent': 'Mozilla/5.0', 'Referer': 'https://finance.sina.com.cn'},
-            timeout=8,
-        )
-        data = r.json()
-        items_raw = data.get('result', {}).get('data', [])
-        result = []
-        for item in items_raw:
-            title = (item.get('title') or '').strip()
-            if not title:
-                continue
-            mtime = item.get('mtime', '')
-            try:
-                pub_iso = _bj_iso(datetime.fromtimestamp(int(mtime), _BJ))
-            except Exception:
-                pub_iso = _bj_iso()
-            result.append({
-                'title': title,
-                'summary': (item.get('intro') or '')[:300],
-                'source': '新浪财经要闻',
-                'published_at': pub_iso,
-                'url': (item.get('url') or '').strip(),
-                'lang': 'cn',
-                'category': _classify_daily(title),
-            })
-        logger.info("Sina market flash (lid=2516) returned %d items", len(result))
-        return result
-    except Exception as exc:
-        logger.warning("Sina market flash fetch failed: %s", exc)
-        return []
+    """新浪财经要闻（财经频道 lid=2516）."""
+    return _sina_roll(SINA_FINANCE_LID, 20, '新浪财经要闻', _classify_daily)
 
 
 def _fetch_sina_cn_stock() -> list[dict]:
-    """新浪财经 A股行情频道（lid=2514，与综合财经 lid=2513 内容不同）."""
-    try:
-        r = requests.get(
-            'https://feed.mix.sina.com.cn/api/roll/get',
-            params={'pageid': 153, 'lid': 2514, 'k': '', 'num': 20, 'page': 1},
-            headers={'User-Agent': 'Mozilla/5.0', 'Referer': 'https://finance.sina.com.cn'},
-            timeout=8,
-        )
-        data = r.json()
-        items_raw = data.get('result', {}).get('data', [])
-        result = []
-        for item in items_raw:
-            title = (item.get('title') or '').strip()
-            if not title:
-                continue
-            mtime = item.get('mtime', '')
-            try:
-                pub_iso = _bj_iso(datetime.fromtimestamp(int(mtime), _BJ))
-            except Exception:
-                pub_iso = _bj_iso()
-            result.append({
-                'title': title,
-                'summary': (item.get('intro') or '')[:300],
-                'source': '新浪A股',
-                'published_at': pub_iso,
-                'url': (item.get('url') or '').strip(),
-                'lang': 'cn',
-                'category': _classify_daily(title),
-            })
-        logger.info("Sina A股 (lid=2514) returned %d items", len(result))
-        return result
-    except Exception as exc:
-        logger.warning("Sina A股 fetch failed: %s", exc)
-        return []
+    """新浪财经股市频道（lid=2517：A股、港股、美股）."""
+    return _sina_roll(SINA_STOCKS_LID, 20, '新浪股市', _classify_daily)
 
 
 def _fetch_eastmoney_market() -> list[dict]:

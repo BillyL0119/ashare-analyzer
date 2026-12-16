@@ -5,6 +5,7 @@ const EN = {
   '新浪财经': 'Sina Finance',
   '新浪财经要闻': 'Sina Finance Headlines',
   '新浪A股': 'Sina A-shares',
+  '新浪股市': 'Sina Finance Stocks',
   '东方财富': 'East Money',
   '东方财富网': 'East Money',
   '证券时报': 'Securities Times',

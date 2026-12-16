@@ -84,6 +84,7 @@ def _right_language(lang: str, text: str) -> bool:
 _SOURCE_NAMES = {
     "新浪财经要闻": {"en": "Sina Finance"},
     "新浪A股": {"en": "Sina Finance (A-shares)"},
+    "新浪股市": {"en": "Sina Finance (stocks)"},
     "Guardian Business": {"zh": "卫报商业"},
     "BBC Business": {"zh": "BBC 商业"},
 }
