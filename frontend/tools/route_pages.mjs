@@ -100,6 +100,39 @@ const swap = (html, re, value) => (re.test(html) ? html.replace(re, value) : htm
 
 const HOME_ZH = [base.match(/<title>([\s\S]*?)<\/title>/)[1], base.match(/<meta name="description" content="([^"]*)"/)[1]]
 
+// The text for readers and crawlers without scripts: index.html's <noscript> block (Chinese: the site and its pages)
+// under the page's own heading and description. An English page gets the same in English, with links to the English
+// versions. (Each page used to show the same Chinese block with the heading "Best Friend Stock", English pages too.)
+const NOSCRIPT = /<noscript>[\s\S]*?<\/noscript>/
+if (!NOSCRIPT.test(base) || !/<h1>Best Friend Stock<\/h1>/.test(base.match(NOSCRIPT)[0])) throw new Error('index.html: the <noscript> block is not as expected')
+const NOSCRIPT_EN_LINKS = [
+  ['/', 'Stock analysis', ': charts and indicators for US, China A-share, Hong Kong and Japan stocks'],
+  ['/screener', 'Stock screener'], ['/heatmap', 'Market heatmap'], ['/news', 'News'], ['/macro', 'Economic calendar'],
+  ['/paper', 'Paper trading'], ['/time-machine', 'History time machine'], ['/kline-training', 'K-line training'],
+  ['/governor', 'Be the Fed Chair'], ['/study', 'Economics study center'], ['/cases', 'Economics case library'],
+  ['/diagrams', 'Economics diagram lab'], ['/class', 'Classes for teachers'], ['/universities', 'Business school guide'],
+  ['/career', 'Finance career guide'], ['/ai-teacher', 'AI economics teacher'], ['/privacy', 'Privacy policy'],
+]
+const heading = (title) => title.replace(/\s*\|\s*Best ?Friend ?Stock\s*$/i, '')
+function noscript(html, lang, title, desc) {
+  const own = title ? `<h1>${esc(heading(title))}</h1>\n        <p>${esc(desc)}</p>` : ''
+  if (lang !== 'en') {
+    return own ? html.replace(NOSCRIPT, (block) => block.replace('<h1>Best Friend Stock</h1>', () => own)) : html
+  }
+  const items = NOSCRIPT_EN_LINKS.map(([href, name, more = '']) => `<li><a href="${href}?lang=en">${name}</a>${more}</li>`)
+  const block = `<noscript>
+      <div style="font-family:sans-serif;max-width:860px;margin:0 auto;padding:24px;">
+        ${own || '<h1>Best Friend Stock</h1>'}
+        <p>Best Friend Stock is a free stock and economics learning site for students. This page needs JavaScript to work; these are the site's pages.</p>
+        <ul>
+          ${items.join('\n          ')}
+        </ul>
+        <p>For learning only, not investment advice.</p>
+      </div>
+    </noscript>`
+  return html.replace(NOSCRIPT, () => block)
+}
+
 // One page in one language: its own title, description, Open Graph, canonical, html lang and hreflang links.
 // data-static tells the inline head script in index.html to leave these tags alone.
 function page(route, lang, title, desc) {
@@ -121,7 +154,7 @@ function page(route, lang, title, desc) {
     <link rel="alternate" hreflang="zh" href="${zhUrl}" />
     <link rel="alternate" hreflang="en" href="${enUrl}" />
     <link rel="alternate" hreflang="x-default" href="${enUrl}" />`)
-  return html
+  return noscript(html, lang, route ? title : '', desc)
 }
 
 let written = 0
@@ -141,18 +174,81 @@ console.log(`route pages: ${written} written (Chinese and English)`)
 // there (deploy/nginx/ashare, `location /`), and a real 404 with dist/_404.html for everything else. The list comes
 // from src/routes.js, so a new page needs no change on the web server. _ok is written last: until it exists nginx
 // keeps answering every address with the app (a build that stopped half-way must not turn the whole site into 404s).
+//
+// Each copy has the head of the addresses it answers, never the home page's (a canonical pointing at the home page told
+// search engines that every China, Hong Kong and Japan stock page was a copy of it):
+//   - a segment that is one page (/heatmap, /about, ...) answers only /heatmap/ and mistyped deeper addresses: it gets
+//     that page's Chinese head, canonical /heatmap (no trailing slash) included;
+//   - a segment of many pages (a stock, a course, a class invite, a case) gets a head of its own without a canonical
+//     and og:url: the app writes the address's own (src/utils/pageHead.js, with ?lang=en and the hreflang links). Its
+//     description is Chinese, with the English one in data-en for an address opened with ?lang=en;
+//   - pages search engines must leave out (alerts, the admin pages, class invites) are marked noindex here already,
+//     because a crawler that runs no script reads only this.
+const MANY = {
+  stock: [['A股、港股、日股个股行情 · K线 · AI分析 | BestFriendStock',
+    '查看 A 股、港股和日股个股的最新行情、K 线图、技术指标和 AI 分析。专为学生设计，仅供学习，不构成投资建议。'],
+  ['Stock quotes, charts and AI analysis: China, Hong Kong and Japan | Best Friend Stock',
+    'Latest quotes, candlestick charts, technical indicators and AI analysis for China A-share, Hong Kong and Japan stocks. Built for students. For learning only, not investment advice.']],
+  study: [PAGES.study, EN.study],
+  class: [PAGES.class, EN.class],
+  cases: [PAGES.cases, EN.cases],
+  alerts: [['价格和财报提醒 | BestFriendStock', '给关注的股票设置价格、涨跌幅、均线和财报提醒。'],
+    ['Price and earnings alerts | Best Friend Stock', 'Set price, daily move, moving-average and earnings alerts for the stocks you follow.']],
+  admin: [['Admin | BestFriendStock', ''], ['Admin | Best Friend Stock', '']],
+}
+const NOINDEX = new Set(['alerts', 'admin', 'class'])
+
+// Title and description tags (the page's own, Open Graph, Twitter) without the address ones: for the shells and the
+// 404 page, which have no address of their own. `descEn`: the English description, for an address with ?lang=en.
+function ownTexts(html, title, desc, descEn) {
+  html = swap(html, /<title>[\s\S]*?<\/title>/, () => `<title>${esc(title)}</title>`)
+  for (const [re, tagStart] of [[/<meta property="og:title" content="[^"]*"/, '<meta property="og:title"'], [/<meta name="twitter:title" content="[^"]*"/, '<meta name="twitter:title"']]) {
+    html = swap(html, re, () => `${tagStart} content="${esc(title)}"`)
+  }
+  if (desc) {
+    const en = descEn ? ` data-en="${esc(descEn)}"` : ''
+    html = swap(html, /<meta name="description" content="[^"]*"/, () => `<meta name="description" content="${esc(desc)}"${en}`)
+    html = swap(html, /<meta property="og:description" content="[^"]*"/, () => `<meta property="og:description" content="${esc(desc)}"`)
+    html = swap(html, /<meta name="twitter:description" content="[^"]*"/, () => `<meta name="twitter:description" content="${esc(desc)}"`)
+  } else {
+    html = html.replace(/[ \t]*<meta (?:name="description"|property="og:description"|name="twitter:description") content="[^"]*"\s*\/?>\n?/g, '')
+  }
+  return html.replace(/[ \t]*<link rel="canonical" href="[^"]*"\s*\/?>\n?/, '').replace(/[ \t]*<meta property="og:url" content="[^"]*"\s*\/?>\n?/, '')
+}
+const checkNoHomeTags = (html, what) => {
+  if (/<link rel="canonical"|<meta property="og:url"/.test(html) || html.includes(HOME_ZH[1])) throw new Error(`${what} still has the home page's tags`)
+}
+
+function shell(seg) {
+  if (!MANY[seg]) {
+    if (!PAGES[seg]) throw new Error(`route segment without a head: ${seg} (add it to PAGES or MANY in tools/route_pages.mjs)`)
+    // /heatmap/?lang=en gets this Chinese page too: the app shows the English description (data-en) then
+    return page(seg, 'zh', ...PAGES[seg]).replace(/<meta name="description" content="[^"]*"/, (tag) => `${tag} data-en="${esc(EN[seg][1])}"`)
+  }
+  const [[title, desc], [, descEn]] = MANY[seg]
+  let html = swap(base, /<html lang="[^"]*"/, '<html lang="zh-CN"')
+  html = ownTexts(html, title, desc, descEn)
+  if (NOINDEX.has(seg)) html = html.replace(/<meta name="robots" content="[^"]*"/, '<meta name="robots" content="noindex, nofollow"')
+  checkNoHomeTags(html, `the ${seg} shell`)
+  return desc ? noscript(html, 'zh', title, desc) : html
+}
+
 const routes = join(dist, '_routes')
 rmSync(routes, { recursive: true, force: true })
 for (const seg of ROUTE_ROOTS) {
   if (!/^[A-Za-z0-9_-]+$/.test(seg)) throw new Error(`route segment nginx cannot match: ${seg}`)
   mkdirSync(join(routes, seg), { recursive: true })
-  writeFileSync(join(routes, seg, 'index.html'), base)
+  writeFileSync(join(routes, seg, 'index.html'), shell(seg))
 }
-// The 404 page: the same app files, marked so that Root.jsx shows "page not found" and search engines drop the address
-let missing = base
+// The 404 page: the same app files, marked so that Root.jsx shows "page not found" and search engines drop the address.
+// It has its own title and description, not the home page's (a shared broken link looked like a link to the home page),
+// and no canonical or og:url.
+const NOT_FOUND = ['Page not found | Best Friend Stock', 'This address does not exist. The link may be mistyped, or the page may have moved.']
+let missing = noscript(base, 'en', ...NOT_FOUND)
 missing = swap(missing, /<html lang="[^"]*"/, '<html lang="en" data-static="1"')
-missing = swap(missing, /<title>[\s\S]*?<\/title>/, '<title>Page not found | Best Friend Stock</title>')
-missing = swap(missing, /\s*<link rel="canonical" href="[^"]*"\s*\/?>/, '')
+missing = ownTexts(missing, ...NOT_FOUND)
+missing = swap(missing, /<meta property="og:locale" content="[^"]*"/, '<meta property="og:locale" content="en_US"')
+checkNoHomeTags(missing, 'the 404 page')
 missing = missing.replace(/\s*<meta name="robots" content="[^"]*"\s*\/?>/g, '')
 missing = missing.replace('<head>', '<head>\n    <meta name="robots" content="noindex" />\n    <meta name="bfs-status" content="404" />')
 if (!missing.includes('name="bfs-status"')) throw new Error('could not mark the 404 page')

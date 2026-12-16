@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useRef } from 'react'
+import { useLocation, useNavigationType } from 'react-router-dom'
 import { lazyRetry } from './utils/lazyRetry'
 import { freshLoad } from './utils/chunkReload'
 import SwitchToMobile from './components/SwitchToMobile'
 import { currentUI } from './utils/device'
+import { applyHead, applyShellDescription, asksEnglish, headFor } from './utils/pageHead'
 
 // Phones and in-app browsers (Instagram, TikTok, ...) get the app-style UI; everything else the full site.
 // Each UI is its own chunk, so phones never download the desktop app (and its chart library) up front.
@@ -30,6 +31,18 @@ export default function Root() {
   // A visitor who chose the full site keeps it (currentUI() reads that choice).
   const { pathname } = useLocation()
   const toPhone = !notFound && ui === 'desktop' && currentUI() === 'mobile'
+  // Canonical, og:url, hreflang and robots of the page on show, in both UIs (utils/pageHead.js). The English version is
+  // the address with ?lang=en. The app rewrites an address in place now and then (a stock page drops the query, the
+  // study centre moves to a course): a rewrite keeps the page's language version, a new page takes its own address's.
+  const navType = useNavigationType()
+  const english = useRef(null)
+  useEffect(() => {
+    if (notFound) return                  // the 404 page keeps its noindex and has no canonical
+    const first = english.current === null
+    english.current = asksEnglish(window.location.search) || (navType === 'REPLACE' && english.current === true)
+    applyHead(document, headFor(pathname, english.current))
+    if (first) applyShellDescription(document, english.current)
+  }, [pathname, navType])
   useEffect(() => {
     if (!toPhone) return undefined
     freshLoad()

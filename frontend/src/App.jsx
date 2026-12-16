@@ -203,7 +203,7 @@ export default function App() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // Update document title and canonical on tab/stock change for SEO
+  // Update document title on tab/stock change for SEO (the canonical and the other address tags: Root.jsx)
   useEffect(() => {
     // When stocks are selected in the analysis tab, show a stock-specific title
     // A stock opened from a URL only knows its code at first: keep the server-rendered title (it carries the company name)
@@ -299,17 +299,7 @@ export default function App() {
     if (!caseRouteMatch && location.pathname !== '/privacy') document.title = set[appTab] || set.analysis
   }, [appTab, selectedSymbols, location.pathname, lang]) // eslint-disable-line
 
-  // Robots and canonical for every page (its own effect: the title effect above returns early on some stock pages)
-  useEffect(() => {
-    const robots = document.querySelector('meta[name="robots"]')
-    if (robots) robots.setAttribute('content', (appTab === 'admin' || appTab === 'quant' || appTab === 'journal' || appTab === 'messages' || appTab === 'errors' || appTab === 'alerts') ? 'noindex, nofollow' : 'index, follow, max-snippet:-1, max-image-preview:large')
-    let canonical = document.querySelector('link[rel="canonical"]')
-    if (canonical) {
-      // the English versions of the main pages live at ?lang=en (tools/route_pages.mjs): keep that in their canonical
-      const enPage = /[?&]lang=en\b/.test(window.location.search) && document.documentElement.getAttribute('data-static')
-      canonical.setAttribute('href', 'https://bestfriendstock.com' + location.pathname + (enPage ? '?lang=en' : ''))
-    }
-  }, [appTab, location.pathname])
+  // Robots, canonical, og:url and hreflang: Root.jsx keeps them up to date for both UIs (utils/pageHead.js)
 
   // A stock's address opens that stock: /stock/:market/:code. On arrival, and whenever something only changes the
   // address: a notification, a ticker in the events calendar, the browser's Back and Forward. (Search and the

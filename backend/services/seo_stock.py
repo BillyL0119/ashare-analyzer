@@ -4,7 +4,8 @@ The server-rendered head of a US stock page (/stock/us/<TICKER>), in Chinese (th
 main.py's /seo/stock/us/<symbol> route (nginx sends /stock/us/<TICKER> there) takes frontend/dist/index.html and calls
 render() with the stock's latest quote. Each language gets its own title, description, Open Graph tags, html lang,
 self-referencing canonical and zh / en / x-default hreflang links, plus a <noscript> summary for crawlers that do not
-run scripts. `data-static` on <html> tells the inline head script in index.html and App.jsx to keep these tags.
+run scripts. `data-static` on <html> tells the inline head script in index.html to keep these tags; the app writes the
+same canonical, og:url and hreflang values (frontend/src/utils/pageHead.js).
 """
 import html
 import re

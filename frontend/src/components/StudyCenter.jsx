@@ -1019,9 +1019,12 @@ export default function StudyCenter({ lang }) {
       .finally(() => setLoadingCurr(false))
   }, [activeExam])
 
-  // Keep URL in sync with the active exam
+  // Keep the address in sync with the active course. The default course (stock basics) is /study itself, the address
+  // the static page, the sitemap and search engines know: it used to become /study/stocks, which then declared itself
+  // the canonical. ?lang= stays: /study?lang=en is the English version and must not turn into the Chinese one.
   useEffect(() => {
-    navigate(`/study/${activeExam}`, { replace: true })
+    const lang = new URLSearchParams(window.location.search).get('lang')
+    navigate({ pathname: activeExam === 'stocks' ? '/study' : `/study/${activeExam}`, search: lang ? `?lang=${encodeURIComponent(lang)}` : '' }, { replace: true })
   }, [activeExam]) // eslint-disable-line
 
   // On login: load cloud study progress into localStorage and refresh current exam
