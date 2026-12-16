@@ -29,6 +29,26 @@ const DIM_LABEL = {
   risk:        { zh: '风险控制', en: 'Risk Control' },
 }
 
+// Parts of the score with no data behind them ("missing" in the answer) count neither for nor against the stock;
+// these texts say so. Chinese or English, like the rest of this panel and the server's notes
+const SCORE_TEXT = {
+  zh: {
+    noGrade: '数据不足，暂不评级', noData: '数据不足，暂不评分',
+    leftOut: (n) => `另有 ${n} 分的指标暂无数据，不计入。`,
+    notFound: '没有找到这只股票的数据。',
+  },
+  en: {
+    noGrade: 'Not enough data for a rating', noData: 'Not enough data, not scored',
+    leftOut: (n) => `Parts worth ${n} more points have no data and are left out.`,
+    notFound: 'No data was found for this symbol.',
+  },
+}
+const scoreText = (lang) => (lang === 'zh' ? SCORE_TEXT.zh : SCORE_TEXT.en)
+// the dimensions with some data: one with none is left off the radar (a radar needs three axes)
+const chartDims = (dimensions) => Object.entries(DIM_LABEL).filter(([k]) => dimensions[k]?.max > 0)
+// points a dimension's parts without data would have carried
+const missingWeight = (dim) => dim.details.reduce((s, d) => s + (d.missing ? d.weight || 0 : 0), 0)
+
 function ScoreRing({ score, grade }) {
   const color = GRADE_COLOR[grade] || '#6c9cff'
   const r = 54, cx = 70, cy = 70
@@ -61,13 +81,12 @@ function ScoreRing({ score, grade }) {
 
 function RadarChart({ dimensions }) {
   const isCN = useLangStore((s) => s.lang) === 'zh'
-  const indicators = Object.values(DIM_LABEL).map((v) => ({
+  const shown = chartDims(dimensions)
+  const indicators = shown.map(([, v]) => ({
     name: isCN ? v.zh : v.en,
     max: 100,
   }))
-  const data = Object.values(dimensions).map((d) =>
-    Math.round(d.score / d.max * 100)
-  )
+  const data = shown.map(([k]) => Math.round(dimensions[k].score / dimensions[k].max * 100))
   const option = {
     backgroundColor: 'transparent',
     radar: {
@@ -96,10 +115,13 @@ function RadarChart({ dimensions }) {
   return <ReactECharts option={option} style={{ height: 260, width: '100%' }} opts={{ renderer: 'svg' }} />
 }
 
-function DimCard({ dimKey, dim, isCN }) {
+function DimCard({ dimKey, dim, isCN, lang }) {
   const label = DIM_LABEL[dimKey]
-  const pct = Math.round(dim.score / dim.max * 100)
+  const tx = scoreText(lang)
+  const empty = !(dim.max > 0)              // no part of this dimension has data
+  const pct = empty ? 0 : Math.round(dim.score / dim.max * 100)
   const barColor = pct >= 70 ? '#3fb67a' : pct >= 50 ? '#fbbf24' : '#e5484d'
+  const leftOut = missingWeight(dim)
   return (
     <div style={{
       background: 'var(--bg-tertiary)', border: '1px solid var(--border-primary)',
@@ -109,17 +131,19 @@ function DimCard({ dimKey, dim, isCN }) {
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>
           {isCN ? label.zh : label.en}
         </span>
-        <span style={{ fontSize: 13, fontWeight: 600, color: barColor }}>
-          {dim.score} / {dim.max}
+        <span style={{ fontSize: 13, fontWeight: 600, color: empty ? 'var(--text-muted)' : barColor }}>
+          {empty ? tx.noData : `${dim.score} / ${dim.max}`}
         </span>
       </div>
-      <div style={{ height: 5, background: 'var(--border-primary)', borderRadius: 3, overflow: 'hidden', marginBottom: 10 }}>
-        <div style={{
-          height: '100%', width: `${pct}%`, borderRadius: 3,
-          background: `${barColor}`,
-          transition: 'width 0.6s ease',
-        }} />
-      </div>
+      {!empty && (
+        <div style={{ height: 5, background: 'var(--border-primary)', borderRadius: 3, overflow: 'hidden', marginBottom: 10 }}>
+          <div style={{
+            height: '100%', width: `${pct}%`, borderRadius: 3,
+            background: `${barColor}`,
+            transition: 'width 0.6s ease',
+          }} />
+        </div>
+      )}
       {dim.details.map((d, i) => (
         <div key={i} style={{
           display: 'grid', gridTemplateColumns: '68px minmax(0, 1fr) auto', alignItems: 'baseline',
@@ -134,12 +158,16 @@ function DimCard({ dimKey, dim, isCN }) {
           </span>
           <span style={{
             fontSize: 11, fontWeight: 600, fontVariantNumeric: 'tabular-nums',
-            color: d.score >= d.max * 0.7 ? '#3fb67a' : d.score >= d.max * 0.4 ? '#fbbf24' : '#e5484d',
+            color: d.missing ? 'var(--text-muted)'
+              : d.score >= d.max * 0.7 ? '#3fb67a' : d.score >= d.max * 0.4 ? '#fbbf24' : '#e5484d',
           }}>
-            {d.score}/{d.max}
+            {d.missing ? '—' : `${d.score}/${d.max}`}
           </span>
         </div>
       ))}
+      {!empty && leftOut > 0 && (
+        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>{tx.leftOut(leftOut)}</div>
+      )}
     </div>
   )
 }
@@ -148,6 +176,7 @@ export default function ScorePanel({ stocks }) {
   useThemeStore((s) => s.theme) // re-render on theme toggle
   const lang = useLangStore((s) => s.lang)
   const isCN = lang === 'zh'
+  const tx = scoreText(lang)
   const [dataMap, setDataMap] = useState({})
   const [loading, setLoading] = useState(false)
 
@@ -160,7 +189,7 @@ export default function ScorePanel({ stocks }) {
       stocks.map((s) =>
         getStockScore(s.code)
           .then((r) => [s.code, r.data])
-          .catch((e) => [s.code, { error: e.message }])
+          .catch((e) => [s.code, { error: e.message, notFound: e?.response?.status === 404 }])
       )
     ).then((pairs) => {
       const map = {}
@@ -215,12 +244,13 @@ export default function ScorePanel({ stocks }) {
         if (d.error) return (
           <div key={s.code} style={{
             background: THEME.gridBg, border: `1px solid ${THEME.border}`,
-            borderRadius: 10, padding: 20, color: '#e5484d', fontSize: 13,
+            borderRadius: 10, padding: 20, color: d.notFound ? 'var(--text-secondary)' : '#e5484d', fontSize: 13,
           }}>
-            {s.code}: {d.error}
+            {s.code}: {d.notFound ? tx.notFound : d.error}
           </div>
         )
         const gradeColor = GRADE_COLOR[d.grade] || ACCENT
+        const graded = d.graded !== false
         return (
           <div key={s.code} style={{
             background: THEME.gridBg, border: `1px solid ${THEME.border}`,
@@ -230,22 +260,35 @@ export default function ScorePanel({ stocks }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
               <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>{s.name || s.code}</span>
               {s.name && s.name !== s.code && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{s.code}</span>}
-              <div style={{
-                marginLeft: 'auto', padding: '2px 12px',
-                background: `${gradeColor}22`, border: `1px solid ${gradeColor}55`,
-                borderRadius: 20, fontSize: 13, fontWeight: 600, color: gradeColor,
-              }}>
-                {d.grade}
-              </div>
+              {graded && (
+                <div style={{
+                  marginLeft: 'auto', padding: '2px 12px',
+                  background: `${gradeColor}22`, border: `1px solid ${gradeColor}55`,
+                  borderRadius: 20, fontSize: 13, fontWeight: 600, color: gradeColor,
+                }}>
+                  {d.grade}
+                </div>
+              )}
             </div>
 
             {/* Top row: radar + score ring + summary */}
             <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', marginBottom: 16, flexWrap: 'wrap' }}>
-              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                <RadarChart dimensions={d.dimensions} />
-              </div>
+              {chartDims(d.dimensions).length >= 3 && (
+                <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                  <RadarChart dimensions={d.dimensions} />
+                </div>
+              )}
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-                <ScoreRing score={d.total} grade={d.grade} />
+                {graded ? <ScoreRing score={d.total} grade={d.grade} /> : (
+                  // fewer than half of the points have data: no grade and no total
+                  <div style={{
+                    width: 140, minHeight: 140, borderRadius: '50%', border: `10px solid ${THEME.border}`,
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                    padding: 12, boxSizing: 'border-box', textAlign: 'center',
+                  }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', lineHeight: 1.35 }}>{tx.noGrade}</div>
+                  </div>
+                )}
               </div>
               <div style={{
                 flex: '1 1 200px', minWidth: 0, fontSize: 13, lineHeight: 1.7, color: 'var(--text-secondary)',
@@ -262,7 +305,7 @@ export default function ScorePanel({ stocks }) {
             {/* Dimension cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
               {Object.entries(d.dimensions).map(([k, dim]) => (
-                <DimCard key={k} dimKey={k} dim={dim} isCN={isCN} />
+                <DimCard key={k} dimKey={k} dim={dim} isCN={isCN} lang={lang} />
               ))}
             </div>
 

@@ -10,14 +10,20 @@ Scores a stock 0-100 across 4 dimensions:
 Grade: A+(90-100) A(80-89) B+(70-79) B(60-69) C(50-59) D(<50)
 Cache: 1 hour per symbol.
 
+A part with no data behind it (too few trading days, a figure the source does not have) is marked "missing": its
+score and max are 0 and it carries the points it would have had in "weight", so it counts neither for nor against the
+stock. The total is the share of the assessed points that were earned, scaled to 100. When fewer than half of the
+100 points can be assessed there is no grade ("—", "graded": false). Unknown symbols answer 404.
+
 Data sources:
   US stocks  — NASDAQ public API (price history + financials, no API key needed)
-  A-shares   — AkShare (price history) + Tencent quotes (PE/PB)
+  A-shares   — Sina (price history), Tencent quotes (PE/PB), Sina's financial summary (ROE, revenue growth)
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 import numpy as np
 import math
+import re
 import time
 import logging
 from concurrent.futures import ThreadPoolExecutor
@@ -59,14 +65,29 @@ def _is_cn(symbol: str) -> bool:
     return symbol.isdigit()
 
 
+class UnknownSymbol(Exception):
+    """No market data source knows the symbol."""
+
+
+_CN_CODE = re.compile(r"^\d{6}$")
+_US_SYMBOL = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
+
+
+def _missing(dim: str, dim_zh: str, weight: int, zh: str, en: str) -> dict:
+    """A part of the score with no data behind it: it counts neither for nor against the stock."""
+    return {"dim": dim, "dim_zh": dim_zh, "score": 0, "max": 0, "missing": True, "weight": weight,
+            "note_zh": zh, "note_en": en}
+
+
+def _nasdaq_says_unknown(body) -> bool:
+    """Nasdaq's answer for a ticker it does not list: data null, rCode 400, "Symbol not exists." (code 1001)."""
+    status = (body or {}).get('status') or {}
+    return any((m or {}).get('code') == 1001 for m in (status.get('bCodeMessage') or []))
+
+
 def _to_sina(symbol: str) -> str:
     from services.stock_service import _get_sina_symbol
     return _get_sina_symbol(symbol)
-
-
-def _to_yf_cn(symbol: str) -> str:
-    from services.stock_service import yahoo_cn_symbol
-    return yahoo_cn_symbol(symbol)
 
 
 def _ema(data: list, span: int) -> list:
@@ -146,12 +167,17 @@ def _nasdaq_prices_us(symbol: str) -> tuple:
             logger.warning("NASDAQ historical %s status %d", symbol, r.status_code)
             return [], []
 
-        rows = r.json().get('data', {}).get('tradesTable', {}).get('rows', [])
+        body = r.json()
+        if not body.get('data') and _nasdaq_says_unknown(body):
+            raise UnknownSymbol(symbol)
+        rows = list(((body.get('data') or {}).get('tradesTable') or {}).get('rows') or [])
         rows.reverse()  # API returns newest-first, make oldest-first
         closes  = [_parse_nd(row['close'])  for row in rows if _parse_nd(row['close'])]
         volumes = [_parse_nd(row['volume']) for row in rows if _parse_nd(row.get('volume', ''))]
         logger.info("NASDAQ prices %s: %d bars", symbol, len(closes))
         return closes, volumes
+    except UnknownSymbol:
+        raise
     except Exception as e:
         logger.warning("NASDAQ historical %s: %s", symbol, e)
         return [], []
@@ -272,8 +298,8 @@ def _tech(closes: list) -> tuple:
     total = 0
 
     if len(closes) < 20:
-        return 15, [{"dim": "technical", "dim_zh": "技术面", "score": 15, "max": 30,
-                     "note_zh": "价格数据不足，给予中性分", "note_en": "Insufficient price data, neutral score"}]
+        return 0, [_missing("technical", "技术面", 30, f"只有 {len(closes)} 个交易日的价格（不足 20 个），技术面暂不评分",
+                            f"Only {len(closes)} trading days of prices (fewer than 20): technicals not scored")]
 
     arr  = np.array(closes, dtype=float)
     last = arr[-1]
@@ -327,28 +353,31 @@ def _tech(closes: list) -> tuple:
             s = 2;  zh = "MACD死叉，下行压力明显"; en = "MACD death cross, bearish"
         else:
             s = 4;  zh = "MACD中性区间"; en = "MACD neutral"
+        total += s
+        details.append({"dim": "macd", "dim_zh": "MACD", "score": s, "max": 10, "note_zh": zh, "note_en": en})
     else:
-        s = 5; zh = "数据量有限，MACD参考性降低"; en = "Limited data, MACD less reliable"
-    total += s
-    details.append({"dim": "macd", "dim_zh": "MACD", "score": s, "max": 10, "note_zh": zh, "note_en": en})
+        details.append(_missing("macd", "MACD", 10, f"只有 {len(closes)} 个交易日的价格（不足 35 个），MACD 暂不评分",
+                                f"Only {len(closes)} trading days of prices (fewer than 35): MACD not scored"))
 
     return total, details
 
 
-def _volume_score(closes: list, volumes: list) -> tuple:
+def _volume_detail(closes: list, volumes: list) -> dict:
     if len(volumes) < 5 or len(closes) < 5:
-        return 4, "成交量数据不足，给予中性分", "Insufficient volume data, neutral score"
+        return _missing("volume", "成交量", 8, "成交量数据不足 5 个交易日，暂不评分",
+                        "Fewer than 5 trading days of volume: not scored")
     recent_vol = float(np.mean(volumes[-5:]))
     avg_vol    = float(np.mean(volumes[-20:]) if len(volumes) >= 20 else np.mean(volumes))
     price_up   = closes[-1] > closes[-5]
     if price_up and recent_vol > avg_vol * 1.1:
-        return 8, "量价齐升，多头信号强烈", "Price and volume both rising, strong bull signal"
+        s, zh, en = 8, "量价齐升，多头信号强烈", "Price and volume both rising, strong bull signal"
     elif price_up:
-        return 5, "价格上涨，成交量平稳", "Price rising with steady volume"
+        s, zh, en = 5, "价格上涨，成交量平稳", "Price rising with steady volume"
     elif recent_vol > avg_vol * 1.1:
-        return 2, "放量但价格未涨，需留意方向", "Volume spike without price gain, watch direction"
+        s, zh, en = 2, "放量但价格未涨，需留意方向", "Volume spike without price gain, watch direction"
     else:
-        return 4, "量价均处于中性", "Price and volume both neutral"
+        s, zh, en = 4, "量价均处于中性", "Price and volume both neutral"
+    return {"dim": "volume", "dim_zh": "成交量", "score": s, "max": 8, "note_zh": zh, "note_en": en}
 
 
 def _fundamental_us(symbol: str) -> tuple:
@@ -378,12 +407,15 @@ def _fundamental_us(symbol: str) -> tuple:
             s = 5;  zh = f"PE={pe:.1f}，略高于行业均值（{sector_pe:.0f}）"; en = f"PE={pe:.1f}, slightly above sector avg ({sector_pe:.0f})"
         else:
             s = 2;  zh = f"PE={pe:.1f}，显著高于行业均值（{sector_pe:.0f}），估值偏贵"; en = f"PE={pe:.1f}, well above sector avg ({sector_pe:.0f}), expensive"
-    elif pe and pe < 0:
+    elif (pe and pe < 0) or (fund.get('net_income_k') or 0) < 0:
+        # the P/E is only worked out from a profit: a net loss in the latest year scores as a negative P/E
         s = 2; zh = "PE负值（公司暂时亏损）"; en = "Negative PE, company currently loss-making"
     else:
-        s = 6; zh = "PE数据暂不可用，给予中性分"; en = "PE data unavailable, neutral score"
-    total += s
-    details.append({"dim": "pe", "dim_zh": "PE估值", "score": s, "max": 15, "note_zh": zh, "note_en": en})
+        s = None
+        details.append(_missing("pe", "PE估值", 15, "暂无 PE 数据，不计分", "No P/E data: not scored"))
+    if s is not None:
+        total += s
+        details.append({"dim": "pe", "dim_zh": "PE估值", "score": s, "max": 15, "note_zh": zh, "note_en": en})
 
     # PB — high ROE justifies high PB (10)
     if pb and pb > 0:
@@ -399,12 +431,13 @@ def _fundamental_us(symbol: str) -> tuple:
             s = 3;  zh = f"PB={pb:.2f}，较高（高ROE有一定支撑）"; en = f"PB={pb:.2f}, high (partly justified by high ROE)"
         else:
             s = 1;  zh = f"PB={pb:.2f}，很高（注：高ROE企业常见）"; en = f"PB={pb:.2f}, very high (common for high-ROE cos)"
+        total += s
+        details.append({"dim": "pb", "dim_zh": "PB估值", "score": s, "max": 10, "note_zh": zh, "note_en": en})
     elif pb and pb < 0:
-        s = 5; zh = "账面净值为负（大量回购所致），PB不具参考意义"; en = "Negative book equity (heavy buybacks), PB not meaningful"
+        details.append(_missing("pb", "PB估值", 10, "账面净值为负（大量回购所致），PB不具参考意义，不计分",
+                                "Negative book equity (heavy buybacks): P/B not meaningful, not scored"))
     else:
-        s = 5; zh = "PB数据暂不可用"; en = "PB data unavailable"
-    total += s
-    details.append({"dim": "pb", "dim_zh": "PB估值", "score": s, "max": 10, "note_zh": zh, "note_en": en})
+        details.append(_missing("pb", "PB估值", 10, "暂无 PB 数据，不计分", "No P/B data: not scored"))
 
     # ROE (10)
     if roe is not None:
@@ -415,10 +448,10 @@ def _fundamental_us(symbol: str) -> tuple:
         elif r >= 10: s = 4;  zh = f"ROE={r:.1f}%，盈利能力一般"; en = f"ROE={r:.1f}%, average"
         elif r >= 0:  s = 2;  zh = f"ROE={r:.1f}%，盈利能力较弱"; en = f"ROE={r:.1f}%, weak"
         else:         s = 0;  zh = f"ROE={r:.1f}%（负值），净亏损"; en = f"ROE={r:.1f}%, net loss"
+        total += s
+        details.append({"dim": "roe", "dim_zh": "ROE", "score": s, "max": 10, "note_zh": zh, "note_en": en})
     else:
-        s = 5; zh = "ROE数据暂不可用"; en = "ROE data unavailable"
-    total += s
-    details.append({"dim": "roe", "dim_zh": "ROE", "score": s, "max": 10, "note_zh": zh, "note_en": en})
+        details.append(_missing("roe", "ROE", 10, "暂无 ROE 数据，不计分", "No ROE data: not scored"))
 
     # Revenue growth (5)
     if rev_growth is not None:
@@ -428,19 +461,32 @@ def _fundamental_us(symbol: str) -> tuple:
         elif r >= 3:  s = 3; zh = f"营收增速={r:.1f}%，温和增长"; en = f"Revenue growth={r:.1f}%, modest"
         elif r >= 0:  s = 2; zh = f"营收增速={r:.1f}%，增长停滞"; en = f"Revenue growth={r:.1f}%, stagnant"
         else:         s = 0; zh = f"营收增速={r:.1f}%，营收下滑"; en = f"Revenue growth={r:.1f}%, declining"
+        total += s
+        details.append({"dim": "revenue", "dim_zh": "营收增速", "score": s, "max": 5, "note_zh": zh, "note_en": en})
     else:
-        s = 2; zh = "营收增速数据暂不可用"; en = "Revenue growth data unavailable"
-    total += s
-    details.append({"dim": "revenue", "dim_zh": "营收增速", "score": s, "max": 5, "note_zh": zh, "note_en": en})
+        details.append(_missing("revenue", "营收增速", 5, "暂无营收增速数据，不计分", "No revenue growth data: not scored"))
 
     return total, details
 
 
+def cn_annual_roe(points: list, this_year: int) -> tuple:
+    """(ROE in %, its year) from the Financial tab's ROE history [{"date", "value"}]: the latest full year. Sina's
+    figure is year to date (the nine months at 09-30), and the levels below are for a whole year. A last full year
+    more than two years back counts as no data."""
+    annual = [p for p in points if str(p.get("date", "")).endswith("-12-31") and p.get("value") is not None]
+    if not annual:
+        return None, None
+    last = max(annual, key=lambda p: p["date"])
+    year = int(last["date"][:4])
+    return (last["value"], year) if year >= this_year - 2 else (None, None)
+
+
 def _fundamental_cn(symbol: str) -> tuple:
-    """A-share fundamentals via AkShare."""
+    """A-share fundamentals: P/E and P/B from Tencent's quote, ROE and revenue growth from Sina's financial summary
+    (the figures of the Financial tab; yfinance, used before, answers nothing from the server)."""
     details = []
     total   = 0
-    pe, pb, roe, rev_growth = None, None, None, None
+    pe, pb, roe, roe_year, rev_growth, rev_date = None, None, None, None, None, None
 
     # PE (TTM) / PB from Tencent's quote feed (AkShare dropped its PE/PB indicator table)
     try:
@@ -451,21 +497,19 @@ def _fundamental_cn(symbol: str) -> tuple:
     except Exception as e:
         logger.warning("Tencent PE/PB %s: %s", symbol, e)
 
-    # yfinance supplement for ROE/growth (A-share via .SS/.SZ)
     try:
-        import yfinance as yf
-        yf_sym = _to_yf_cn(symbol)
-        info = yf.Ticker(yf_sym).info or {}
-        if pe is None:
-            pe = _safe(info.get('trailingPE') or info.get('forwardPE'))
-        if pb is None:
-            pb = _safe(info.get('priceToBook'))
-        roe        = _safe(info.get('returnOnEquity'))
-        rev_growth = _safe(info.get('revenueGrowth'))
+        from datetime import date
+        from routers.financial import financial_analysis
+        fin = financial_analysis(symbol)            # cached 12 h, shared with the Financial tab
+        roe, roe_year = cn_annual_roe((fin.get("history") or {}).get("roe") or [], date.today().year)
+        growth = (fin.get("growth") or {}).get("revenue_growth") or {}
+        if growth.get("value") is not None:
+            rev_growth, rev_date = growth["value"], growth.get("date")
     except Exception as e:
-        logger.debug("yfinance supplement CN %s: %s", symbol, e)
+        logger.warning("Sina financial summary %s: %s", symbol, e)
 
     # PE (15)
+    s = None
     if pe and pe > 1:
         if pe < 10:   s = 15; zh = f"PE={pe:.1f}，估值极低"; en = f"PE={pe:.1f}, very cheap"
         elif pe < 18: s = 12; zh = f"PE={pe:.1f}，估值偏低"; en = f"PE={pe:.1f}, below market avg"
@@ -474,10 +518,11 @@ def _fundamental_cn(symbol: str) -> tuple:
         else:         s = 2;  zh = f"PE={pe:.1f}，估值较贵"; en = f"PE={pe:.1f}, expensive"
     elif pe and pe < 0:
         s = 2; zh = "PE负值（暂时亏损）"; en = "Negative PE, loss-making"
+    if s is None:
+        details.append(_missing("pe", "PE估值", 15, "暂无 PE 数据，不计分", "No P/E data: not scored"))
     else:
-        s = 6; zh = "PE数据暂不可用"; en = "PE data unavailable"
-    total += s
-    details.append({"dim": "pe", "dim_zh": "PE估值", "score": s, "max": 15, "note_zh": zh, "note_en": en})
+        total += s
+        details.append({"dim": "pe", "dim_zh": "PE估值", "score": s, "max": 15, "note_zh": zh, "note_en": en})
 
     # PB (10)
     if pb and pb > 0:
@@ -485,66 +530,75 @@ def _fundamental_cn(symbol: str) -> tuple:
         elif pb < 2: s = 8;  zh = f"PB={pb:.2f}，估值合理"; en = f"PB={pb:.2f}, reasonable"
         elif pb < 4: s = 5;  zh = f"PB={pb:.2f}，偏高"; en = f"PB={pb:.2f}, elevated"
         else:        s = 2;  zh = f"PB={pb:.2f}，估值较贵"; en = f"PB={pb:.2f}, expensive"
+        total += s
+        details.append({"dim": "pb", "dim_zh": "PB估值", "score": s, "max": 10, "note_zh": zh, "note_en": en})
     else:
-        s = 5; zh = "PB数据暂不可用"; en = "PB data unavailable"
-    total += s
-    details.append({"dim": "pb", "dim_zh": "PB估值", "score": s, "max": 10, "note_zh": zh, "note_en": en})
+        details.append(_missing("pb", "PB估值", 10, "暂无 PB 数据，不计分", "No P/B data: not scored"))
 
-    # ROE (10)
+    # ROE (10): the latest full year
     if roe is not None:
-        r = roe * 100
-        if r >= 20:   s = 10; zh = f"ROE={r:.1f}%，盈利能力强"; en = f"ROE={r:.1f}%, strong"
-        elif r >= 15: s = 8;  zh = f"ROE={r:.1f}%，盈利能力良好"; en = f"ROE={r:.1f}%, good"
-        elif r >= 10: s = 5;  zh = f"ROE={r:.1f}%，盈利能力一般"; en = f"ROE={r:.1f}%, average"
-        elif r >= 0:  s = 2;  zh = f"ROE={r:.1f}%，盈利能力较弱"; en = f"ROE={r:.1f}%, weak"
-        else:         s = 0;  zh = f"ROE={r:.1f}%（负值）"; en = f"ROE={r:.1f}%, loss-making"
+        r = roe
+        y_zh, y_en = f"（{roe_year}年报）", f" ({roe_year} full year)"
+        if r >= 20:   s = 10; zh = f"ROE={r:.1f}%{y_zh}，盈利能力强"; en = f"ROE={r:.1f}%{y_en}, strong"
+        elif r >= 15: s = 8;  zh = f"ROE={r:.1f}%{y_zh}，盈利能力良好"; en = f"ROE={r:.1f}%{y_en}, good"
+        elif r >= 10: s = 5;  zh = f"ROE={r:.1f}%{y_zh}，盈利能力一般"; en = f"ROE={r:.1f}%{y_en}, average"
+        elif r >= 0:  s = 2;  zh = f"ROE={r:.1f}%{y_zh}，盈利能力较弱"; en = f"ROE={r:.1f}%{y_en}, weak"
+        else:         s = 0;  zh = f"ROE={r:.1f}%{y_zh}（负值）"; en = f"ROE={r:.1f}%{y_en}, loss-making"
+        total += s
+        details.append({"dim": "roe", "dim_zh": "ROE", "score": s, "max": 10, "note_zh": zh, "note_en": en})
     else:
-        s = 5; zh = "ROE数据暂不可用"; en = "ROE data unavailable"
-    total += s
-    details.append({"dim": "roe", "dim_zh": "ROE", "score": s, "max": 10, "note_zh": zh, "note_en": en})
+        details.append(_missing("roe", "ROE", 10, "暂无 ROE 数据，不计分", "No ROE data: not scored"))
 
-    # Revenue growth (5)
+    # Revenue growth (5): the latest report, year to date against the same months a year earlier
     if rev_growth is not None:
-        r = rev_growth * 100
-        if r >= 20:   s = 5; zh = f"营收增速={r:.1f}%，高速成长"; en = f"Revenue growth={r:.1f}%, high growth"
-        elif r >= 10: s = 4; zh = f"营收增速={r:.1f}%，稳健增长"; en = f"Revenue growth={r:.1f}%, steady"
-        elif r >= 3:  s = 3; zh = f"营收增速={r:.1f}%，温和增长"; en = f"Revenue growth={r:.1f}%, modest"
-        elif r >= 0:  s = 1; zh = f"营收增速={r:.1f}%，增长停滞"; en = f"Revenue growth={r:.1f}%, stagnant"
-        else:         s = 0; zh = f"营收增速={r:.1f}%，营收下滑"; en = f"Revenue growth={r:.1f}%, declining"
+        r = rev_growth
+        p_zh, p_en = (f"（截至{rev_date}累计同比）", f" (year to {rev_date})") if rev_date else ("", "")
+        if r >= 20:   s = 5; zh = f"营收增速={r:.1f}%{p_zh}，高速成长"; en = f"Revenue growth={r:.1f}%{p_en}, high growth"
+        elif r >= 10: s = 4; zh = f"营收增速={r:.1f}%{p_zh}，稳健增长"; en = f"Revenue growth={r:.1f}%{p_en}, steady"
+        elif r >= 3:  s = 3; zh = f"营收增速={r:.1f}%{p_zh}，温和增长"; en = f"Revenue growth={r:.1f}%{p_en}, modest"
+        elif r >= 0:  s = 1; zh = f"营收增速={r:.1f}%{p_zh}，增长停滞"; en = f"Revenue growth={r:.1f}%{p_en}, stagnant"
+        else:         s = 0; zh = f"营收增速={r:.1f}%{p_zh}，营收下滑"; en = f"Revenue growth={r:.1f}%{p_en}, declining"
+        total += s
+        details.append({"dim": "revenue", "dim_zh": "营收增速", "score": s, "max": 5, "note_zh": zh, "note_en": en})
     else:
-        s = 2; zh = "营收增速数据暂不可用"; en = "Revenue growth data unavailable"
-    total += s
-    details.append({"dim": "revenue", "dim_zh": "营收增速", "score": s, "max": 5, "note_zh": zh, "note_en": en})
+        details.append(_missing("revenue", "营收增速", 5, "暂无营收增速数据，不计分", "No revenue growth data: not scored"))
 
     return total, details
 
 
-def _sentiment(vol_s: int, vol_zh: str, vol_en: str, symbol: str, market: str) -> tuple:
-    details = [{"dim": "volume", "dim_zh": "成交量", "score": vol_s, "max": 8, "note_zh": vol_zh, "note_en": vol_en}]
-    total = vol_s
+_NEWS_FRESH = 6 * 3600     # news sentiment older than this is not used
 
-    news_s = 4; news_zh = "新闻舆情中性"; news_en = "Neutral news sentiment"
+
+def _news_detail(symbol: str, market: str) -> dict:
+    """The news tab's sentiment for the stock, when it has read the stock's news lately (its cache is keyed
+    "<symbol>_<market>"). Without it the part has no data: it used to be scored "neutral" without any news read."""
     try:
         from routers.news import _result_cache as news_cache
-        if symbol in news_cache:
-            _, cached_news = news_cache[symbol]
-            label = cached_news.get("overall", {}).get("label", "neutral")
-            if label == "positive":
-                news_s = 7; news_zh = "新闻舆情正面"; news_en = "Positive news sentiment"
-            elif label == "negative":
-                news_s = 1; news_zh = "新闻舆情负面"; news_en = "Negative news sentiment"
+        for key in (f"{symbol}_{market}", f"{symbol.upper()}_{market}"):
+            if key in news_cache:
+                ts, cached_news = news_cache[key]
+                label = ((cached_news or {}).get("overall") or {}).get("label")
+                if time.time() - ts > _NEWS_FRESH or label not in ("positive", "negative", "neutral"):
+                    break
+                s, zh, en = {"positive": (7, "新闻舆情正面", "Positive news sentiment"),
+                             "negative": (1, "新闻舆情负面", "Negative news sentiment"),
+                             "neutral": (4, "新闻舆情中性", "Neutral news sentiment")}[label]
+                return {"dim": "news", "dim_zh": "新闻情绪", "score": s, "max": 7, "note_zh": zh, "note_en": en}
     except Exception as e:
         logger.debug("News cache lookup: %s", e)
+    return _missing("news", "新闻情绪", 7, "最近没有读过这只股票的新闻，新闻情绪暂不评分",
+                    "No recent news read for this stock: news sentiment not scored")
 
-    total += news_s
-    details.append({"dim": "news", "dim_zh": "新闻情绪", "score": news_s, "max": 7, "note_zh": news_zh, "note_en": news_en})
-    return total, details
+
+def _sentiment(vol_detail: dict, symbol: str, market: str) -> tuple:
+    details = [vol_detail, _news_detail(symbol, market)]
+    return sum(d["score"] for d in details), details
 
 
 def _risk(closes: list) -> tuple:
     if len(closes) < 10:
-        return 7, [{"dim": "risk", "dim_zh": "风险", "score": 7, "max": 15,
-                    "note_zh": "数据不足，给予中性分", "note_en": "Insufficient data, neutral"}]
+        return 0, [_missing("risk", "风险", 15, f"只有 {len(closes)} 个交易日的价格（不足 10 个），风险暂不评分",
+                            f"Only {len(closes)} trading days of prices (fewer than 10): risk not scored")]
     details = []
     total   = 0
     arr  = np.array(closes, dtype=float)
@@ -576,19 +630,38 @@ def _grade(total: int) -> str:
     return "D"
 
 
-def _summary(total, grade, tech, fund, sent, risk) -> tuple:
+_FULL = {"technical": 30, "fundamental": 40, "sentiment": 15, "risk": 15}
+_MIN_ASSESSED = 50       # points out of 100 that must have data for a grade
+
+
+def _summary(total, grade, dims: dict, assessed: int) -> tuple:
+    """dims: {name: {"score", "max"}} over the assessed parts. A dimension speaks for a strength or a warning only
+    when at least half of its points have data, and then by its share (the old fixed points, scaled)."""
+    if grade == "—":
+        zh = f"数据不足，暂不评级：100 分里只有 {assessed} 分的指标有数据。"
+        en = f"Not enough data for a rating: only {assessed} of the 100 points have data behind them."
+        return zh, en
     gz = {"A+": "优秀", "A": "良好", "B+": "较好", "B": "中等", "C": "一般", "D": "较弱"}.get(grade, "")
     ge = {"A+": "Excellent", "A": "Good", "B+": "Above Average", "B": "Average", "C": "Below Average", "D": "Weak"}.get(grade, "")
     zh = f"综合评级 {grade}（{gz}），总分 {total}/100。"
     en = f"Overall rating {grade} ({ge}), score {total}/100."
+
+    def at_least(name, pts):        # score >= pts out of the dimension's full points, as a share
+        d = dims[name]
+        return d["max"] * 2 >= _FULL[name] and d["score"] * _FULL[name] >= pts * d["max"]
+
+    def below(name, pts):
+        d = dims[name]
+        return d["max"] * 2 >= _FULL[name] and d["score"] * _FULL[name] < pts * d["max"]
+
     pts_zh, pts_en = [], []
-    if tech >= 22:  pts_zh.append("技术面强势");       pts_en.append("strong technicals")
-    if fund >= 30:  pts_zh.append("基本面扎实");       pts_en.append("solid fundamentals")
-    if sent >= 12:  pts_zh.append("市场情绪积极");     pts_en.append("positive sentiment")
-    if risk >= 12:  pts_zh.append("风险控制较好");     pts_en.append("good risk control")
-    if tech < 15:   pts_zh.append("技术面偏弱");       pts_en.append("weak technicals")
-    if fund < 20:   pts_zh.append("基本面有待关注");   pts_en.append("fundamentals need attention")
-    if risk < 8:    pts_zh.append("波动风险较高");     pts_en.append("higher volatility risk")
+    if at_least("technical", 22):   pts_zh.append("技术面强势");       pts_en.append("strong technicals")
+    if at_least("fundamental", 30): pts_zh.append("基本面扎实");       pts_en.append("solid fundamentals")
+    if at_least("sentiment", 12):   pts_zh.append("市场情绪积极");     pts_en.append("positive sentiment")
+    if at_least("risk", 12):        pts_zh.append("风险控制较好");     pts_en.append("good risk control")
+    if below("technical", 15):      pts_zh.append("技术面偏弱");       pts_en.append("weak technicals")
+    if below("fundamental", 20):    pts_zh.append("基本面有待关注");   pts_en.append("fundamentals need attention")
+    if below("risk", 8):            pts_zh.append("波动风险较高");     pts_en.append("higher volatility risk")
     if pts_zh:
         zh += "主要特点：" + "、".join(pts_zh) + "。建议结合市场行情综合决策。"
         en += " Key points: " + ", ".join(pts_en) + ". Combine with market conditions."
@@ -596,12 +669,40 @@ def _summary(total, grade, tech, fund, sent, risk) -> tuple:
         # No factor stands out: stay neutral (this branch also runs for C/D grades)
         zh += "各维度表现较均衡，没有明显的强项或短板。请结合市场行情综合判断，注意风险。"
         en += " Scores are balanced across dimensions, with no clear strength or weakness. Weigh market conditions and manage risk."
+    if assessed < 100:
+        zh += f"有 {100 - assessed} 分的指标暂无数据，不计入总分。"
+        en += f" Parts worth {100 - assessed} of the 100 points have no data and are left out of the total."
     return zh, en
+
+
+def _assemble(symbol: str, parts: dict) -> dict:
+    """parts: {dimension: details}. Each dimension's score and max are the sums over its parts with data; the total
+    is the share of those points earned, scaled to 100."""
+    dims = {name: {"score": sum(d["score"] for d in details), "max": sum(d["max"] for d in details),
+                   "details": details} for name, details in parts.items()}
+    assessed = sum(d["max"] for d in dims.values())
+    earned = sum(d["score"] for d in dims.values())
+    total = min(100, max(0, round(earned * 100 / assessed))) if assessed else 0
+    graded = assessed >= _MIN_ASSESSED
+    grade = _grade(total) if graded else "—"
+    summary_zh, summary_en = _summary(total, grade, dims, assessed)
+    return {
+        "symbol": symbol,
+        "total": total,
+        "grade": grade,
+        "summary_zh": summary_zh,
+        "summary_en": summary_en,
+        "dimensions": dims,
+        # added for the web page: the iOS app reads only the fields above
+        "graded": graded,
+        "assessed": assessed,
+        "missing": [d["dim"] for details in parts.values() for d in details if d.get("missing")],
+    }
 
 
 def _compute(symbol: str) -> dict:
     is_cn = _is_cn(symbol)
-    # Fundamentals (quote feed, yfinance) download alongside the price history
+    # Fundamentals (quote feed, financial summary) download alongside the price history
     pool = ThreadPoolExecutor(max_workers=1)
     fund_job = pool.submit(_fundamental_cn if is_cn else _fundamental_us, symbol)
     pool.shutdown(wait=False)
@@ -632,44 +733,37 @@ def _compute(symbol: str) -> dict:
 
     logger.info("Score compute %s: %d price bars", symbol, len(closes))
 
-    tech_score,  tech_details  = _tech(closes)
-    vol_s, vol_zh, vol_en      = _volume_score(closes, volumes)
-
+    _, tech_details = _tech(closes)
     try:
-        fund_score, fund_details = fund_job.result()
+        _, fund_details = fund_job.result()
     except Exception as e:
         logger.warning("fundamental %s: %s", symbol, e)
-        fund_score  = 20
-        fund_details = [{"dim": "fundamental", "dim_zh": "基本面", "score": 20, "max": 40,
-                         "note_zh": "基本面数据获取失败，给予中性分",
-                         "note_en": "Fundamental data unavailable, neutral score"}]
-
-    sent_score, sent_details = _sentiment(vol_s, vol_zh, vol_en, symbol, "cn" if is_cn else "us")
-    risk_score, risk_details = _risk(closes)
-
-    total = min(100, max(0, tech_score + fund_score + sent_score + risk_score))
-    grade = _grade(total)
-    summary_zh, summary_en = _summary(total, grade, tech_score, fund_score, sent_score, risk_score)
-
-    return {
-        "symbol": symbol,
-        "total": total,
-        "grade": grade,
-        "summary_zh": summary_zh,
-        "summary_en": summary_en,
-        "dimensions": {
-            "technical":   {"score": tech_score,  "max": 30, "details": tech_details},
-            "fundamental": {"score": fund_score,  "max": 40, "details": fund_details},
-            "sentiment":   {"score": sent_score,  "max": 15, "details": sent_details},
-            "risk":        {"score": risk_score,  "max": 15, "details": risk_details},
-        },
-    }
+        fund_details = [_missing("fundamental", "基本面", 40, "基本面数据获取失败，暂不评分",
+                                 "Fundamental data could not be loaded: not scored")]
+    if not closes and all(d.get("missing") for d in fund_details):
+        raise UnknownSymbol(symbol)         # no prices and no company figures anywhere
+    _, sent_details = _sentiment(_volume_detail(closes, volumes), symbol, "cn" if is_cn else "us")
+    _, risk_details = _risk(closes)
+    return _assemble(symbol, {"technical": tech_details, "fundamental": fund_details,
+                              "sentiment": sent_details, "risk": risk_details})
 
 
 # ── Route ─────────────────────────────────────────────────────────────────────
 
+def normalize_symbol(symbol: str) -> str | None:
+    """A six-digit A-share code, or a US ticker in capitals; None for anything else."""
+    s = (symbol or "").strip()
+    if _CN_CODE.match(s):
+        return s
+    s = s.upper()
+    return s if _US_SYMBOL.match(s) else None
+
+
 @router.get("/{symbol}")
 def get_score(symbol: str):
+    symbol = normalize_symbol(symbol)
+    if symbol is None:
+        raise HTTPException(status_code=404, detail="Unknown symbol")
     now = time.time()
     if symbol in _cache:
         ts, data = _cache[symbol]
@@ -680,6 +774,8 @@ def get_score(symbol: str):
         _cache[symbol] = (now, result)
         logger.info("Score %s: %d (%s)", symbol, result["total"], result["grade"])
         return result
+    except UnknownSymbol:
+        raise HTTPException(status_code=404, detail="Unknown symbol")
     except Exception:
         logger.exception("Score error %s", symbol)
         from security import internal_error
