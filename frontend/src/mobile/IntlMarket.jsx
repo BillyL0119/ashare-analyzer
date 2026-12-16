@@ -55,7 +55,7 @@ export default function IntlMarket({ market }) {
       <div className="mi-list">
         {d.hot.map((q) => (
           <button key={q.symbol} onClick={() => navigate(`/stock/${market}/${encodeURIComponent(q.symbol)}`)}>
-            <span className="mi-name">{localName(q, lang, market)}<small>{q.symbol}</small></span>
+            <span className="mi-name"><span>{localName(q, lang, market)}</span><small>{q.symbol}</small></span>
             <span className="m-num mi-price">{CUR[market]}{num(q.price, digits)}</span>
             <span className="m-num mi-pct" style={{ color: color(q.change_pct) }}>{pct(q.change_pct)}</span>
           </button>

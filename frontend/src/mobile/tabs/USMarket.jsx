@@ -63,9 +63,9 @@ function IndexCard({ i, hero }) {
   if (hero) {
     return (
       <div className="m-tile" style={{ background: bg, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <div style={{ minWidth: 0 }}>
+        <div className="m-hero-main">
           <div className="m-label">{title}</div>
-          <div className="m-big m-num m-serif-num" style={{ marginTop: 4, fontSize: 34, lineHeight: 1.1 }}>{num(i.price)}</div>
+          <div className="m-big m-num m-serif-num m-hero-num" style={{ marginTop: 4 }}>{num(i.price)}</div>
         </div>
         <div style={{ display: 'grid', gap: 4, justifyItems: 'end' }}>
           <Pill value={i.pct} market="us" width={84} onTint />
@@ -75,9 +75,9 @@ function IndexCard({ i, hero }) {
     )
   }
   return (
-    <div className="m-tile" style={{ background: bg, padding: '9px 10px', minWidth: 0 }}>
+    <div className="m-tile m-fit" style={{ background: bg, padding: '9px 10px', minWidth: 0 }}>
       <div className="m-label" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
-      <div className="m-num" style={{ margin: '3px 0 2px', fontSize: 14.5, fontWeight: 600 }}>{num(i.price)}</div>
+      <div className="m-num us-idx-px">{num(i.price)}</div>
       <div className="m-num" style={{ color: c, fontWeight: 600, fontSize: 12.5 }}>{pct(i.pct)}</div>
     </div>
   )
@@ -93,7 +93,7 @@ function Overview({ d, error, reload }) {
     <div className="m-card" style={{ display: 'grid', gap: 14 }}>
       <SessionHeader session={d.session} asOf={d.as_of} />
       {d.indices[0] && <IndexCard hero i={d.indices[0]} />}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>{d.indices.slice(1).map((i) => <IndexCard key={i.symbol || i.name} i={i} />)}</div>
+      <div className="us-idx">{d.indices.slice(1).map((i) => <IndexCard key={i.symbol || i.name} i={i} />)}</div>
       {b?.sample > 0 && (
         <div>
           <div style={{ display: 'flex', gap: 2, height: 6, borderRadius: 3, overflow: 'hidden', background: 'var(--surface-hi)' }}>
@@ -146,7 +146,7 @@ function Sectors({ d }) {
           return (
             <button key={s.symbol} onClick={() => nav(`/stock/us/${s.symbol}`)} style={{ padding: '12px 10px', borderRadius: 14, textAlign: 'left', border: '1px solid var(--stroke)',
               background: `color-mix(in srgb, ${c} ${a}%, var(--surface))` }}>
-              <div style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.2, minHeight: 29 }}>{t(SECTOR_ZH[s.name] || s.name)}</div>
+              <div className="us-sector" style={{ fontSize: 12, fontWeight: 600, lineHeight: 1.2, minHeight: 29 }}>{t(SECTOR_ZH[s.name] || s.name)}</div>
               {/* the tile's tint carries up/down; text stays in the text colours (coloured text on a tile up
                   to 44% of the same colour fell to 2.5-2.8:1 in both themes) */}
               <div className="m-num" style={{ fontWeight: 600, fontSize: 15, marginTop: 6 }}>{pct(s.pct)}</div>
