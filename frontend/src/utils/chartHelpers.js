@@ -33,16 +33,50 @@ function openingWindow(n) {
 }
 const dateRoom = (n) => roomBefore(n, MIN_SLOTS)
 
+// ── The four panes of a stock card share one window ───────────────────────────
+// The K-line, volume, MACD and RSI charts of a stock card are four charts. They used to carry their opening
+// window in every option, so each new quote (every 5 s on A-shares) rebuilt the options and put the reader's
+// zoom back; and echarts-for-react passes `group` to the <div>, not to the chart, so echarts.connect never
+// linked them: a zoom of the candles left the panes below on other dates. Now the options carry no window: a
+// pane takes its group's window when it is drawn (the opening window for a new history), and a zoom or drag of
+// any pane moves the others. Only the window is shared; each pane keeps its own tooltip.
+const paneGroups = new Map()      // group id -> { charts: Set, win }
+const live = (chart) => chart && !(chart.isDisposed && chart.isDisposed())
+
+/** Call when a pane's chart is ready. `group` names the history on screen (stock, period, dates), `n` its candles. */
+export function joinPanes(group, chart, n) {
+  for (const [id, g] of paneGroups) {          // forget charts that have left the page, and groups left empty
+    for (const c of g.charts) if (!live(c)) g.charts.delete(c)
+    if (!g.charts.size && id !== group) paneGroups.delete(id)
+  }
+  let g = paneGroups.get(group)
+  // a history drawn anew (no pane of it on screen) opens on the opening window, else on what the others show
+  if (!g || !g.charts.size) { g = { charts: new Set(), win: openingWindow(n) }; paneGroups.set(group, g) }
+  g.charts.add(chart)
+  chart.dispatchAction({ type: 'dataZoom', ...g.win }, { silent: true })
+}
+
+/** Call with a pane's `datazoom` event: the other panes of the group move to the same window. */
+export function movePanes(group, chart, e) {
+  const g = paneGroups.get(group)
+  const p = e?.batch ? e.batch[0] : e
+  if (!g || !p) return
+  const win = p.startValue != null && p.endValue != null ? { startValue: p.startValue, endValue: p.endValue }
+    : p.start != null && p.end != null ? { start: p.start, end: p.end } : null
+  if (!win) return
+  g.win = win
+  for (const c of g.charts) if (c !== chart && live(c)) c.dispatchAction({ type: 'dataZoom', ...win }, { silent: true })
+}
+
 // ── Shared data zoom (built per call so colours are reactive) ─────────────────
-// Sub-charts (volume, MACD, RSI) are echarts.connect-ed to the K-line chart, so only the
-// main chart needs a visible slider; the others keep the inside zoom to stay in sync.
-// n: the candles on the chart; without it (the overlay of several stocks' lines) the latest 40% as before
+// The K-line has the visible slider; the panes under it (volume, MACD, RSI) only the inside zoom, and move with
+// it (joinPanes / movePanes above). n: the candles on the chart (room before a short history hides the slider's
+// outline). No window here: the stock card's panes get theirs when they are drawn, so a new price or a theme
+// switch keeps the one the reader chose; the overlay, drawn anew with each option, opens on its whole range.
 function makeDataZoom(T, withSlider = true, n = null) {
-  const win = n === null ? { start: 60, end: 100 } : openingWindow(n)
   const inside = {
     type: 'inside',
     xAxisIndex: [0],
-    ...win,
     // Plain wheel scrolls the page; ctrl+wheel (or trackpad pinch) zooms, drag pans.
     zoomOnMouseWheel: 'ctrl',
     moveOnMouseWheel: false,
@@ -53,7 +87,6 @@ function makeDataZoom(T, withSlider = true, n = null) {
     {
       type: 'slider',
       xAxisIndex: [0],
-      ...win,
       // its outline of the closes would not sit under the candles of a short history (room before them)
       ...(n !== null && firstSlot(n, MIN_SLOTS) < 0 ? { showDataShadow: false } : {}),
       height: 20,
@@ -358,7 +391,8 @@ export function buildOverlayOption(symbolsData) {
     const firstDate = s.candles[0]?.date.slice(0, 10)
     const base = candleMap.get(firstDate) || 1
     return {
-      name: `${s.symbol} ${s.name}`,
+      // a US stock's name is its ticker: 'ANT', not 'ANT ANT'
+      name: s.name && s.name !== s.symbol ? `${s.symbol} ${s.name}` : s.symbol,
       type: 'line',
       data: allDates.map((d) => {
         const price = candleMap.get(d)
@@ -400,6 +434,9 @@ export function buildOverlayOption(symbolsData) {
       splitLine: { lineStyle: { color: T.border, type: 'dashed' } },
       axisLabel: { color: T.text, formatter: (v) => `${v}%` },
     },
+    // Opens on the whole range the reader chose (the slider zooms in). It used to open on the latest 40%: a new
+    // listing showed a few of its days stretched over the width, and every line started somewhere above or below
+    // the 100 of the title, its base day out of sight. Lines need no candle width, so nothing is held back.
     dataZoom: makeDataZoom(T),
     series,
   }

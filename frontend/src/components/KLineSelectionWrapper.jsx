@@ -14,7 +14,7 @@
  * Usage:
  *   <KLineSelectionWrapper
  *     candles={data.candles} ma={data.ma}
- *     groupId={groupId} market={market}
+ *     group={group} market={market}
  *     code={code} name={name} lang={lang} isMobile={isMobile}
  *   />
  */
@@ -75,7 +75,7 @@ function pixelToIndex(chart, x, candleCount) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function KLineSelectionWrapper({ candles, ma, groupId, market, code, name, lang, isMobile }) {
+export default function KLineSelectionWrapper({ candles, ma, group, market, code, name, lang, isMobile }) {
   useThemeStore((s) => s.theme)
   const t  = T[lang] || T.en
 
@@ -179,7 +179,7 @@ export default function KLineSelectionWrapper({ candles, ma, groupId, market, co
           ref={klineRef}
           candles={candles}
           ma={ma}
-          groupId={groupId}
+          group={group}
           market={market}
         />
 

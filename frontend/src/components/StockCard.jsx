@@ -1,11 +1,10 @@
 import { delayNote } from '../utils/quoteDelay'
-import { useEffect, useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 // Fixed bar heights to avoid Math.random() re-renders
 const SK_KLINE = [45,62,38,71,55,48,66,42,78,52,60,35,70,58,44,68,51,74,40,63]
 const SK_VOL   = [30,55,25,80,45,35,60,28,70,40,52,22,65,48,32,62,38,72,28,55]
-import * as echarts from 'echarts/core'
 import { useStockData } from '../hooks/useStockData'
 import useCompareStore from '../store/compareStore'
 import useLangStore from '../store/langStore'
@@ -52,10 +51,11 @@ export default function StockCard({ stock }) {
   const [showKLineTip, setShowKLineTip] = useState(false)
   const [copied, setCopied] = useState(false)
 
-  const groupId = `group_${code}`
-  useEffect(() => {
-    echarts.connect(groupId)
-  }, [groupId])
+  // The history on screen, named by what it holds (not by the period or dates asked for, which change a moment
+  // before the new candles arrive). Its four charts share one window (chartHelpers.js joinPanes); a new history
+  // draws them anew on the opening window, while a new quote or a theme switch keeps the reader's zoom.
+  const candles = data?.candles
+  const group = candles?.length ? `${market}:${code}:${candles.length}:${candles[0].date}:${candles[candles.length - 1].date}` : ''
 
   // Opened from a URL the stock only knows its code; fall back to the name the data endpoint returns.
   // HK / Japan quotes carry every name variant: show the one for the reader's language
@@ -223,7 +223,7 @@ export default function StockCard({ stock }) {
           </div>
         )}
         {data && !loading && !noCandles && (
-          <>
+          <Fragment key={group}>
             {data.notice === 'last_trade' && data.last_date && (
               <div role="note" style={{ padding: '8px 16px', fontSize: 12, color: 'var(--text-secondary)', borderBottom: `1px solid ${THEME.border}` }}>
                 {rangeText.lastTrade(from, to, data.last_date)}
@@ -232,7 +232,7 @@ export default function StockCard({ stock }) {
             <KLineSelectionWrapper
               candles={data.candles}
               ma={data.ma}
-              groupId={groupId}
+              group={group}
               market={market}
               code={code}
               name={name}
@@ -240,15 +240,15 @@ export default function StockCard({ stock }) {
               isMobile={isMobile}
             />
             <div style={{ height: isMobile ? 80 : 120, borderTop: `1px solid ${THEME.border}` }}>
-              <VolumeChart candles={data.candles} groupId={groupId} market={market} />
+              <VolumeChart candles={data.candles} group={group} market={market} />
             </div>
             <div style={{ height: isMobile ? 80 : 120, borderTop: `1px solid ${THEME.border}` }}>
-              <MACDChart macd={data.macd} groupId={groupId} />
+              <MACDChart macd={data.macd} group={group} />
             </div>
             <div style={{ height: isMobile ? 80 : 120, borderTop: `1px solid ${THEME.border}` }}>
-              <RSIChart rsi={data.rsi} groupId={groupId} />
+              <RSIChart rsi={data.rsi} group={group} />
             </div>
-          </>
+          </Fragment>
         )}
       </div>
 
