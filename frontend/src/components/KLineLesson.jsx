@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMobile } from '../hooks/useMobile'
 
 const ACCENT  = '#ec4899'
 const MUTED   = 'var(--text-muted)'
@@ -52,7 +53,7 @@ function AnatomySVG({ hovered, onHover, zh }) {
       <line x1={cx} y1={HY} x2={cx} y2={CY}
         stroke={hi('upper_shadow') ? YELLOW : BLUE} strokeWidth={hi('upper_shadow') ? 3 : 2}
         style={{ cursor: 'pointer' }}
-        onMouseEnter={() => onHover('upper_shadow')} onMouseLeave={() => onHover(null)} />
+        onMouseEnter={() => onHover('upper_shadow')} onMouseLeave={() => onHover(null)} onClick={() => onHover('upper_shadow')} />
       <line x1={cx-5} y1={HY} x2={cx+5} y2={HY} stroke={c('high', YELLOW)} strokeWidth={2} />
 
       {/* Body */}
@@ -60,13 +61,13 @@ function AnatomySVG({ hovered, onHover, zh }) {
         fill={hi('body') ? 'rgba(245,158,11,0.2)' : 'rgba(76,195,138,0.15)'}
         stroke={hi('body') ? YELLOW : GREEN} strokeWidth={hi('body') ? 2.5 : 2} rx={2}
         style={{ cursor: 'pointer' }}
-        onMouseEnter={() => onHover('body')} onMouseLeave={() => onHover(null)} />
+        onMouseEnter={() => onHover('body')} onMouseLeave={() => onHover(null)} onClick={() => onHover('body')} />
 
       {/* Lower wick */}
       <line x1={cx} y1={OY} x2={cx} y2={LY}
         stroke={hi('lower_shadow') ? YELLOW : BLUE} strokeWidth={hi('lower_shadow') ? 3 : 2}
         style={{ cursor: 'pointer' }}
-        onMouseEnter={() => onHover('lower_shadow')} onMouseLeave={() => onHover(null)} />
+        onMouseEnter={() => onHover('lower_shadow')} onMouseLeave={() => onHover(null)} onClick={() => onHover('lower_shadow')} />
       <line x1={cx-5} y1={LY} x2={cx+5} y2={LY} stroke={c('low', YELLOW)} strokeWidth={2} />
 
       {/* ── Right labels ── */}
@@ -77,7 +78,7 @@ function AnatomySVG({ hovered, onHover, zh }) {
         { id: 'low',   y: LY,                  label: lbl('low') },
       ].map(({ id, y, label }) => (
         <g key={id} style={{ cursor: 'pointer' }}
-          onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)}>
+          onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)} onClick={() => onHover(id)}>
           <line x1={cx + bw/2 + 1} y1={y} x2={cx + bw/2 + 26} y2={y}
             stroke={c(id, 'var(--text-muted)')} strokeWidth={1} strokeDasharray="3,2" />
           <text x={cx + bw/2 + 30} y={y + 4}
@@ -94,7 +95,7 @@ function AnatomySVG({ hovered, onHover, zh }) {
         { id: 'lower_shadow', y: (OY + LY) / 2,  label: lbl('lower_shadow') },
       ].map(({ id, y, label }) => (
         <g key={id} style={{ cursor: 'pointer' }}
-          onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)}>
+          onMouseEnter={() => onHover(id)} onMouseLeave={() => onHover(null)} onClick={() => onHover(id)}>
           <line x1={cx - bw/2 - 1} y1={y} x2={cx - bw/2 - 26} y2={y}
             stroke={c(id, 'var(--text-muted)')} strokeWidth={1} strokeDasharray="3,2" />
           <text x={cx - bw/2 - 30} y={y + 4} textAnchor="end"
@@ -236,6 +237,10 @@ export default function KLineLesson({ zh }) {
   const [revealed,  setRevealed]  = useState(false)
   const [score,     setScore]     = useState(0)
   const [done,      setDone]      = useState(false)
+  // A phone's width: the lesson flows with the page (StudyCenter lets it grow) instead of scrolling in its own box
+  const narrow = useMobile()
+  // No mouse to hover with: the instructions say tap, and a tap picks a part
+  const [touch] = useState(() => narrow || (typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none)').matches))
 
   const hoveredPart = PARTS.find(p => p.id === hovered)
 
@@ -260,17 +265,17 @@ export default function KLineLesson({ zh }) {
   const q = QUIZ[quizIdx]
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: narrow ? 'visible' : 'hidden', minWidth: 0 }}>
       {/* Section tabs */}
       <div style={{
-        display: 'flex', gap: 4, padding: '12px 20px 0',
+        display: 'flex', gap: 4, padding: narrow ? '10px 10px 0' : '12px 20px 0',
         background: 'var(--bg-tertiary)', borderBottom: `1px solid ${BDR}`, flexShrink: 0,
       }}>
         {SECTIONS.map(s => {
           const active = section === s.id
           return (
             <button key={s.id} onClick={() => setSection(s.id)} style={{
-              padding: '8px 20px', borderRadius: '8px 8px 0 0',
+              padding: narrow ? '8px 12px' : '8px 20px', borderRadius: '8px 8px 0 0',
               border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: active ? 600 : 500,
               background: active ? 'var(--bg-primary)' : 'transparent',
               color: active ? `color-mix(in srgb, ${ACCENT} 75%, var(--text-primary))` : MUTED,   // pink text alone was 3.3:1 on the light page
@@ -285,7 +290,9 @@ export default function KLineLesson({ zh }) {
         })}
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', background: 'var(--bg-primary)', padding: '24px 28px 40px' }}>
+      <div style={narrow
+        ? { flex: 'none', background: 'var(--bg-primary)', padding: '18px 14px 32px' }
+        : { flex: 1, overflowY: 'auto', background: 'var(--bg-primary)', padding: '24px 28px 40px' }}>
 
         {/* ── ANATOMY ── */}
         {section === 'anatomy' && (
@@ -294,9 +301,13 @@ export default function KLineLesson({ zh }) {
               {zh ? 'K线图解——解读每一根蜡烛' : 'Candlestick Anatomy — Reading Every Candle'}
             </h2>
             <p style={{ margin: '0 0 24px', fontSize: 13, color: MUTED, lineHeight: 1.6 }}>
-              {zh
-                ? '每根K线（蜡烛图）记录了一段时间内的4个关键价格。将鼠标悬停在图中各部分或下方标签上查看详细说明。'
-                : 'Each candlestick records 4 key prices for a time period. Hover over any part of the diagram or the labels below for an explanation.'}
+              {touch
+                ? (zh
+                  ? '每根K线（蜡烛图）记录了一段时间内的4个关键价格。点一下图中各部分或下方的标签，查看详细说明。'
+                  : 'Each candlestick records 4 key prices for a time period. Tap any part of the diagram or the labels below for an explanation.')
+                : (zh
+                  ? '每根K线（蜡烛图）记录了一段时间内的4个关键价格。将鼠标悬停在图中各部分或下方标签上查看详细说明。'
+                  : 'Each candlestick records 4 key prices for a time period. Hover over any part of the diagram or the labels below for an explanation.')}
             </p>
 
             <div style={{ display: 'flex', gap: 32, alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -332,7 +343,9 @@ export default function KLineLesson({ zh }) {
                     background: CARD, border: `1px solid ${BDR}`,
                     borderRadius: 10, padding: '16px 18px', color: MUTED, fontSize: 13,
                   }}>
-                    {zh ? '将鼠标悬停在K线的任意部分查看详细说明' : 'Hover over any part of the candle to see its explanation'}
+                    {touch
+                      ? (zh ? '点一下K线的任意部分查看详细说明' : 'Tap any part of the candle to see its explanation')
+                      : (zh ? '将鼠标悬停在K线的任意部分查看详细说明' : 'Hover over any part of the candle to see its explanation')}
                   </div>
                 )}
 
@@ -342,6 +355,7 @@ export default function KLineLesson({ zh }) {
                     <div key={p.id}
                       onMouseEnter={() => setHovered(p.id)}
                       onMouseLeave={() => setHovered(null)}
+                      onClick={() => setHovered(p.id)}
                       style={{
                         display: 'flex', alignItems: 'center', gap: 10,
                         padding: '7px 10px', borderRadius: 8, cursor: 'pointer',
@@ -353,10 +367,14 @@ export default function KLineLesson({ zh }) {
                       <div style={{ width: 10, height: 10, borderRadius: 2, background: p.color, flexShrink: 0 }} />
                       <span style={{ fontSize: 12, color: hovered === p.id ? 'var(--text-primary)' : MUTED, fontWeight: hovered === p.id ? 600 : 400 }}>
                         {zh ? p.label_zh : p.label_en}
-                        {' '}
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                          {zh ? `— ${p.label_en}` : `— ${p.label_zh}`}
-                        </span>
+                        {/* Chinese readers also get the English term (their exams and charts use it); no one else
+                            gets a Chinese gloss: Japanese, Korean and French readers saw "High — 最高价" */}
+                        {zh && (
+                          <>
+                            {' '}
+                            <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>— {p.label_en}</span>
+                          </>
+                        )}
                       </span>
                     </div>
                   ))}

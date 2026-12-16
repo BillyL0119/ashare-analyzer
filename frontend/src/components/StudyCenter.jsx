@@ -18,17 +18,31 @@ const MUTED       = 'var(--text-muted)'
 const GREEN       = '#4cc38a'
 const PROGRESS_BG = 'var(--bg-hover)'
 
+// label / title / board: Chinese; *_en: English; *_ja, *_ko, *_fr where the words are ours (exam names such as
+// A-Level, IGCSE, IB and the full AP titles stay as they are in every language). examText() picks one.
 const EXAMS = [
-  { key: 'stocks', label: '股票入门', label_en: 'Stock Basics', title: '美股与股票入门', title_en: 'US Stocks & Investing Basics', color: '#4f86f7', board: 'US market · Fundamentals · Investing' },
-  { key: 'kline',  label: 'K线教学', label_en: 'Reading Charts', title: 'K线图入门', title_en: 'Reading Candlestick Charts', color: '#4f86f7', board: 'Candlesticks' },
+  { key: 'stocks', label: '股票入门', label_en: 'Stock Basics', label_ja: '株式入門', label_ko: '주식 입문', label_fr: 'Bases de la bourse',
+    title: '美股与股票入门', title_en: 'US Stocks & Investing Basics', title_ja: '米国株と投資の基礎', title_ko: '미국 주식과 투자 기초', title_fr: "Actions américaines et bases de l'investissement",
+    color: '#4f86f7', board: '美股 · 基本面 · 投资', board_en: 'US market · Fundamentals · Investing',
+    board_ja: '米国市場 · ファンダメンタルズ · 投資', board_ko: '미국 시장 · 펀더멘털 · 투자', board_fr: 'Marché américain · Fondamentaux · Investissement' },
+  { key: 'kline',  label: 'K线教学', label_en: 'Reading Charts', label_ja: 'ローソク足の読み方', label_ko: '캔들 차트 읽기', label_fr: 'Lire les chandeliers',
+    title: 'K线图入门', title_en: 'Reading Candlestick Charts', color: '#4f86f7', board: 'Candlesticks' },
   { key: 'alevel', label: 'A-Level', label_en: 'A-Level', title: 'A-Level Economics',      title_en: 'A-Level Economics',      color: '#4f86f7', board: 'Cambridge 9708' },
   { key: 'igcse',  label: 'IGCSE',   label_en: 'IGCSE',   title: 'IGCSE Economics',        title_en: 'IGCSE Economics',        color: '#4f86f7', board: 'Cambridge 0455' },
-  { key: 'ap_macro', label: 'AP宏观', label_en: 'AP Macro', title: 'AP Macroeconomics', title_en: 'AP Macroeconomics', color: '#4f86f7', board: 'College Board' },
-  { key: 'ap_micro', label: 'AP微观', label_en: 'AP Micro', title: 'AP Microeconomics', title_en: 'AP Microeconomics', color: '#4f86f7', board: 'College Board' },
+  { key: 'ap_macro', label: 'AP宏观', label_en: 'AP Macro', label_ja: 'AP マクロ', label_ko: 'AP 거시', title: 'AP Macroeconomics', title_en: 'AP Macroeconomics', color: '#4f86f7', board: 'College Board' },
+  { key: 'ap_micro', label: 'AP微观', label_en: 'AP Micro', label_ja: 'AP ミクロ', label_ko: 'AP 미시', title: 'AP Microeconomics', title_en: 'AP Microeconomics', color: '#4f86f7', board: 'College Board' },
   { key: 'ib',     label: 'IB',      label_en: 'IB',      title: 'IB Economics SL/HL',     title_en: 'IB Economics SL/HL',     color: '#4f86f7', board: 'IB SL/HL'       },
-  { key: 'events', label: '历史事件', label_en: 'Economic History', title: '经济事件时间轴', title_en: 'Economic Event Timeline', color: '#4f86f7', board: 'Timeline' },
-  { key: 'ai_teacher', label: 'AI老师', label_en: 'AI Tutor', title: 'AI经济学老师', title_en: 'AI Economics Tutor', color: '#4f86f7', board: 'DeepSeek' },
+  { key: 'events', label: '历史事件', label_en: 'Economic History', label_ja: '経済史', label_ko: '경제사', label_fr: 'Histoire économique',
+    title: '经济事件时间轴', title_en: 'Economic Event Timeline', color: '#4f86f7', board: 'Timeline' },
+  { key: 'ai_teacher', label: 'AI老师', label_en: 'AI Tutor', label_ja: 'AI 先生', label_ko: 'AI 선생님', label_fr: 'Tuteur IA',
+    title: 'AI经济学老师', title_en: 'AI Economics Tutor', color: '#4f86f7', board: 'DeepSeek' },
 ]
+// An exam's label, title or board in the reader's language: Chinese, else that language, else English, else the
+// one form it has (a name such as 'College Board')
+function examText(exam, key, lang) {
+  if (lang === 'zh') return exam[key]
+  return exam[`${key}_${lang}`] || exam[`${key}_en`] || exam[key]
+}
 
 // Stock lessons store bilingual titles as "中文 / English"; show only the half for the reader.
 function localTitle(item, lang) {
@@ -58,7 +72,7 @@ function TopicRow({ topic, active, read, accentColor, lang, onClick }) {
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
-        display: 'flex', alignItems: 'center', gap: 8,
+        display: 'flex', alignItems: 'flex-start', gap: 8,
         padding: '8px 12px', cursor: 'pointer', borderRadius: 8,
         background: active
           ? `rgba(${hexToRgb(accentColor)},0.12)`
@@ -68,17 +82,18 @@ function TopicRow({ topic, active, read, accentColor, lang, onClick }) {
       }}
     >
       <span style={{
-        fontSize: 14, flexShrink: 0,
+        fontSize: 14, lineHeight: '16px', flexShrink: 0,
         color: read ? GREEN : active ? accentColor : 'var(--text-muted)',
       }}>
         {read ? '✓' : '●'}
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
+        {/* long titles wrap (one line cut "Long-Run Consequences of Stabilisation…" off at 199px) */}
         <div style={{
           fontSize: 12, lineHeight: 1.35,
           color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
           fontWeight: active ? 600 : 400,
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          overflowWrap: 'anywhere',
         }}>
           {displayTitle}
         </div>
@@ -500,8 +515,22 @@ function SectionBlock({ section, index, total, lang, exam }) {
 }
 
 // ── AI Tutor ──────────────────────────────────────────────────────────────────
+// The quick-ask box under a lesson, in the reader's language (the answer comes back in it too: lang goes to the server)
+const TUTOR_TEXT = {
+  zh: { title: 'AI 导师', sub: '对这个课题有任何问题，都可以问我', ph: '问AI导师任何问题...', thinking: 'AI 思考中...',
+    unavailable: '抱歉，AI 暂时无法回答。', network: '网络错误，请重试。', shown: (n) => `显示最近 ${n} 条问答` },
+  en: { title: 'Ask AI Tutor', sub: 'Ask anything about this topic', ph: 'Ask anything about this topic...', thinking: 'AI is thinking...',
+    unavailable: 'Sorry, AI is temporarily unavailable.', network: 'Network error. Please try again.', shown: (n) => `Showing last ${n} Q&A` },
+  ja: { title: 'AI 先生に質問', sub: 'このテーマについて何でも聞いてください', ph: 'このテーマについて質問する...', thinking: 'AI が考えています...',
+    unavailable: '申し訳ありません。AI は今は回答できません。', network: '通信エラーです。もう一度お試しください。', shown: (n) => `最近の質問 ${n} 件を表示` },
+  ko: { title: 'AI 선생님에게 질문', sub: '이 주제에 대해 무엇이든 물어보세요', ph: '이 주제에 대해 질문하기...', thinking: 'AI가 생각하는 중...',
+    unavailable: '죄송합니다. 지금은 AI가 답할 수 없습니다.', network: '네트워크 오류입니다. 다시 시도하세요.', shown: (n) => `최근 질문 ${n}개 표시` },
+  fr: { title: 'Demander au tuteur IA', sub: 'Posez n’importe quelle question sur ce thème', ph: 'Votre question sur ce thème...', thinking: 'L’IA réfléchit...',
+    unavailable: 'Désolé, l’IA ne peut pas répondre pour le moment.', network: 'Erreur réseau. Réessayez.', shown: (n) => `${n} dernière${n > 1 ? 's' : ''} question${n > 1 ? 's' : ''}` },
+}
+
 function AITutor({ topicId, exam, lang, accentColor }) {
-  const zh = lang === 'zh'
+  const tx = TUTOR_TEXT[lang] || TUTOR_TEXT.en
   const [input,   setInput]   = useState('')
   const [loading, setLoading] = useState(false)
   const [history, setHistory] = useState([])   // [{q, answer, displayed}]
@@ -542,7 +571,7 @@ function AITutor({ topicId, exam, lang, accentColor }) {
     })
       .then((r) => r.json())
       .then((d) => {
-        const answer = d.answer || (zh ? '抱歉，AI 暂时无法回答。' : 'Sorry, AI is temporarily unavailable.')
+        const answer = d.answer || tx.unavailable
         setHistory((prev) => {
           const next = [...prev, { q, answer, displayed: '' }].slice(-3)
           return next
@@ -556,7 +585,7 @@ function AITutor({ topicId, exam, lang, accentColor }) {
       })
       .catch(() => {
         setHistory((prev) => [...prev, {
-          q, answer: zh ? '网络错误，请重试。' : 'Network error. Please try again.', displayed: '',
+          q, answer: tx.network, displayed: '',
         }].slice(-3))
       })
       .finally(() => setLoading(false))
@@ -570,10 +599,10 @@ function AITutor({ topicId, exam, lang, accentColor }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
         <div>
           <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>
-            {zh ? 'AI 导师' : 'Ask AI Tutor'}
+            {tx.title}
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
-            {zh ? '对这个课题有任何问题，都可以问我' : 'Ask anything about this topic'}
+            {tx.sub}
           </div>
         </div>
       </div>
@@ -623,7 +652,7 @@ function AITutor({ topicId, exam, lang, accentColor }) {
           marginBottom: 16,
           fontSize: 13, color: 'var(--text-muted)',
         }}>
-          {zh ? 'AI 思考中...' : 'AI is thinking...'}
+          {tx.thinking}
           <span style={{ marginLeft: 6, opacity: 0.6 }}>●●●</span>
         </div>
       )}
@@ -634,7 +663,7 @@ function AITutor({ topicId, exam, lang, accentColor }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKey}
-          placeholder={zh ? '问AI导师任何问题...' : 'Ask anything about this topic...'}
+          placeholder={tx.ph}
           rows={2}
           style={{
             flex: 1,
@@ -673,7 +702,7 @@ function AITutor({ topicId, exam, lang, accentColor }) {
       </div>
       {history.length > 0 && (
         <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 6, textAlign: 'right' }}>
-          {zh ? `显示最近 ${history.length} 条问答` : `Showing last ${history.length} Q&A`}
+          {tx.shown(history.length)}
         </div>
       )}
     </div>
@@ -792,8 +821,14 @@ function EventTimeline({ zh }) {
   const [events, setEvents]       = useState([])
   const [loading, setLoading]     = useState(false)
   const [activeId, setActiveId]   = useState(null)
+  const detailRef = useRef(null)
   // the site's accent and text tokens, so the list reads in both themes (the old teal at half strength did not)
   const ACCENT = 'var(--accent-blue)'
+  // On a phone the list and the text flow with the page, the list above: a tap brings the event's text into view
+  const pick = (id) => {
+    setActiveId(id)
+    if (narrow) requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
 
   useEffect(() => {
     setLoading(true)
@@ -810,14 +845,13 @@ function EventTimeline({ zh }) {
   const active = events.find((e) => e.id === activeId)
 
   return (
-    <div style={{ display: 'flex', flex: 1, overflow: 'hidden', flexDirection: narrow ? 'column' : 'row' }}>
+    <div style={{ display: 'flex', flex: 1, overflow: narrow ? 'visible' : 'hidden', flexDirection: narrow ? 'column' : 'row' }}>
 
-      {/* ── Left timeline column ── */}
+      {/* ── Left timeline column (on a phone: the whole list above the text, no box of its own) ── */}
       <div style={{
         flexShrink: 0,
-        ...(narrow ? { maxHeight: 208, borderBottom: `1px solid ${BDR}` } : { width: 220, borderRight: `1px solid ${BDR}` }),
+        ...(narrow ? { borderBottom: `1px solid ${BDR}` } : { width: 220, borderRight: `1px solid ${BDR}`, overflowY: 'auto' }),
         background: SIDEBAR_BG,
-        overflowY: 'auto',
         padding: narrow ? '14px 0 8px' : '20px 0',
       }}>
         <div style={{ padding: '0 16px 12px', fontSize: 11, fontWeight: 600, color: 'var(--text-muted)', letterSpacing: 0 }}>
@@ -843,7 +877,7 @@ function EventTimeline({ zh }) {
             return (
               <div
                 key={ev.id}
-                onClick={() => setActiveId(ev.id)}
+                onClick={() => pick(ev.id)}
                 style={{
                   display: 'flex', alignItems: 'flex-start', gap: 10,
                   padding: '10px 12px 10px 0', cursor: 'pointer',
@@ -880,7 +914,9 @@ function EventTimeline({ zh }) {
       </div>
 
       {/* ── Right detail panel ── */}
-      <div style={{ flex: 1, background: CONTENT_BG, overflowY: 'auto' }}>
+      <div ref={detailRef} style={narrow
+        ? { flex: 'none', background: CONTENT_BG, scrollMarginTop: 120 }
+        : { flex: 1, background: CONTENT_BG, overflowY: 'auto' }}>
         {!active ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: MUTED, fontSize: 14 }}>
             {zh ? '选择左侧事件' : 'Select an event'}
@@ -1066,11 +1102,15 @@ export default function StudyCenter({ lang }) {
   const readCount = allTopics.filter((t) => progress[t.id]).length
   const totalCount = allTopics.length
   const progressPct = totalCount ? (readCount / totalCount) * 100 : 0
+  // On a phone the K-line lesson and the events timeline flow with the page: in a box of the window's height under
+  // the ~200px phone header they scrolled inside the page. Elsewhere the centre fills the window below the header
+  // (about 111px on a computer, so nothing hangs below the fold) and its panels scroll.
+  const flows = isMobile && (activeExam === 'kline' || activeExam === 'events')
 
   return (
     <div style={{
       display: 'flex', flexDirection: 'column',
-      height: 'calc(100vh - 60px)',
+      height: flows ? 'auto' : isMobile ? 'calc(100vh - 60px)' : 'calc(100vh - 124px)', minHeight: flows ? undefined : 480,
       background: 'var(--bg-primary)', borderRadius: 12,
       border: `1px solid ${BDR}`, overflow: 'hidden',
     }}>
@@ -1106,14 +1146,14 @@ export default function StudyCenter({ lang }) {
                 letterSpacing: '0.3px',
               }}
             >
-              {lang === 'zh' ? exam.label : exam.label_en}
+              {examText(exam, 'label', lang)}
             </button>
           )
         })}
       </div>
 
       {/* ── Body: sidebar + content (or EventTimeline) ── */}
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div style={{ display: 'flex', flex: flows ? 'none' : 1, overflow: flows ? 'visible' : 'hidden' }}>
 
         {/* ── Events timeline special view ── */}
         {activeExam === 'events' && <EventTimeline zh={zh} />}
@@ -1142,9 +1182,9 @@ export default function StudyCenter({ lang }) {
               fontSize: 13, fontWeight: 600, letterSpacing: '0.02em',
               color: accentColor, marginBottom: 2,
             }}>
-              {lang === 'zh' ? examMeta.title : examMeta.title_en}
+              {examText(examMeta, 'title', lang)}
             </div>
-            <div style={{ fontSize: 11, color: MUTED }}>{examMeta.board}</div>
+            <div style={{ fontSize: 11, color: MUTED }}>{examText(examMeta, 'board', lang)}</div>
 
             {/* Progress bar */}
             <div style={{ marginTop: 12 }}>
@@ -1256,7 +1296,7 @@ export default function StudyCenter({ lang }) {
                 </div>
                 <div style={{ marginTop: 6, fontSize: 12, color: MUTED }}>
                   ⏱ {topicData.estimated_time} &nbsp;·&nbsp; {topicData.sections?.length} {t.sections || 'sections'}
-                  &nbsp;·&nbsp; <span style={{ color: accentColor }}>{lang === 'zh' ? examMeta.label : examMeta.label_en}</span>
+                  &nbsp;·&nbsp; <span style={{ color: accentColor }}>{examText(examMeta, 'label', lang)}</span>
                 </div>
               </div>
 
