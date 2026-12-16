@@ -4,9 +4,9 @@ Data source: Polygon.io API (disk cache is critical for free tier)
 
 Endpoints:
   GET /search?q={query}               Search by ticker or company name
-  GET /stock/{symbol}                 Historical OHLCV + indicators (legacy)
+  GET /stock/{symbol}                 Historical OHLCV + indicators, daily / weekly / monthly (legacy)
   GET /stock/{symbol}/realtime        Previous-day quote (1-hour disk cache)
-  GET /stock/{symbol}/history         Historical OHLCV (cached until next day)
+  GET /stock/{symbol}/history         Historical OHLCV (cached until the bars can change: services/us_history.py)
   GET /similar/{symbol}               Top-10 peers by Pearson correlation (1-day disk cache)
 """
 
@@ -18,6 +18,7 @@ import numpy as np
 from datetime import datetime, timedelta
 import json
 import os
+import re
 import time
 import requests
 
@@ -359,13 +360,22 @@ def _tencent_history(sym: str, days: int = 365) -> list:
 _hist_span: dict = {}     # (symbol, day) -> longest span in days fetched into that day's cache
 
 
+def _fetched_at(cache_key: str) -> float:
+    try:
+        return os.path.getmtime(os.path.join(CACHE_DIR, f"{cache_key}.json"))
+    except OSError:
+        return 0.0
+
+
 def _fetch_history_candles(sym: str, days: int = 365, stale_fallback_days: int = 30) -> list:
     """
     Fetch daily OHLCV: Tencent kline first, Polygon aggregates as the fallback.
     Returns list of candle dicts sorted by date ASC.
-    Cached until next calendar day. Falls back to recent stale cache on API error.
+    Cached until the bars can have changed (services/us_history.history_fresh): a minute while a session's bar
+    is forming, otherwise until the next open. Falls back to recent stale cache on API error.
     stale_fallback_days: how old a cached file can be before we ignore it as fallback.
     """
+    from services.us_history import history_fresh
     today = datetime.now().strftime("%Y-%m-%d")
     cache_key = f"{sym}_history_{today}"
     want = max(days, 365)
@@ -375,8 +385,13 @@ def _fetch_history_candles(sym: str, days: int = 365, stale_fallback_days: int =
         # 5-year request. It is long enough if it reaches back far enough, or if it was already
         # fetched for this span (a young stock has no more history to give).
         reach = (datetime.now() - timedelta(days=want - 7)).strftime("%Y-%m-%d")
-        if cached[0]["date"] <= reach or _hist_span.get((sym, today), 0) >= want:
+        long_enough = cached[0]["date"] <= reach or _hist_span.get((sym, today), 0) >= want
+        if long_enough and history_fresh(_fetched_at(cache_key), time.time()):
             return cached
+        try:          # the copy that replaces it reaches back at least as far, so it is not refused as shorter
+            want = max(want, (datetime.now() - datetime.strptime(cached[0]["date"], "%Y-%m-%d")).days + 7)
+        except (KeyError, TypeError, ValueError):
+            pass
 
     tc = _tencent_history(sym, want)
     if tc and (not cached or len(tc) >= len(cached)):
@@ -452,6 +467,33 @@ def _fetch_company_info(sym: str) -> dict:
     return info
 
 
+_TICKER_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,9}$")
+
+
+def _tencent_knows(sym: str):
+    """True when Tencent's quote feed has the ticker, False when it answers that it has none by that name (or the
+    text cannot be a ticker), None when the feed could not be asked."""
+    code = sym.replace("-", ".")
+    if not _TICKER_RE.match(code):
+        return False
+    try:
+        r = requests.get("https://qt.gtimg.cn/q=us" + code, timeout=6)
+        text = r.content.decode("gbk", errors="ignore")
+    except Exception:
+        return None
+    from services.us_history import quote_feed_knows
+    return quote_feed_knows(text)
+
+
+def _no_history(sym: str):
+    """The answer when no daily bars could be had: 404 for a ticker the quote feed does not know (a typo, a
+    delisted name), 502 when the sources failed. Both used to be 502, which reads as a server fault."""
+    if _tencent_knows(sym) is False:
+        return JSONResponse({"detail": f"Unknown symbol {sym}", "error": "Unknown symbol", "cached": False},
+                            status_code=404)
+    return JSONResponse({"error": "Unable to load data", "cached": False}, status_code=502)
+
+
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @router.get("/stock/{symbol}/history")
@@ -466,7 +508,7 @@ def get_us_history(symbol: str, period: str = "1y", count: int = Query(0, ge=0, 
             cached = read_cache(f"{sym}_history_{datetime.now().strftime('%Y-%m-%d')}", max_age_hours=9999)
             if cached:
                 return {"symbol": sym, "data": cached, "cached": True}
-            return JSONResponse({"error": "Unable to load data", "cached": False}, status_code=502)
+            return _no_history(sym)
 
         cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
         candles = [c for c in all_candles if c["date"] >= cutoff]
@@ -481,7 +523,7 @@ def get_us_history(symbol: str, period: str = "1y", count: int = Query(0, ge=0, 
             if cached:
                 cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
                 return {"symbol": sym, "data": [c for c in cached if c["date"] >= cutoff], "cached": True}
-        return JSONResponse({"error": "Unable to load data", "cached": False}, status_code=502)
+        return _no_history(sym)
 
 
 @router.get("/stock/{symbol}/realtime")
@@ -813,68 +855,80 @@ def get_us_stock(
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
 ):
+    from services.us_history import resample
     sym = symbol.upper()
-    all_candles = _fetch_history_candles(sym, 365)
-
     start = _fmt_date(start_date) or (datetime.now() - timedelta(days=365)).strftime("%Y-%m-%d")
     end   = _fmt_date(end_date)   or datetime.now().strftime("%Y-%m-%d")
-    candles_raw = [c for c in all_candles if start <= c["date"] <= end]
+    # The window, and before it enough history for MA60 to start warm (60 days, weeks or months; Tencent gives
+    # about 5.3 years at most, so a monthly MA60 can still start empty).
+    try:
+        span = (datetime.now() - datetime.strptime(start, "%Y-%m-%d")).days
+    except ValueError:
+        span = 365
+    days = max(365, span + {"weekly": 430, "monthly": 1830}.get(period, 120))
+    daily = _fetch_history_candles(sym, days)
+    if not daily:
+        return _no_history(sym)
 
-    if not candles_raw:
-        return JSONResponse({"error": f"No data found for {sym}", "cached": False}, status_code=404)
-
-    closes = pd.Series([c["close"] for c in candles_raw], dtype=float)
+    # Weekly and monthly were ignored here: the Weekly and Monthly buttons drew the same daily candles.
+    allc = resample([{**c, "amount": c["close"] * c["volume"] if c["close"] and c["volume"] else 0} for c in daily],
+                    period)
+    # Indicators run over the whole history, so the first candles of the window are warmed up (as for HK / Japan)
+    closes = pd.Series([c["close"] for c in allc], dtype=float)
     ma = _compute_ma(closes)
     dif, dea, macd_hist = _compute_macd(closes)
     rsi = _compute_rsi(closes)
     pct = closes.pct_change() * 100
 
+    idx = [i for i, c in enumerate(allc) if start <= c["date"] <= end]
+    if not idx:
+        return JSONResponse({"detail": f"No data in range for {sym}", "error": f"No data found for {sym}",
+                             "cached": False}, status_code=404)
+
     candles = [
         {
-            "date":       c["date"],
-            "open":       c["open"],
-            "high":       c["high"],
-            "low":        c["low"],
-            "close":      c["close"],
-            "volume":     c["volume"],
-            "amount":     round(c["close"] * c["volume"], 2) if c["close"] and c["volume"] else None,
+            "date":       allc[i]["date"],
+            "open":       allc[i]["open"],
+            "high":       allc[i]["high"],
+            "low":        allc[i]["low"],
+            "close":      allc[i]["close"],
+            "volume":     allc[i]["volume"],
+            "amount":     round(allc[i]["amount"], 2) if allc[i]["amount"] else None,
             "pct_change": _safe(pct.iloc[i]),
             "turnover":   0,
         }
-        for i, c in enumerate(candles_raw)
+        for i in idx
     ]
-
-    dates = [c["date"] for c in candles_raw]
 
     ma_data = [
         {
-            "date": d,
+            "date": allc[i]["date"],
             "ma5":  _safe(ma["ma5"].iloc[i]),
             "ma10": _safe(ma["ma10"].iloc[i]),
             "ma20": _safe(ma["ma20"].iloc[i]),
             "ma60": _safe(ma["ma60"].iloc[i]),
         }
-        for i, d in enumerate(dates)
+        for i in idx
     ]
 
     macd_data = [
         {
-            "date": d,
+            "date": allc[i]["date"],
             "dif":  _safe(dif.iloc[i]),
             "dea":  _safe(dea.iloc[i]),
             "macd": _safe(macd_hist.iloc[i]),
         }
-        for i, d in enumerate(dates)
+        for i in idx
     ]
 
     rsi_data = [
         {
-            "date":  d,
+            "date":  allc[i]["date"],
             "rsi6":  _safe(rsi["rsi6"].iloc[i]),
             "rsi12": _safe(rsi["rsi12"].iloc[i]),
             "rsi24": _safe(rsi["rsi24"].iloc[i]),
         }
-        for i, d in enumerate(dates)
+        for i in idx
     ]
 
     info = {}
