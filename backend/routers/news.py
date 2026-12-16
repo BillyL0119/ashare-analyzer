@@ -1170,7 +1170,37 @@ def get_news(symbol: str, market: str = Query("cn"), lang: str = Query("")):
     return _localized_news(resp, lang)
 
 
+_loads: dict = {}             # cache key -> Event, while one request loads that stock's news
+_loads_lock = threading.Lock()
+_LOAD_WAIT = 30.0             # seconds a request waits for another one's load before loading the news itself
+
+
 def _get_news_base(symbol: str, market: str):
+    """The stock's news (_load_news_base), loaded once at a time per stock: a request that finds the same stock's
+    news being loaded waits for that answer instead of loading it again. The app asks for a stock's news and its
+    score (which reads the news, routers/score.py) at the same moment; two loads would fetch every source and make
+    every AI call twice."""
+    key = f"{symbol}_{market}"
+    hit = _result_cache.get(key)
+    if hit and time.time() - hit[0] < _RESULT_TTL:
+        return hit[1]
+    with _loads_lock:
+        ev = _loads.get(key)
+        owner = ev is None
+        if owner:
+            ev = _loads[key] = threading.Event()
+    if not owner:
+        ev.wait(_LOAD_WAIT)
+        return _load_news_base(symbol, market)       # the other load's answer from the cache, unless it failed
+    try:
+        return _load_news_base(symbol, market)
+    finally:
+        with _loads_lock:
+            _loads.pop(key, None)
+        ev.set()
+
+
+def _load_news_base(symbol: str, market: str):
     """
     Return up to 20 recent news items with keyword + AI sentiment for `symbol`.
     Pass market=us to fetch English-only Yahoo Finance news for US stocks.
@@ -1207,6 +1237,8 @@ def _get_news_base(symbol: str, market: str):
                         "ai_summary": "No news data available.",
                     },
                 }
+                if not complete:            # Nasdaq was too late: not "no news" (read by routers/score.py; the
+                    response["_partial"] = True     # answer's "_" keys never leave the server, _localized_news)
                 _result_cache[cache_key] = (cache_ts, response)
                 return response
 

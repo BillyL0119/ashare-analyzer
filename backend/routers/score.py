@@ -13,11 +13,22 @@ Cache: 1 hour per symbol.
 A part with no data behind it (too few trading days, a figure the source does not have) is marked "missing": its
 score and max are 0 and it carries the points it would have had in "weight", so it counts neither for nor against the
 stock. The total is the share of the assessed points that were earned, scaled to 100. When fewer than half of the
-100 points can be assessed there is no grade ("—", "graded": false). Unknown symbols answer 404.
+100 points can be assessed there is no grade ("—", "graded": false). Exchange-traded funds (SPY, 510300) are scored
+on their prices; the company figures (P/E, P/B, ROE, revenue) are missing for them, with a note that they do not
+apply to a fund. Only a symbol that no source knows answers 404 (a quote feed says there is no such symbol and none
+quotes it). When no source answers at all the answer is 503; a symbol a source knows but has no prices or figures
+for gets every part missing (see no_data).
+
+The news part reads the stock's news as the news tab has it (routers/news.py): its cached answer, or the score loads
+it, waiting up to _NEWS_WAIT seconds. Its counts are read with the rule of the tab's own summary sentence. It is
+missing only when the stock has no recent headline, or while its news is still loading or could not be read; a
+cached score takes the news part once the news is in.
 
 Data sources:
-  US stocks  — NASDAQ public API (price history + financials, no API key needed)
-  A-shares   — Sina (price history), Tencent quotes (PE/PB), Sina's financial summary (ROE, revenue growth)
+  US stocks  — Nasdaq's daily bars (services/nasdaq, stocks and ETFs; Tencent's K-line when Nasdaq has none) and
+               NASDAQ's public financials (no API key needed)
+  A-shares   — Sina (price history; funds, and any code its stock feed cannot give, from the K-line's loader),
+               Tencent quotes (PE/PB), Sina's financial summary (ROE, revenue growth)
 """
 
 from fastapi import APIRouter, HTTPException
@@ -27,6 +38,7 @@ import re
 import time
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from services.stock_service import sina_a_daily
 
 router = APIRouter()
@@ -34,6 +46,7 @@ logger = logging.getLogger("score")
 
 _cache: dict = {}
 _CACHE_TTL = 3600
+_NO_DATA_TTL = 300
 
 # Sector median PE references for relative scoring
 _SECTOR_PE = {
@@ -69,6 +82,10 @@ class UnknownSymbol(Exception):
     """No market data source knows the symbol."""
 
 
+class DataUnavailable(Exception):
+    """No prices or figures, and no source could even be asked whether the symbol exists (an outage): 503."""
+
+
 _CN_CODE = re.compile(r"^\d{6}$")
 _US_SYMBOL = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 
@@ -79,10 +96,65 @@ def _missing(dim: str, dim_zh: str, weight: int, zh: str, en: str) -> dict:
             "note_zh": zh, "note_en": en}
 
 
-def _nasdaq_says_unknown(body) -> bool:
-    """Nasdaq's answer for a ticker it does not list: data null, rCode 400, "Symbol not exists." (code 1001)."""
-    status = (body or {}).get('status') or {}
-    return any((m or {}).get('code') == 1001 for m in (status.get('bCodeMessage') or []))
+# The company figures, which an exchange-traded fund does not have: (dim, dim_zh, points, name zh, name en)
+_COMPANY_PARTS = (("pe", "PE估值", 15, "市盈率", "P/E"), ("pb", "PB估值", 10, "市净率", "P/B"),
+                  ("roe", "ROE", 10, "ROE", "ROE"), ("revenue", "营收增速", 5, "营收增速", "Revenue growth"))
+
+
+def _fund_fundamentals() -> tuple:
+    """The fundamental parts of a fund: missing, since a fund is not a company (they used to read "No P/E data")."""
+    return 0, [_missing(dim, dim_zh, pts, f"基金不是公司，{zh}不适用，不计分",
+                        f"{en} is a company figure and does not apply to a fund: not scored")
+               for dim, dim_zh, pts, zh, en in _COMPANY_PARTS]
+
+
+def _quote_feed_knows(codes: str):
+    """What Tencent's quote feed says about codes such as "usSPY" or "sh999999,sz999999,bj999999": True when it
+    quotes any of them, False when it has none of them, None when it could not be asked."""
+    import requests
+    from services.us_history import quote_feed_knows
+    try:
+        r = requests.get("https://qt.gtimg.cn/q=" + codes, timeout=6)
+        return quote_feed_knows(r.content.decode("gbk", errors="ignore"))
+    except Exception:
+        return None
+
+
+def cn_known(code: str):
+    """Whether an exchange has the six-digit code: Tencent's quote feed knows it under sh, sz or bj (True), under
+    none of them (False), or could not be asked (None)."""
+    return _quote_feed_knows(",".join(p + code for p in ("sh", "sz", "bj")))
+
+
+def us_known(symbol: str):
+    """Whether a source knows the ticker: True when Tencent's quote feed quotes it or Nasdaq lists it (as a stock or
+    an ETF, services/nasdaq.asset_class); False when one of them says there is no such ticker and neither knows it;
+    None when neither could be asked."""
+    from services import nasdaq as nq
+    tencent = _quote_feed_knows("us" + symbol.replace("-", "."))
+    if tencent is True:
+        return True
+    try:
+        if nq.no_such_symbol(symbol):       # Nasdaq said so within the hour (the price lookup asked it)
+            return False
+        if nq.asset_class(symbol):
+            return True
+        if nq.no_such_symbol(symbol):       # it said so just now, under both classes
+            return False
+    except Exception as e:
+        logger.warning("Nasdaq asset class %s: %s", symbol, e)
+    return False if tencent is False else None
+
+
+def no_data(known) -> None:
+    """For a symbol with no prices and no figures from any source, by what the quote feeds say of it (cn_known,
+    us_known): UnknownSymbol (404) when no source knows it, DataUnavailable (503) when none could be asked. A symbol
+    a source knows (an over-the-counter ticker Tencent quotes without a daily history, an index code) is not
+    unknown: its answer goes on with every part missing."""
+    if known is False:
+        raise UnknownSymbol()
+    if known is None:
+        raise DataUnavailable()
 
 
 def _to_sina(symbol: str) -> str:
@@ -149,38 +221,71 @@ def _parse_np(s: str):
         return None
 
 
-def _nasdaq_prices_us(symbol: str) -> tuple:
-    """Fetch 1-year daily price history from NASDAQ. Returns (closes, volumes)."""
-    import requests
-    from datetime import datetime, timedelta
+def _bars_to_series(bars: list) -> tuple:
+    """(closes, volumes) of daily bars [{"close", "volume"}], oldest first; bars without a price are skipped."""
+    bars = [b for b in bars if b.get("close")]
+    return [float(b["close"]) for b in bars], [float(b["volume"]) for b in bars if b.get("volume")]
 
-    end   = datetime.now().strftime('%Y-%m-%d')
-    start = (datetime.now() - timedelta(days=400)).strftime('%Y-%m-%d')
 
+def _us_prices(symbol: str) -> tuple:
+    """(closes, volumes) of about the last year. Nasdaq's daily bars come from services/nasdaq.daily_history, the
+    quote pages' cached table, which asks Nasdaq under the ticker's own asset class: the score used to ask under
+    "stocks" only, where Nasdaq answers "Symbol not exists" for an ETF (SPY, QQQ), and answered 404 for every ETF.
+    That table already takes Tencent's bars for a listed ticker Nasdaq has none for (BF.B); a ticker it has nothing
+    at all for takes the radar's daily bars (routers/us_stocks._fetch_history_candles: Tencent's K-line, then
+    Polygon)."""
+    from services import nasdaq as nq
     try:
-        r = requests.get(
-            f'https://api.nasdaq.com/api/quote/{symbol}/historical',
-            params={'assetclass': 'stocks', 'fromdate': start, 'todate': end, 'limit': 380},
-            headers=_NASDAQ_HEADERS, timeout=15,
-        )
-        if r.status_code != 200:
-            logger.warning("NASDAQ historical %s status %d", symbol, r.status_code)
-            return [], []
-
-        body = r.json()
-        if not body.get('data') and _nasdaq_says_unknown(body):
-            raise UnknownSymbol(symbol)
-        rows = list(((body.get('data') or {}).get('tradesTable') or {}).get('rows') or [])
-        rows.reverse()  # API returns newest-first, make oldest-first
-        closes  = [_parse_nd(row['close'])  for row in rows if _parse_nd(row['close'])]
-        volumes = [_parse_nd(row['volume']) for row in rows if _parse_nd(row.get('volume', ''))]
-        logger.info("NASDAQ prices %s: %d bars", symbol, len(closes))
-        return closes, volumes
-    except UnknownSymbol:
-        raise
+        closes, volumes = _bars_to_series((nq.daily_history(symbol) or [])[-252:])
     except Exception as e:
-        logger.warning("NASDAQ historical %s: %s", symbol, e)
+        logger.warning("Nasdaq daily bars %s: %s", symbol, e)
+        closes, volumes = [], []
+    if closes:
+        logger.info("Nasdaq prices %s: %d bars", symbol, len(closes))
+        return closes, volumes
+    try:
+        from routers.us_stocks import _fetch_history_candles
+        closes, volumes = _bars_to_series((_fetch_history_candles(symbol, 365) or [])[-252:])
+        logger.info("Tencent prices %s: %d bars", symbol, len(closes))
+    except Exception as e:                  # e.g. a ticker no source has
+        logger.warning("Tencent daily bars %s: %s", symbol, e)
+    return closes, volumes
+
+
+def _nasdaq_says_no_such(symbol: str) -> bool:
+    """Nasdaq answered within the hour, under the stock and the ETF class, that it has no such ticker."""
+    try:
+        from services import nasdaq as nq
+        return nq.no_such_symbol(symbol)
+    except Exception:
+        return False
+
+
+def cn_prices(code: str) -> tuple:
+    """(closes, volumes) of about the last year of an A-share code: Sina's forward-adjusted daily bars (the shared
+    download), else the K-line's own loader (services/stock_service.get_stock_history), which also has exchange-traded
+    funds (510300, 159915: Sina's stock feed has no share counts for them, so its download fails) and B shares.
+    The score and the radar used to read the stock feed only, and answered 404 for every fund."""
+    from services.stock_service import _is_fund, get_stock_history
+    if not _is_fund(code):
+        try:
+            df = sina_a_daily(_to_sina(code), adjust="qfq").sort_index().tail(252)
+            closes = [float(c) for c in df["close"].dropna().tolist()]
+            volumes = [float(v) for v in df["volume"].dropna().tolist()] if "volume" in df.columns else []
+            if closes:
+                return closes, volumes
+        except Exception as e:
+            logger.warning("Sina daily bars %s: %s", code, e)
+    start = (datetime.now() - timedelta(days=400)).strftime("%Y%m%d")
+    try:
+        df = get_stock_history(code, "daily", start, "20991231", "qfq")
+    except Exception as e:
+        logger.warning("K-line bars %s: %s", code, e)
+        df = None
+    if df is None or df.empty:
         return [], []
+    # the K-line's frame fills gaps with 0: a close of 0 is no price
+    return _bars_to_series(df.tail(252)[["close", "volume"]].to_dict("records"))
 
 
 def _nasdaq_fundamentals_us(symbol: str) -> dict:
@@ -380,9 +485,21 @@ def _volume_detail(closes: list, volumes: list) -> dict:
     return {"dim": "volume", "dim_zh": "成交量", "score": s, "max": 8, "note_zh": zh, "note_en": en}
 
 
+def _is_etf(symbol: str) -> bool:
+    """Nasdaq lists the ticker under its ETF class (services/nasdaq.asset_class, cached a week)."""
+    try:
+        from services import nasdaq as nq
+        return nq.asset_class(symbol) == "etf"
+    except Exception as e:
+        logger.warning("Nasdaq asset class %s: %s", symbol, e)
+        return False
+
+
 def _fundamental_us(symbol: str) -> tuple:
-    """US stock fundamentals via NASDAQ public API."""
+    """US stock fundamentals via NASDAQ public API. An ETF has none (Nasdaq's financials answer nothing for it)."""
     fund = _nasdaq_fundamentals_us(symbol)
+    if all(fund.get(k) is None for k in ("pe", "pb", "roe", "revenue_growth", "net_income_k")) and _is_etf(symbol):
+        return _fund_fundamentals()
 
     details = []
     total   = 0
@@ -483,7 +600,10 @@ def cn_annual_roe(points: list, this_year: int) -> tuple:
 
 def _fundamental_cn(symbol: str) -> tuple:
     """A-share fundamentals: P/E and P/B from Tencent's quote, ROE and revenue growth from Sina's financial summary
-    (the figures of the Financial tab; yfinance, used before, answers nothing from the server)."""
+    (the figures of the Financial tab; yfinance, used before, answers nothing from the server). A fund has none."""
+    from services.stock_service import _is_fund
+    if _is_fund(symbol):
+        return _fund_fundamentals()
     details = []
     total   = 0
     pe, pb, roe, roe_year, rev_growth, rev_date = None, None, None, None, None, None
@@ -566,32 +686,83 @@ def _fundamental_cn(symbol: str) -> tuple:
     return total, details
 
 
-_NEWS_FRESH = 6 * 3600     # news sentiment older than this is not used
+_NEWS_FRESH = 6 * 3600     # a news answer with headlines older than this is not used
+_NEWS_WAIT = 10.0          # seconds from the start of a score's computation that it waits for the stock's news: the
+                           # iOS app gives up on a request after 15 s without an answer. A load that takes longer goes
+                           # on and fills the news tab's cache; the cached score then takes the news part from there.
+_news_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="score-news")
+_news_jobs: dict = {}      # symbol -> the news load a cached score's "still being read" part is waiting for
 
 
-def _news_detail(symbol: str, market: str) -> dict:
-    """The news tab's sentiment for the stock, when it has read the stock's news lately (its cache is keyed
-    "<symbol>_<market>"). Without it the part has no data: it used to be scored "neutral" without any news read."""
+def news_tone(overall: dict):
+    """"positive", "negative" or "neutral" from the news answer's counts, by the rule of the news tab's own summary
+    sentence (routers/news.py _count_summary: more positive than negative headlines leans positive); None when it
+    read no headline. The answer's "overall" has the counts only: the score used to read an "overall.label" the news
+    route never sends, so the news part was never scored."""
+    pos, neu, neg = (int((overall or {}).get(k) or 0) for k in ("positive_count", "neutral_count", "negative_count"))
+    if pos + neu + neg == 0:
+        return None
+    return "positive" if pos > neg else "negative" if neg > pos else "neutral"
+
+
+def _cached_news(symbol: str, market: str):
+    """The news tab's answer for the stock (its cache is keyed "<symbol>_<market>" with the symbol as the page sent
+    it), else None; never loads. An answer with headlines is used for six hours. One without is used only while the
+    tab itself would still show it (routers/news.py _RESULT_TTL): the tab keeps an empty US answer for a minute, so
+    that a moment when Nasdaq was late or had nothing is not taken for "no news" for hours."""
     try:
-        from routers.news import _result_cache as news_cache
-        for key in (f"{symbol}_{market}", f"{symbol.upper()}_{market}"):
-            if key in news_cache:
-                ts, cached_news = news_cache[key]
-                label = ((cached_news or {}).get("overall") or {}).get("label")
-                if time.time() - ts > _NEWS_FRESH or label not in ("positive", "negative", "neutral"):
-                    break
-                s, zh, en = {"positive": (7, "新闻舆情正面", "Positive news sentiment"),
-                             "negative": (1, "新闻舆情负面", "Negative news sentiment"),
-                             "neutral": (4, "新闻舆情中性", "Neutral news sentiment")}[label]
-                return {"dim": "news", "dim_zh": "新闻情绪", "score": s, "max": 7, "note_zh": zh, "note_en": en}
+        from routers import news
     except Exception as e:
-        logger.debug("News cache lookup: %s", e)
-    return _missing("news", "新闻情绪", 7, "最近没有读过这只股票的新闻，新闻情绪暂不评分",
-                    "No recent news read for this stock: news sentiment not scored")
+        logger.debug("News cache: %s", e)
+        return None
+    for key in dict.fromkeys((f"{symbol}_{market}", f"{symbol.upper()}_{market}", f"{symbol.lower()}_{market}")):
+        hit = news._result_cache.get(key)
+        if hit and time.time() - hit[0] < (_NEWS_FRESH if (hit[1] or {}).get("news") else news._RESULT_TTL):
+            return hit[1]
+    return None
 
 
-def _sentiment(vol_detail: dict, symbol: str, market: str) -> tuple:
-    details = [vol_detail, _news_detail(symbol, market)]
+def _news_answer(symbol: str, market: str):
+    """The stock's news as the news tab has it: its cached answer, else loaded through the news route, which keeps it
+    for the tab (and shares one load with a news request for the same stock, such as the app's news section)."""
+    hit = _cached_news(symbol, market)
+    if hit is not None:
+        return hit
+    from routers.news import _get_news_base
+    return _get_news_base(symbol, market)
+
+
+def _news_detail(answer) -> dict:
+    """The news part from the news answer's counts. Missing only when the stock has no recent headline, or when the
+    news route's sources did not answer in time ("_partial", routers/news.py)."""
+    overall = (answer or {}).get("overall") or {}
+    tone = news_tone(overall)
+    if tone is None:
+        if (answer or {}).get("_partial"):
+            return _news_pending(failed=True)
+        return _missing("news", "新闻情绪", 7, "最近没有找到这只股票的新闻，新闻情绪暂不评分",
+                        "No recent news found for this stock: news sentiment not scored")
+    pos, neu, neg = (int(overall.get(k) or 0) for k in ("positive_count", "neutral_count", "negative_count"))
+    n = pos + neu + neg
+    s, zh, en = {"positive": (7, "正面", "Positive"), "negative": (1, "负面", "Negative"),
+                 "neutral": (4, "中性", "Neutral")}[tone]
+    return {"dim": "news", "dim_zh": "新闻情绪", "score": s, "max": 7,
+            "note_zh": f"新闻舆情{zh}（最近 {n} 条新闻：正面 {pos}、中性 {neu}、负面 {neg}）",
+            "note_en": f"{en} news sentiment ({n} recent headline{'s' if n != 1 else ''}: {pos} positive, "
+                       f"{neu} neutral, {neg} negative)"}
+
+
+def _news_pending(failed: bool = False) -> dict:
+    """The news part while the stock's news is still loading (or could not be read): no data yet."""
+    if failed:
+        return _missing("news", "新闻情绪", 7, "这只股票的新闻暂时读不到，新闻情绪暂不评分",
+                        "The stock's news could not be read just now: news sentiment not scored")
+    return _missing("news", "新闻情绪", 7, "这只股票的新闻还在读取，新闻情绪暂不评分，稍后再看",
+                    "The stock's news is still being read: news sentiment not scored yet, check back shortly")
+
+
+def _sentiment(vol_detail: dict, news_detail: dict) -> tuple:
+    details = [vol_detail, news_detail]
     return sum(d["score"] for d in details), details
 
 
@@ -702,26 +873,20 @@ def _assemble(symbol: str, parts: dict) -> dict:
 
 def _compute(symbol: str) -> dict:
     is_cn = _is_cn(symbol)
-    # Fundamentals (quote feed, financial summary) download alongside the price history
+    market = "cn" if is_cn else "us"
+    started = time.time()
+    # The stock's news and its fundamentals (quote feed, financial summary) download alongside the price history
+    news_job = _news_pool.submit(_news_answer, symbol, market)
     pool = ThreadPoolExecutor(max_workers=1)
     fund_job = pool.submit(_fundamental_cn if is_cn else _fundamental_us, symbol)
     pool.shutdown(wait=False)
 
     if is_cn:
-        # A-share: Sina daily history (akshare's stock_zh_a_daily frame, shared cache)
-        closes, volumes = [], []
-        try:
-            df = sina_a_daily(_to_sina(symbol), adjust="qfq")
-            df = df.sort_index().tail(252)
-            closes  = df["close"].dropna().tolist()
-            volumes = df["volume"].dropna().tolist() if "volume" in df.columns else []
-        except Exception as e:
-            logger.warning("AkShare price %s: %s", symbol, e)
+        closes, volumes = cn_prices(symbol)
     else:
-        # US stock: NASDAQ public API for price data
-        closes, volumes = _nasdaq_prices_us(symbol)
-        if not closes:
-            # Fallback: yfinance (may be rate-limited)
+        closes, volumes = _us_prices(symbol)
+        if not closes and not _nasdaq_says_no_such(symbol):
+            # Fallback: yfinance (may be rate-limited); not for a ticker Nasdaq has just said it does not list
             try:
                 import yfinance as yf
                 hist   = yf.Ticker(symbol).history(period="1y")
@@ -741,11 +906,56 @@ def _compute(symbol: str) -> dict:
         fund_details = [_missing("fundamental", "基本面", 40, "基本面数据获取失败，暂不评分",
                                  "Fundamental data could not be loaded: not scored")]
     if not closes and all(d.get("missing") for d in fund_details):
-        raise UnknownSymbol(symbol)         # no prices and no company figures anywhere
-    _, sent_details = _sentiment(_volume_detail(closes, volumes), symbol, "cn" if is_cn else "us")
+        # no prices and no company figures anywhere: 404 only when no source knows the symbol
+        no_data(cn_known(symbol) if is_cn else us_known(symbol))
+    answer, failed = None, False
+    try:
+        answer = news_job.result(timeout=max(0.0, _NEWS_WAIT - (time.time() - started)))
+    except Exception as e:                  # still loading (it goes on and lands in the news tab's cache), or failed
+        if news_job.done() and news_job.exception() is None:
+            answer = news_job.result()      # it came in just after the wait
+        elif news_job.done():
+            failed = True
+            logger.warning("news for the score %s: %s", symbol, e)
+    _news_jobs.pop(symbol, None)
+    if answer is None and not failed:       # the cached score takes its outcome (_with_news)
+        if len(_news_jobs) > 200:
+            for key in [k for k, job in _news_jobs.items() if job.done()]:
+                _news_jobs.pop(key, None)
+        _news_jobs[symbol] = news_job
+    news_detail = _news_detail(answer) if answer is not None else _news_pending(failed)
+    _, sent_details = _sentiment(_volume_detail(closes, volumes), news_detail)
     _, risk_details = _risk(closes)
     return _assemble(symbol, {"technical": tech_details, "fundamental": fund_details,
                               "sentiment": sent_details, "risk": risk_details})
+
+
+def _with_news(symbol: str, data: dict) -> dict:
+    """A cached score whose news part had no data, with the news part once the stock's news has come in (the outcome
+    of the score's own load that outlasted its wait, or what the news tab or the app's news section read since):
+    scored, or "no recent news found" or "could not be read" in place of "still being read". The other parts stay as
+    they were computed."""
+    if "news" not in (data.get("missing") or []):
+        return data
+    job = _news_jobs.get(symbol)
+    if job is not None and job.done():
+        _news_jobs.pop(symbol, None)
+        news = _news_detail(job.result()) if job.exception() is None else _news_pending(failed=True)
+    else:
+        answer = _cached_news(symbol, "cn" if _is_cn(symbol) else "us")
+        if answer is None:
+            return data
+        news = _news_detail(answer)
+    if any(d == news for dim in data["dimensions"].values() for d in dim["details"]):
+        return data
+    return _assemble(symbol, {name: [news if d.get("dim") == "news" else d for d in dim["details"]]
+                              for name, dim in data["dimensions"].items()})
+
+
+def _has_market_data(result: dict) -> bool:
+    """Whether the score has prices or company figures behind it (not only, at most, the news)."""
+    dims = result.get("dimensions") or {}
+    return any((dims.get(k) or {}).get("max") for k in ("technical", "fundamental", "risk"))
 
 
 # ── Route ─────────────────────────────────────────────────────────────────────
@@ -768,14 +978,20 @@ def get_score(symbol: str):
     if symbol in _cache:
         ts, data = _cache[symbol]
         if now - ts < _CACHE_TTL:
-            return data
+            fresh = _with_news(symbol, data)
+            if fresh is not data:
+                _cache[symbol] = (ts, fresh)
+            return fresh
     try:
         result = _compute(symbol)
-        _cache[symbol] = (now, result)
+        # an answer with no prices and no figures (a symbol a source knows, see no_data) is kept a few minutes only
+        _cache[symbol] = (now if _has_market_data(result) else now - _CACHE_TTL + _NO_DATA_TTL, result)
         logger.info("Score %s: %d (%s)", symbol, result["total"], result["grade"])
         return result
     except UnknownSymbol:
         raise HTTPException(status_code=404, detail="Unknown symbol")
+    except DataUnavailable:
+        raise HTTPException(status_code=503, detail="Data could not be loaded")
     except Exception:
         logger.exception("Score error %s", symbol)
         from security import internal_error

@@ -11,8 +11,12 @@ Returns 6 dimension scores (0-100) for radar chart comparison:
 
 All scores are normalised to [0, 100]. An axis with no data behind it (no P/E or P/B, a loss-making company's P/E,
 fewer than 20 trading days, fewer than 30 days of volume, no market series to compare with) is listed in "missing":
-its number in "scores" is a stand-in 50 that the page leaves out. Unknown symbols answer 404.
-Data sources: A-shares: Sina (price), Tencent quotes (PE/PB), CSI 300.
+its number in "scores" is a stand-in 50 that the page leaves out. An exchange-traded fund has its four price axes,
+with valuation and P/B missing. Only a symbol that no source knows answers 404 (a quote feed says there is no such
+symbol and none quotes it); when no source answers at all the answer is 503, and a symbol a source knows but has no
+data for has all six axes missing (routers/score.no_data).
+Data sources: A-shares: Sina (price; funds from the K-line's loader, routers/score.cn_prices), Tencent quotes
+              (PE/PB), CSI 300.
               US stocks: Tencent kline (price), NASDAQ public API (PE/PB), SPY for market correlation.
 """
 
@@ -22,13 +26,14 @@ import math
 import time
 import logging
 from concurrent.futures import ThreadPoolExecutor
-from services.stock_service import sina_a_daily, sina_index_daily
+from services.stock_service import sina_index_daily
 
 router = APIRouter()
 logger = logging.getLogger("radar")
 
 _cache: dict = {}       # symbol -> (timestamp, result)
 _CACHE_TTL = 3600       # 1 hour
+_NO_DATA_TTL = 300      # an answer with all six axes missing
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -43,12 +48,6 @@ def _safe(val):
 
 def _clamp(val: float, lo: float = 0.0, hi: float = 100.0) -> float:
     return max(lo, min(hi, val))
-
-
-def _to_sina(symbol: str) -> str:
-    """Convert bare 6-digit code to Sina symbol."""
-    from services.stock_service import _get_sina_symbol
-    return _get_sina_symbol(symbol)
 
 
 def _to_yf(symbol: str) -> str:
@@ -142,10 +141,24 @@ class UnknownSymbol(Exception):
     pass
 
 
+class DataUnavailable(Exception):
+    """No source could be asked about the symbol: 503."""
+
+
+def _no_data(known) -> None:
+    """No prices and no P/E or P/B, by what the quote feeds say of the symbol (routers/score.cn_known, us_known): 404
+    when no source knows it, 503 when none could be asked, as on the score (routers/score.no_data). A symbol a source
+    knows goes on, with all six axes missing."""
+    if known is False:
+        raise UnknownSymbol()
+    if known is None:
+        raise DataUnavailable()
+
+
 def _compute_us(symbol: str) -> tuple:
     """(scores, missing, name) for a US ticker."""
     from routers.us_stocks import _fetch_history_candles
-    from routers.score import _nasdaq_fundamentals_us
+    from routers.score import _nasdaq_fundamentals_us, us_known
     try:
         candles = _fetch_history_candles(symbol, 365)[-252:]
     except Exception as e:                # e.g. a 404 for a ticker no source has
@@ -160,7 +173,7 @@ def _compute_us(symbol: str) -> tuple:
         fund = {}
     pe, pb = _safe(fund.get("pe")), _safe(fund.get("pb"))
     if not closes and not pe and not pb:
-        raise UnknownSymbol(symbol)
+        _no_data(us_known(symbol))
     mkt = [c["close"] for c in _fetch_history_candles("SPY", 365)[-252:] if c.get("close")]
     name = symbol
     try:
@@ -195,27 +208,19 @@ def _csi300_closes() -> list:
 
 
 def _compute(symbol: str) -> dict:
+    from routers.score import cn_known, cn_prices
     # The quote and CSI 300 download alongside the price history
     with ThreadPoolExecutor(max_workers=2) as pool:
         quote_job, mkt_job = pool.submit(_pe_pb, symbol), pool.submit(_csi300_closes)
 
-        # ── Price data (1 year daily) ────────────────────────────────────────
-        closes: list[float] = []
-        volumes: list[float] = []
-        try:
-            df = sina_a_daily(_to_sina(symbol), adjust="qfq")
-            df = df.sort_index().tail(252)
-            closes = df["close"].dropna().tolist()
-            if "volume" in df.columns:
-                volumes = df["volume"].dropna().tolist()
-        except Exception as e:
-            logger.warning("Price data failed for %s: %s", symbol, e)
+        # ── Price data (1 year daily): Sina's stock feed, funds from the K-line's loader ──
+        closes, volumes = cn_prices(symbol)
 
         pe, pb = quote_job.result()
         mkt_closes: list[float] = mkt_job.result()
 
     if not closes and not pe and not pb:
-        raise UnknownSymbol(symbol)
+        _no_data(cn_known(symbol))
     # Valuation: PE 5–80 and PB 0.5–15, lower = higher; momentum: 1-year return -50%..+100%; stability: annual
     # volatility 80%..0%; volume: last 30 days against the year, 0.3x..2x; correlation with the CSI 300
     return score_axes(pe, pb, closes, volumes, mkt_closes, us=False)
@@ -249,11 +254,14 @@ def get_radar(symbol: str):
             name = _get_name(symbol)
         # "missing" is new: the axes whose number in "scores" is only a stand-in
         result = {"symbol": symbol, "name": name, "scores": scores, "missing": missing}
-        _cache[symbol] = (now, result)
+        # an answer with no data at all (a symbol a source knows, see _no_data) is kept a few minutes only
+        _cache[symbol] = (now if len(missing) < len(AXES) else now - _CACHE_TTL + _NO_DATA_TTL, result)
         logger.info("Radar computed for %s: %s (missing %s)", symbol, scores, missing)
         return result
     except UnknownSymbol:
         raise HTTPException(status_code=404, detail="Unknown symbol")
+    except DataUnavailable:
+        raise HTTPException(status_code=503, detail="Data could not be loaded")
     except Exception as exc:
         logger.exception("Radar error for %s", symbol)
         from security import internal_error

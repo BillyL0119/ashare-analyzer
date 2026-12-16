@@ -2,6 +2,7 @@
 made-up 50, and unknown symbols answer 404 (the 404 used to be swallowed into a 500). No network."""
 import importlib
 import sys
+import time
 import types
 
 import pytest
@@ -65,3 +66,50 @@ def test_unknown_symbols_answer_404(monkeypatch):
         with pytest.raises(Exception) as e:
             radar.get_radar(sym)
         assert getattr(e.value, "status_code", None) == 404, sym
+
+
+def test_an_a_share_fund_has_its_price_axes(monkeypatch):
+    """510300: Sina's stock feed has no funds, so the radar had no prices and answered 404. Its prices now come from
+    the K-line's loader (routers/score.cn_prices); a fund has no P/E or P/B (Tencent: none, 0.00)."""
+    score = importlib.import_module("routers.score")
+    monkeypatch.setattr(score, "cn_prices", lambda code: (YEAR, VOLS) if code == "510300" else ([], []))
+    monkeypatch.setattr(radar, "_pe_pb", lambda code: (None, 0.0))
+    monkeypatch.setattr(radar, "_csi300_closes", lambda: MKT)
+    scores, missing = radar._compute("510300")
+    assert missing == ["valuation", "pb"]
+    assert all(0 <= scores[a] <= 100 for a in ("momentum", "stability", "volume", "similarity"))
+
+
+def test_no_data_is_unknown_only_when_no_source_knows_the_symbol(monkeypatch):
+    score = importlib.import_module("routers.score")
+    monkeypatch.setattr(score, "cn_prices", lambda code: ([], []))
+    monkeypatch.setattr(radar, "_pe_pb", lambda code: (None, None))
+    monkeypatch.setattr(radar, "_csi300_closes", lambda: MKT)
+    monkeypatch.setattr(score, "cn_known", lambda code: False)
+    with pytest.raises(radar.UnknownSymbol):
+        radar._compute("999999")
+    monkeypatch.setattr(score, "cn_known", lambda code: None)               # no source could be asked: 503
+    monkeypatch.setattr(radar, "_cache", {})
+    with pytest.raises(Exception) as e:
+        radar.get_radar("510300")
+    assert getattr(e.value, "status_code", None) == 503 and "510300" not in radar._cache
+    monkeypatch.setattr(score, "cn_known", lambda code: True)               # Tencent quotes it: all six missing
+    monkeypatch.setattr(radar, "_get_name", lambda code: "沪深300")
+    out = radar.get_radar("000300")
+    assert out["missing"] == list(radar.AXES)
+    ts, cached = radar._cache["000300"]
+    assert cached is out and time.time() - ts == pytest.approx(radar._CACHE_TTL - radar._NO_DATA_TTL, abs=5)
+
+    us_stocks = types.ModuleType("routers.us_stocks")
+    us_stocks._fetch_history_candles = lambda s, days: []
+    monkeypatch.setitem(sys.modules, "routers.us_stocks", us_stocks)
+    us_market = types.ModuleType("routers.us_market")
+    us_market.us_quotes = lambda symbols: {}
+    monkeypatch.setitem(sys.modules, "routers.us_market", us_market)
+    monkeypatch.setattr(score, "_nasdaq_fundamentals_us", lambda s: {})
+    monkeypatch.setattr(score, "us_known", lambda s: {"ZZZZQ": False, "TCEHY": True}.get(s))
+    with pytest.raises(radar.UnknownSymbol):
+        radar._compute_us("ZZZZQ")
+    with pytest.raises(radar.DataUnavailable):
+        radar._compute_us("SPY")
+    assert radar._compute_us("TCEHY")[1] == list(radar.AXES)

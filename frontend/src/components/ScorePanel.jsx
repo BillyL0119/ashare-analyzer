@@ -36,11 +36,13 @@ const SCORE_TEXT = {
     noGrade: '数据不足，暂不评级', noData: '数据不足，暂不评分',
     leftOut: (n) => `另有 ${n} 分的指标暂无数据，不计入。`,
     notFound: '没有找到这只股票的数据。',
+    failed: '暂时取不到数据，请稍后再试。',
   },
   en: {
     noGrade: 'Not enough data for a rating', noData: 'Not enough data, not scored',
     leftOut: (n) => `Parts worth ${n} more points have no data and are left out.`,
     notFound: 'No data was found for this symbol.',
+    failed: 'The data could not be loaded just now. Please try again later.',
   },
 }
 const scoreText = (lang) => (lang === 'zh' ? SCORE_TEXT.zh : SCORE_TEXT.en)
@@ -189,7 +191,8 @@ export default function ScorePanel({ stocks }) {
       stocks.map((s) =>
         getStockScore(s.code)
           .then((r) => [s.code, r.data])
-          .catch((e) => [s.code, { error: e.message, notFound: e?.response?.status === 404 }])
+          // 404: no source knows the symbol; anything else (503: no source answered) is worth another try later
+          .catch((e) => [s.code, { error: true, notFound: e?.response?.status === 404 }])
       )
     ).then((pairs) => {
       const map = {}
@@ -246,7 +249,7 @@ export default function ScorePanel({ stocks }) {
             background: THEME.gridBg, border: `1px solid ${THEME.border}`,
             borderRadius: 10, padding: 20, color: d.notFound ? 'var(--text-secondary)' : '#e5484d', fontSize: 13,
           }}>
-            {s.code}: {d.notFound ? tx.notFound : d.error}
+            {s.code}: {d.notFound ? tx.notFound : tx.failed}
           </div>
         )
         const gradeColor = GRADE_COLOR[d.grade] || ACCENT
