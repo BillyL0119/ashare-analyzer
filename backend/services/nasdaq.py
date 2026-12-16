@@ -47,13 +47,25 @@ def clean_symbol(symbol: str):
 
 def get(path: str, params: dict = None, timeout: float = 8):
     """GET {BASE}/{path} and return the payload's "data" (None on any failure)."""
+    j = get_answer(path, params, timeout)
+    return j.get("data") if isinstance(j, dict) else None
+
+
+def get_answer(path: str, params: dict = None, timeout: float = 8):
+    """GET {BASE}/{path} and return the whole JSON answer, status included (None on any failure)."""
     try:
         r = requests.get(f"{BASE}/{path}", params=params, headers=HEADERS, timeout=timeout)
-        j = r.json()
-        return j.get("data") if isinstance(j, dict) else None
+        return r.json()
     except Exception as exc:
         log.debug("nasdaq %s failed: %s", path, exc)
         return None
+
+
+def says_no_such_symbol(answer) -> bool:
+    """Whether a Nasdaq answer says the symbol does not exist (status code 1001, "Symbol not exists"), as opposed
+    to a request that failed or an answer without data."""
+    status = (answer or {}).get("status") if isinstance(answer, dict) else None
+    return any(isinstance(m, dict) and m.get("code") == 1001 for m in ((status or {}).get("bCodeMessage") or []))
 
 
 # ── Parsers ───────────────────────────────────────────────────────────────────
@@ -227,16 +239,36 @@ def live_ttl() -> float:
 
 # ── Instrument ────────────────────────────────────────────────────────────────
 
+_no_such: dict = {}         # symbol -> when Nasdaq last answered, in both asset classes, that it has no such symbol
+NO_SUCH_TTL = 3600
+
+
 def asset_class(sym: str):
-    """'stocks' or 'etf' (Nasdaq answers each ticker only under its own class), None if unknown."""
+    """'stocks' or 'etf' (Nasdaq answers each ticker only under its own class), None if unknown or not reachable:
+    no_such_symbol tells the two apart."""
     def find():
+        missing = 0
         for ac in ("stocks", "etf"):
-            d = get(f"quote/{sym}/info", {"assetclass": ac})
+            answer = get_answer(f"quote/{sym}/info", {"assetclass": ac})
+            d = answer.get("data") if isinstance(answer, dict) else None
             if d and d.get("primaryData") and d["primaryData"].get("lastSalePrice"):
                 _store(f"info_{sym}", d, None)      # the answer that identified the class is the quote itself
+                _no_such.pop(sym, None)
                 return ac
+            missing += says_no_such_symbol(answer)
+        if missing == 2:
+            if len(_no_such) > 2000:
+                _no_such.clear()
+            _no_such[sym] = time.time()
         return None
     return cached(f"ac_{sym}", 7 * 86400, find, disk=True)
+
+
+def no_such_symbol(sym: str) -> bool:
+    """True when Nasdaq answered in the last hour that it has no such symbol, neither as a stock nor as an ETF (a
+    typo, an OTC ticker: Nasdaq lists none of those). False when it was not asked or could not be reached: a
+    page must then not tell its reader that the stock does not exist."""
+    return time.time() - _no_such.get(sym, 0) < NO_SUCH_TTL
 
 
 def info(sym: str):

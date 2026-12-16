@@ -9,7 +9,7 @@ import SummaryRail from './SummaryRail'
 import SummaryNews from './SummaryNews'
 import { QuoteHeaderView } from './QuoteHeader'
 import { extendedSessionNow } from './session'
-import summaryStrings from './summaryStrings'
+import summaryStrings, { fill } from './summaryStrings'
 import './quotepage.css'
 import './summary.css'
 
@@ -26,6 +26,14 @@ function SummaryBody({ code, lang, onOpenStock, onRetry }) {
           <div className="qs-main"><div className="qp-skel" style={{ height: 380 }} /><div className="qp-skel" style={{ height: 330 }} /></div>
           <div className="qs-rail"><div className="qp-skel" style={{ height: 190 }} /></div>
         </div>
+      </div>
+    )
+  }
+  if (!d && live.error?.status === 404) {
+    // Nasdaq answered that it has no such symbol: trying again cannot help, so no Try again button
+    return (
+      <div className="qp-card qs-err" role="alert">
+        <span>{fill(S.notFound, { code })}</span>
       </div>
     )
   }

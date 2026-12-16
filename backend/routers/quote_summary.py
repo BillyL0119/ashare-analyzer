@@ -40,7 +40,10 @@ def _symbol(symbol: str) -> str:
     if not sym:
         raise HTTPException(status_code=400, detail="Invalid symbol")
     if not nq.asset_class(sym):
-        raise HTTPException(status_code=404, detail=f"No quote for {sym}")
+        # 404 only when Nasdaq said there is no such symbol: the page then tells the reader the stock was not found
+        if nq.no_such_symbol(sym):
+            raise HTTPException(status_code=404, detail=f"No quote for {sym}")
+        raise HTTPException(status_code=502, detail="The quote source did not answer")
     return sym
 
 
@@ -305,8 +308,8 @@ def build_live(sym: str, fast: bool = False) -> dict:
         "tq": _pool.submit(_tencent_quote, sym),
     }
     info = nq.info(sym)
-    if not info:
-        raise HTTPException(status_code=404, detail=f"No quote for {sym}")
+    if not info:              # the symbol is known (_symbol): no quote now means the request failed
+        raise HTTPException(status_code=502, detail="The quote source did not answer")
     if not fast:
         jobs.update({
             "eps": _pool.submit(nq.eps_ttm, sym),

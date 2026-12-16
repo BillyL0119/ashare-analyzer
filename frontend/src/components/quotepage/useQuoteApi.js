@@ -22,7 +22,8 @@ export default function useQuoteApi(url, { ttl = 60_000, poll = 0 } = {}) {
     let req = inflight.get(url)
     if (!req) {
       req = fetch(url)
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        // the status goes with the error: a 404 (no such ticker) is told apart from a failure worth retrying
+        .then((r) => (r.ok ? r.json() : Promise.reject(Object.assign(new Error(`HTTP ${r.status}`), { status: r.status }))))
         .then((data) => { cache.set(url, { at: Date.now(), data }); return data })
         .finally(() => inflight.delete(url))
       inflight.set(url, req)

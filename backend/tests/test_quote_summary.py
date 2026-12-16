@@ -430,9 +430,15 @@ def test_live_etf_has_no_earnings(monkeypatch):
 
 def test_unknown_symbol(monkeypatch):
     monkeypatch.setattr(nq, "asset_class", lambda s: None)
+    monkeypatch.setattr(nq, "no_such_symbol", lambda s: True)            # Nasdaq: "Symbol not exists"
     with pytest.raises(HTTPException) as e:
         qs._symbol("ZZZZ")
     assert e.value.status_code == 404
+    # Nasdaq not reachable: not a 404, or the page would tell its reader that AAPL does not exist
+    monkeypatch.setattr(nq, "no_such_symbol", lambda s: False)
+    with pytest.raises(HTTPException) as e:
+        qs._symbol("AAPL")
+    assert e.value.status_code == 502
     with pytest.raises(HTTPException) as e:
         qs._symbol("@@")
     assert e.value.status_code == 400

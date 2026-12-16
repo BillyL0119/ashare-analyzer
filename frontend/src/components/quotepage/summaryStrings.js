@@ -2,6 +2,7 @@
 const EN = {
   loadError: 'Could not load this quote. Try again.',
   retry: 'Try again',
+  notFound: 'No stock with the symbol {code} is listed on a US exchange. Check the symbol, or search by the company name.',
   exchangeLine: '{exchange}. Prices in {currency}.',
   statusOpen: 'As of {time}. Market open.',
   statusClosed: 'At close {date}, {time}.',
@@ -153,6 +154,7 @@ const L = {
   zh: {
     loadError: '无法加载行情，请重试。',
     retry: '重试',
+    notFound: '美国交易所没有代码为 {code} 的股票。请检查代码，或按公司名称搜索。',
     exchangeLine: '{exchange}。价格单位：{currency}。',
     statusOpen: '截至 {time}。交易中。',
     statusClosed: '收盘于 {date} {time}。',
@@ -302,6 +304,7 @@ const L = {
   ja: {
     loadError: '株価を読み込めませんでした。もう一度お試しください。',
     retry: '再試行',
+    notFound: '米国の取引所に {code} というティッカーの銘柄はありません。ティッカーを確認するか、会社名で検索してください。',
     exchangeLine: '{exchange}。価格の通貨：{currency}。',
     statusOpen: '{time} 時点。取引中。',
     statusClosed: '{date} {time} の終値。',
@@ -451,6 +454,7 @@ const L = {
   ko: {
     loadError: '시세를 불러오지 못했습니다. 다시 시도해 주세요.',
     retry: '다시 시도',
+    notFound: '미국 거래소에 티커가 {code}인 종목이 없습니다. 티커를 확인하거나 회사 이름으로 검색해 주세요.',
     exchangeLine: '{exchange}. 가격 통화: {currency}.',
     statusOpen: '{time} 기준. 장 중.',
     statusClosed: '{date} {time} 종가.',
@@ -600,6 +604,7 @@ const L = {
   fr: {
     loadError: 'Impossible de charger ce cours. Réessayez.',
     retry: 'Réessayer',
+    notFound: 'Aucune action cotée sur une Bourse américaine n’a le symbole {code}. Vérifiez le symbole ou cherchez par le nom de la société.',
     exchangeLine: '{exchange}. Prix en {currency}.',
     statusOpen: 'À {time}. Marché ouvert.',
     statusClosed: 'Clôture du {date}, {time}.',
