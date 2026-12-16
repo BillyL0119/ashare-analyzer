@@ -123,13 +123,15 @@ def _shares(r: dict):
 
 def same_company(a: dict, b: dict) -> bool:
     """Whether two rows of the screener's list (name, market_cap, price) are listings of one company: GOOGL and GOOG,
-    FOXA and FOX, LEN and LEN.B ("Lennar Corporation Class B"). Nasdaq prices every share class of a company at the
-    listing's own price, so market cap over price, the company's share count, is the same (FOX and FOXA 566.3M); and
-    one name is the start of the other. Funds of one family can show the same count (BlackRock's MUC, MHD and MUJ on
-    2026-12-16) but not the same name."""
-    sa, sb = _shares(a), _shares(b)
-    if not sa or not sb or abs(sa - sb) > 1e-3 * max(sa, sb):
-        return False
+    FOXA and FOX, BRK.B and BRK.A, LEN and LEN.B ("Lennar Corporation Class B"). One name is the start of the other,
+    and Nasdaq gives every class the whole company at the listing's own price: either all its shares at that price, so
+    market cap over price is the same count (FOX and FOXA 566.3M), or its shares in that class's terms, so the market
+    caps are the same (BRK.A and BRK.B $1.22T). Funds of one family can show the same count (BlackRock's MUC, MHD and
+    MUJ on 2026-12-16) but not the same name."""
     x, y = name_words(a.get("name")), name_words(b.get("name"))
     n = min(len(x), len(y))
-    return n > 0 and x[:n] == y[:n]
+    if not n or x[:n] != y[:n]:
+        return False
+    sa, sb = _shares(a), _shares(b)
+    ca, cb = a.get("market_cap"), b.get("market_cap")
+    return bool(sa and sb and abs(sa - sb) <= 1e-3 * max(sa, sb)) or bool(ca and cb and abs(ca - cb) <= 1e-2 * max(ca, cb))

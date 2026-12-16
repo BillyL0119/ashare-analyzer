@@ -168,6 +168,11 @@ def test_same_company_reads_past_the_class_in_the_name():
     assert same_company(row("Liberty Live Holdings Inc. Series A Liberty Live Group", 99.0),
                         row("Liberty Live Holdings Inc. Series C Liberty Live Group", 101.0))
     assert same_company(row("CADIZ Inc", 5.0), row("Cadiz Inc", 21.0))
+    # Nasdaq counts Berkshire's shares in each class's terms: the share counts differ, the market caps agree
+    assert same_company({"name": "Berkshire Hathaway Inc", "price": 829700.0, "market_cap": 1220.4e9},
+                        {"name": "Berkshire Hathaway Inc", "price": 554.25, "market_cap": 1222.8e9})
+    # a spin-off handed out share for share: the same count, another company
+    assert not same_company(row("Honeywell International Inc", 217.27, 317e6), row("Honeywell Aerospace Inc", 163.14, 317e6))
     assert not same_company(row("Lennar Corporation", 117.0), row("Lennar Corporation", 117.0, shares=300e6))
     assert not same_company(row("BlackRock Science and Technology Trust", 20.0),
                             row("BlackRock Science and Technology Term Trust", 21.0))

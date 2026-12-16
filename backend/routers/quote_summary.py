@@ -749,7 +749,13 @@ def pick_peers(universe: list, sym: str, limit: int = 6) -> tuple:
                 and not same_company(r, me)]
         if len(pool) >= 3 or basis == "sector":
             pool.sort(key=lambda r: abs(math.log(r["market_cap"] / me["market_cap"])))
-            return basis, group, pool[:limit]
+            picked = []
+            for r in pool:                          # one listing a company: FWONK, not FWONK and FWONA
+                if not any(same_company(r, p) for p in picked):
+                    picked.append(r)
+                    if len(picked) == limit:
+                        break
+            return basis, group, picked
     return None, None, []
 
 

@@ -524,6 +524,13 @@ def test_pick_peers():
                 {**row("GOOG", 3183e9, "Software"), "name": "Alphabet Inc", "price": 258.92},
                 row("META", 1681e9, "Software"), row("MSFT", 3136e9, "Software"), row("ORCL", 300e9, "Software")]
     assert [p["symbol"] for p in qs.pick_peers(alphabet, "GOOGL")[2]] == ["MSFT", "META", "ORCL"]
+    # Berkshire's classes carry the same market cap at very different prices; Liberty Media's two classes are one peer
+    media = [{**row("BRK.B", 1222.8e9, "Holding"), "name": "Berkshire Hathaway Inc", "price": 554.25},
+             {**row("BRK.A", 1220.4e9, "Holding"), "name": "Berkshire Hathaway Inc", "price": 829700.0},
+             {**row("FWONK", 109.27 * 250.8e6, "Holding"), "name": "Liberty Media Corporation", "price": 109.27},
+             {**row("FWONA", 106.04 * 250.8e6, "Holding"), "name": "Liberty Media Corporation", "price": 106.04},
+             row("JPM", 771e9, "Holding"), row("V", 752e9, "Holding")]
+    assert [p["symbol"] for p in qs.pick_peers(media, "BRK.B")[2]] == ["JPM", "V", "FWONK"]
 
 
 def stub_nasdaq(monkeypatch, info, summ, eps=None):
