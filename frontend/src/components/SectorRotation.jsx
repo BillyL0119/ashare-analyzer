@@ -65,7 +65,7 @@ function buildSummary(sectors, period, zh) {
   if (zh) {
     const inflow  = top3.length ? `资金持续流入：${top3.join('、')}` : ''
     const outflow = bot3.length ? `持续流出：${bot3.join('、')}` : ''
-    return `${periodLabel}${[inflow, outflow].filter(Boolean).join('；')}。`
+    return `${periodLabel.zh}${[inflow, outflow].filter(Boolean).join('；')}。`
   } else {
     const inflow  = top3.length ? `Capital inflow: ${top3.join(', ')}` : ''
     const outflow = bot3.length ? `outflow: ${bot3.join(', ')}` : ''

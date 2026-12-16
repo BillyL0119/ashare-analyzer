@@ -27,7 +27,7 @@ const MARKER_META = {
   '156': { label: 'SSE',    label_zh: '上证',  coords: [  104, 35] },
   '410': { label: 'KOSPI',  label_zh: '韩综',  coords: [  128, 37] },
   '392': { label: 'Nikkei', label_zh: '日经',  coords: [  138, 37] },
-  '36':  { label: 'ASX',    label_zh: 'ASX',   coords: [  134,-25] },
+  '036': { label: 'ASX',    label_zh: 'ASX',   coords: [  134,-25] },   // the atlas pads codes to three digits
 }
 
 // ── World choropleth map ──────────────────────────────────────────────────────
@@ -36,7 +36,7 @@ const COUNTRY_INDICES = {
   '840': ['^GSPC', '^IXIC', '^DJI'],
   '156': ['sh000001', 'sz399001', 'sz399006'],
   '392': ['^N225'], '826': ['^FTSE'], '276': ['^GDAXI'], '250': ['^FCHI'], '410': ['^KS11'],
-  '36': ['^AXJO'], '356': ['^BSESN'], '124': ['^GSPTSE'],
+  '036': ['^AXJO'], '356': ['^BSESN'], '124': ['^GSPTSE'],
   'HK': ['^HSI'],          // Hong Kong is not a separate shape in the 110m atlas: dot only
 }
 const HK_MARKER = { label: 'HSI', label_zh: '恒指', coords: [114.17, 22.3] }
