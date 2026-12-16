@@ -120,15 +120,13 @@ export default function ComparePanel({ onTabChange, onOpenKnowledge }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* Mode tab bar — horizontal scroll on mobile */}
+      {/* Mode tab bar: scrolls sideways under a finger; with a mouse or from 1024px it wraps (index.css .cp-tabs) */}
       <div
-        className="tab-bar"
+        className="tab-bar cp-tabs"
         style={{
           display: 'flex',
           gap: 4,
           alignItems: 'center',
-          flexWrap: 'nowrap',
-          overflowX: 'auto',
           borderBottom: '1px solid var(--border-primary)',
           paddingTop: 8,
         }}

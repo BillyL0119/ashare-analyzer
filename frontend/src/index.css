@@ -311,6 +311,12 @@ code {
 .tab-bar::-webkit-scrollbar {
   display: none;                /* Chrome / Safari */
 }
+/* Stock page tabs (ComparePanel): one sideways-scrolling line under a finger. With a mouse, or from 1024px, every
+   tab shows and the row takes a second line when it needs one: the hidden scrollbar left 4–8 tabs out of reach. */
+.cp-tabs { flex-wrap: nowrap; overflow-x: auto; }
+@media (min-width: 1024px), (hover: hover) and (pointer: fine) {
+  .cp-tabs { flex-wrap: wrap; overflow-x: visible; }
+}
 
 /* Smooth momentum scrolling for all overflow containers on iOS */
 [style*="overflow-y: auto"],
