@@ -26,15 +26,18 @@ export default function MarketMap({ market }) {
     return () => ro.disconnect()
   }, [])
 
-  const cjk = lang === 'zh' || lang === 'ja'
+  // Chinese names for Chinese readers only. Hong Kong's sectors and companies have no Japanese names in the data
+  // (their name_zh is Chinese, 金融业 and 腾讯控股), so Japanese readers get the English ones. Japan's sector name_zh
+  // holds the exchange's own Japanese names (電気機器, 銀行業), which suit Japanese readers too.
   const sectorName = (g) => {
     if (market === 'cn') return lang === 'zh' ? g.name : t(g.name)
-    if (market === 'hk' || market === 'jp') return cjk ? g.name_zh || g.name : g.name
+    if (market === 'hk') return lang === 'zh' ? g.name_zh || g.name : g.name
+    if (market === 'jp') return lang === 'zh' || lang === 'ja' ? g.name_zh || g.name : g.name
     return lang === 'zh' ? SECTOR_ZH[g.name] || g.name : g.name
   }
   const tileName = (x) => {
     if (market === 'cn') return lang === 'zh' ? x.name : x.symbol
-    if (market === 'hk') return (cjk ? x.name_zh : x.name_en) || x.symbol
+    if (market === 'hk') return (lang === 'zh' ? x.name_zh : x.name_en) || x.symbol
     if (market === 'jp') return (lang === 'ja' ? x.name_ja : lang === 'zh' ? x.name_zh || x.name_ja : null) || x.symbol
     return x.symbol
   }

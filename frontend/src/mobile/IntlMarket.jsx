@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import useLangStore from '../store/langStore'
-import { CUR, localName } from '../utils/markets'
+import { CUR, indexName, localName } from '../utils/markets'
 import visibleInterval from '../utils/visibleInterval'
 import { delayNote } from '../utils/quoteDelay'
+import { useT } from './i18n'
 
 // Phone home for Hong Kong and Japan: the market's indices and its most-followed names (/api/{hk,jp}/overview,
 // the same data as the desktop IntlMarketPanel). Green up / red down, as in those markets.
@@ -21,6 +22,9 @@ const pct = (p) => (p == null ? '—' : `${p > 0 ? '+' : p < 0 ? '−' : ''}${Ma
 export default function IntlMarket({ market }) {
   const lang = useLangStore((s) => s.lang)
   const t = L[lang] || L.en
+  // An index's Japanese name from the phone strings (日经225 -> 日経平均, 恒生指数 -> ハンセン指数), if they have one
+  const tr = useT()
+  const jaName = (zh) => { const s = tr(zh); return s !== zh ? s : null }
   const navigate = useNavigate()
   const [res, setRes] = useState({ market: null, data: null })
   useEffect(() => {
@@ -44,7 +48,7 @@ export default function IntlMarket({ market }) {
         <div className="mi-idx">
           {d.indices.map((i) => (
             <div key={i.symbol} className="m-tile">
-              <div className="m-label">{lang === 'zh' || lang === 'ja' ? i.name_zh : i.name_en}</div>
+              <div className="m-label">{indexName(i, lang, jaName)}</div>
               <div className="m-num mi-px">{num(i.price, market === 'jp' ? 0 : 2)}</div>
               <div className="m-num" style={{ color: color(i.change_pct), fontWeight: 600, fontSize: 13 }}>{pct(i.change_pct)}</div>
             </div>
