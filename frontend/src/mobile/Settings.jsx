@@ -9,6 +9,29 @@ import useAuthStore from '../store/authStore'
 import AuthModal from '../components/AuthModal'
 import { useNavigate } from 'react-router-dom'
 
+// A signed-in reader's language is kept in the account and in this cookie, which the next page load reads before a
+// saved choice (store/langStore.js); the full site writes it the same way (App.jsx).
+const writeLangHint = (code) => { try { document.cookie = `bfs_lang_hint=${code}; path=/; max-age=31536000; SameSite=Lax` } catch { /* no cookies */ } }
+const clearLangHint = () => { try { document.cookie = 'bfs_lang_hint=; path=/; max-age=0; SameSite=Lax' } catch { /* no cookies */ } }
+
+// After a language pick: signed in, the account and the cookie follow it, as on the full site; before, the cookie
+// still held the account's old language and the next page came back in it. Signed out, a cookie left behind (by a
+// sign-out before the phone cleared it, or a session that ran out) would do the same, so it goes. A pick made while
+// the sign-in is still loading is applied once it has loaded, with the language picked last.
+let waitingForAuth = false
+function followPick() {
+  const auth = useAuthStore.getState()
+  if (auth.loading) {
+    if (!waitingForAuth) {
+      waitingForAuth = true
+      const stop = useAuthStore.subscribe((s) => { if (!s.loading) { stop(); waitingForAuth = false; followPick() } })
+    }
+    return
+  }
+  const code = useLangStore.getState().lang
+  if (auth.user) { auth.setLangPreference(code); writeLangHint(code) } else clearLangHint()
+}
+
 export default function Settings({ onClose }) {
   const t = useT()
   const { lang, setLang } = useLangStore()
@@ -18,7 +41,7 @@ export default function Settings({ onClose }) {
   // like the full site's switch: a signed-in reader's choice goes to the account too, so the two never disagree
   const changeTheme = (next) => { setTheme(next); if (user) setThemePreference(next) }
 
-  const changeLang = (code) => { setLang(code); rememberLang(code) }
+  const changeLang = (code) => { setLang(code); rememberLang(code); followPick() }
   const desktop = () => { setUIOverride('desktop'); freshLoad() }
 
   return (
@@ -83,7 +106,8 @@ function Account({ lang, onClose }) {
                 {lang === 'zh' ? '我的投资记录（管理员）' : 'My investing journal (admin)'}
               </button>
             )}
-            <button className="m-btn ghost" onClick={() => signOut()}>{t('退出登录')}</button>
+            {/* the account's language goes with it, as on the full site (App.jsx) */}
+            <button className="m-btn ghost" onClick={() => { clearLangHint(); signOut() }}>{t('退出登录')}</button>
           </>
         ) : (
           <>
