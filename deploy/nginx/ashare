@@ -65,6 +65,30 @@ server {
         include /etc/nginx/snippets/sec-headers.conf;
     }
 
+    # Pictures (public/img) and company logos (public/logos) keep their file names between deploys (no hash in the
+    # name), so they cannot be kept for a year like /assets. Browsers may keep a picture for a day and a logo for a
+    # week, then ask again (an unchanged file answers 304: ETag / Last-Modified). The lists and credit pages that name
+    # them are checked on every visit. Until 2026-12-16 they fell under `location /` (no-store), so every visit
+    # downloaded every picture and logo again. ^~ skips the regex locations below, so hidden files are refused here too.
+    location ^~ /img/ {
+        add_header Cache-Control "public, max-age=86400";
+        include /etc/nginx/snippets/sec-headers.conf;
+        location ~ /\. { deny all; return 404; }
+        location ~* \.(json|html|md)$ {
+            add_header Cache-Control "no-cache";
+            include /etc/nginx/snippets/sec-headers.conf;
+        }
+    }
+    location ^~ /logos/ {
+        add_header Cache-Control "public, max-age=604800";
+        include /etc/nginx/snippets/sec-headers.conf;
+        location ~ /\. { deny all; return 404; }
+        location ~* \.(json|html|md)$ {
+            add_header Cache-Control "no-cache";
+            include /etc/nginx/snippets/sec-headers.conf;
+        }
+    }
+
     # the home page in Chinese (default) or English (?lang=en), with its own hreflang tags
     location = / {
         try_files /_home$bfs_lang_sfx.html /index.html;
