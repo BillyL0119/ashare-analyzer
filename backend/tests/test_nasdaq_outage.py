@@ -7,11 +7,16 @@ import time
 from datetime import datetime
 
 import pytest
-import requests
-from fastapi import HTTPException
 
-from routers import quote_summary as qs
-from services import nasdaq as nq
+import stubs
+
+stubs.stub()                                     # CI installs only pytest and numpy: requests and fastapi are stand-ins
+
+import requests  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
+
+from routers import quote_summary as qs  # noqa: E402
+from services import nasdaq as nq  # noqa: E402
 
 FIX = pathlib.Path(__file__).parent / "fixtures"
 
@@ -173,3 +178,27 @@ def test_known_asset_class_reads_memory_then_disk_of_any_age(monkeypatch, tmp_pa
     (tmp_path / "nq_ac_AAPL.json").write_text('"stocks"')
     assert nq.known_asset_class("SPY") == "etf" and nq.known_asset_class("AAPL") == "stocks"
     assert nq.known_asset_class("TSLA") is None
+
+
+def test_fundamentals_say_503_while_nasdaq_is_out_and_404_when_it_has_nothing(monkeypatch):
+    fu = pytest.importorskip("routers.fundamentals")
+    monkeypatch.setattr(fu, "read_cache", lambda key, max_age_hours=6: None)
+    monkeypatch.setattr(fu, "write_cache", lambda key, value: pytest.fail("an empty answer was cached"))
+    asked = []
+
+    def reset(*a, **kw):
+        asked.append(1)
+        raise requests.ConnectionError("stream reset")
+    monkeypatch.setattr(nq.requests, "get", reset)
+    with pytest.raises(HTTPException) as e:
+        fu.get_fundamentals("NVDA")
+    assert e.value.status_code == 503 and not nq.reachable()
+    before = len(asked)
+    with pytest.raises(HTTPException) as e:
+        fu.get_fundamentals("AAPL")
+    assert e.value.status_code == 503 and len(asked) == before          # held back: answered at once
+    nq.reset_breaker()
+    monkeypatch.setattr(nq.requests, "get", lambda *a, **kw: _Answer({"data": None}))
+    with pytest.raises(HTTPException) as e:
+        fu.get_fundamentals("ZZZZQ")
+    assert e.value.status_code == 404

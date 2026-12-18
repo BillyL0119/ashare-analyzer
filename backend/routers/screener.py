@@ -28,7 +28,6 @@ import time
 from datetime import datetime
 from typing import Optional
 
-import requests
 from fastapi import APIRouter, Query
 
 from services.company_names import name_words, same_company, tidy, without_period
@@ -36,11 +35,6 @@ from services.company_names import name_words, same_company, tidy, without_perio
 router = APIRouter()
 logger = logging.getLogger("screener")
 
-_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/126 Safari/537.36",
-    "Accept": "application/json",
-}
 _SYM_OK = re.compile(r"^[A-Z]{1,5}(\.[A-Z])?$")          # drops warrants/preferreds (ABR^D, XYZ/WS)
 _NOT_COMMON = re.compile(r"\b(warrants?|rights?|units?|depositary shares? representing a fraction|preferred|notes? due|debentures?)\b", re.I)
 # Notes, bonds and preferreds filed without those exact words, listed with the issuer's market cap
@@ -155,10 +149,11 @@ def _num(v):
 
 
 def _fetch_universe() -> list[dict]:
+    """Nasdaq's company list, through services/nasdaq.py's breaker: [] at once while Nasdaq cannot be reached."""
     global _full_names
-    r = requests.get("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true",
-                     headers=_HEADERS, timeout=30)
-    rows = ((r.json() or {}).get("data") or {}).get("rows") or []
+    from services import nasdaq as nq
+    j = nq.get_answer("screener/stocks", {"tableonly": "true", "download": "true"}, timeout=30)
+    rows = (((j if isinstance(j, dict) else {}).get("data") or {}).get("rows")) or []
     out, names = [], {}
     for x in rows:
         sym = (x.get("symbol") or "").strip().upper().replace("/", ".")
@@ -250,16 +245,87 @@ def _run_enrich(rows):
         _enrich_running.clear()
 
 
+# Nasdaq's list is kept on disk as well: on 2026-12-18 a restart while api.nasdaq.com answered nothing left the
+# screener, the heat map and the quote pages' peers empty (the list was in memory only)
+_UNIVERSE_CACHE = os.path.join(os.path.dirname(__file__), "..", "data", "us_universe.cache.json")
+_RETRY_OTHER_LIST = 120        # a list from disk or the stand-in gives way to Nasdaq's as soon as it can be downloaded
+_fill_lock = threading.Lock()
+
+
+def _save_universe(rows: list):
+    try:
+        tmp = _UNIVERSE_CACHE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"saved": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"), "rows": rows}, f)
+        os.replace(tmp, _UNIVERSE_CACHE)
+    except Exception as exc:
+        logger.warning("screener universe not saved: %s", exc)
+
+
+def _load_universe() -> list[dict]:
+    try:
+        with open(_UNIVERSE_CACHE, encoding="utf-8") as f:
+            rows = json.load(f).get("rows") or []
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [r for r in rows if isinstance(r, dict) and r.get("symbol") and r.get("market_cap")]
+
+
+def _stand_in_universe() -> list[dict]:
+    """The companies of the GICS file (the S&P 500 and a few more, tools/build_us_gics.py) at Tencent's prices and
+    whole-company market caps, for when Nasdaq's list cannot be downloaded and no copy is on disk. Industry, country
+    and listing year are unknown (null); about 600 companies instead of about 5,300."""
+    from routers.us_market import tencent_quotes
+    syms = sorted(_GICS)
+    out = []
+    for i in range(0, len(syms), 80):
+        chunk = syms[i:i + 80]
+        got = tencent_quotes(["us" + s for s in chunk])
+        for s in chunk:
+            q = got.get("us" + s) or {}
+            price, cap = _num(q.get("price")), _num(q.get("market_cap"))
+            if not price or not cap:
+                continue
+            out.append({"symbol": s, "name": without_period(tidy(q.get("name") or s)), "price": price,
+                        "change_pct": _num(q.get("pct")), "volume": _num(q.get("volume")), "market_cap": cap,
+                        "sector": us_sector(s, None), "industry": None, "country": None, "ipo_year": None})
+    return out
+
+
+def _fill_without_nasdaq(now: float):
+    """No list in memory and Nasdaq's cannot be downloaded: the copy on disk, else the stand-in. Nasdaq's is tried
+    again after _RETRY_OTHER_LIST seconds (the breaker keeps those tries quick)."""
+    with _fill_lock:
+        if _state["rows"]:
+            return
+        rows = _load_universe()
+        if not rows:
+            try:
+                rows = _stand_in_universe()
+            except Exception as exc:
+                logger.warning("screener stand-in list failed: %s", exc)
+                rows = []
+        if rows:
+            logger.warning("screener: Nasdaq's company list could not be downloaded; %d companies from %s",
+                           len(rows), "the copy on disk" if os.path.exists(_UNIVERSE_CACHE) else "the GICS list")
+            with _lock:
+                _state["rows"], _state["ts"] = rows, now - _UNIVERSE_TTL + _RETRY_OTHER_LIST
+
+
 def _universe() -> list[dict]:
     now = time.time()
     if not _state["rows"] or now - _state["ts"] > _UNIVERSE_TTL:
+        rows = []
         try:
             rows = _fetch_universe()
-            if rows:
-                with _lock:
-                    _state["rows"], _state["ts"] = rows, now
         except Exception as exc:
             logger.warning("screener universe fetch failed: %s", exc)
+        if rows:
+            with _lock:
+                _state["rows"], _state["ts"] = rows, now
+            _save_universe(rows)
+        elif not _state["rows"]:
+            _fill_without_nasdaq(now)
     if _state["rows"] and now - _state["enrich_ts"] > _enrich_ttl() and not _enrich_running.is_set():
         _enrich_running.set()
         threading.Thread(target=_run_enrich, args=(list(_state["rows"]),), daemon=True, name="screener-enrich").start()

@@ -30,3 +30,14 @@ def _nasdaq_breaker_closed():
     nasdaq.reset_breaker()
     yield
     nasdaq.reset_breaker()
+
+
+@pytest.fixture(autouse=True)
+def _no_saved_us_list(tmp_path, monkeypatch):
+    """The screener's copy of Nasdaq's company list (routers/screener.py) is read and written in a temporary folder:
+    tests never see a developer's copy nor write into backend/data."""
+    try:
+        from routers import screener
+    except Exception:           # a test environment without the module's dependencies
+        return
+    monkeypatch.setattr(screener, "_UNIVERSE_CACHE", str(tmp_path / "us_universe.cache.json"))

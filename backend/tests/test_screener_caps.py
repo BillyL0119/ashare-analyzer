@@ -61,7 +61,7 @@ class _Answer:
 @pytest.fixture
 def loaded(monkeypatch):
     """The screener's state as after a fetch and an enrichment pass."""
-    monkeypatch.setattr(screener.requests, "get", lambda *a, **kw: _Answer({"data": {"rows": NASDAQ_ROWS}}), raising=False)
+    monkeypatch.setattr(sys.modules["requests"], "get", lambda *a, **kw: _Answer({"data": {"rows": NASDAQ_ROWS}}), raising=False)
     monkeypatch.setattr(screener, "_full_names", {})                # the fetch replaces it; put back after the test
     rows = screener._fetch_universe()
     enrich = {s: {"price": p, "change_pct": -0.5, "volume": 1000.0, "pe": 20.0, "high52": p * 1.2, "low52": p * 0.8}
@@ -137,7 +137,7 @@ RIO_ROW = {"symbol": "RIO", "name": "Rio Tinto Plc Common Stock", "lastsale": "$
 def test_the_lists_take_tencents_figure_where_nasdaq_counts_shares_the_listing_does_not_have(monkeypatch):
     """WMB was 84th in the screener and a large tile on the heat map at Nasdaq's $172B, twice its 1,250M shares at
     the price; Tencent's $84.8B puts it 187th. Alphabet keeps the whole company on both rows, as GOOG is listed."""
-    monkeypatch.setattr(screener.requests, "get", lambda *a, **kw: _Answer({"data": {"rows": NASDAQ_ROWS + [WMB_ROW, RIO_ROW]}}),
+    monkeypatch.setattr(sys.modules["requests"], "get", lambda *a, **kw: _Answer({"data": {"rows": NASDAQ_ROWS + [WMB_ROW, RIO_ROW]}}),
                         raising=False)
     monkeypatch.setattr(screener, "_full_names", {})
     rows = screener._fetch_universe()
@@ -163,7 +163,7 @@ def test_the_lists_take_tencents_figure_where_nasdaq_counts_shares_the_listing_d
 
 def test_other_classes_never_downloads(monkeypatch):
     monkeypatch.setattr(screener, "_state", {"rows": [], "ts": 0.0, "enrich": {}, "enrich_ts": 0.0})
-    monkeypatch.setattr(screener.requests, "get", lambda *a, **kw: pytest.fail("downloaded"), raising=False)
+    monkeypatch.setattr(sys.modules["requests"], "get", lambda *a, **kw: pytest.fail("downloaded"), raising=False)
     assert screener.other_classes("GOOGL") is None                      # not known yet, rather than "none"
 
 
@@ -187,13 +187,13 @@ def test_names_are_the_companies(loaded):
 def test_company_name_never_downloads(monkeypatch):
     monkeypatch.setattr(screener, "_state", {"rows": [], "ts": 0.0, "enrich": {}, "enrich_ts": 0.0})
     monkeypatch.setattr(screener, "_full_names", {})
-    monkeypatch.setattr(screener.requests, "get", lambda *a, **kw: pytest.fail("downloaded"), raising=False)
+    monkeypatch.setattr(sys.modules["requests"], "get", lambda *a, **kw: pytest.fail("downloaded"), raising=False)
     assert screener.company_name("AAPL") is None
 
 
 def test_a_failed_download_keeps_the_names(monkeypatch):
     monkeypatch.setattr(screener, "_full_names", {"AAPL": "Apple Inc."})
-    monkeypatch.setattr(screener.requests, "get", lambda *a, **kw: _Answer({"data": {"rows": []}}), raising=False)
+    monkeypatch.setattr(sys.modules["requests"], "get", lambda *a, **kw: _Answer({"data": {"rows": []}}), raising=False)
     assert screener._fetch_universe() == [] and screener.company_name("AAPL") == "Apple Inc."
 
 
@@ -291,3 +291,46 @@ def test_quote_market_cap_is_all_the_shares_not_the_float():
                                               f45="31831.62480", f46="Alphabet Inc."))
     assert q["symbol"] == "GOOG" and q["market_cap"] == pytest.approx(3.183162480e12)
     assert us_market.parse_quote(_tencent_fields(f2="SPY.AM", f3="600.0", f4="599.0", f46="Spdr"))["market_cap"] is None
+
+
+# ── Nasdaq cannot be reached (2026-12-18: a restart during Nasdaq's outage left the list empty) ──────────────────
+
+TENCENT_GICS = {
+    "usAAPL": {"name": "Apple Inc.", "price": 328.73, "pct": 0.66, "volume": 62634391.0, "market_cap": 4777164189000.0},
+    "usKO": {"name": "Coca-Cola Company", "price": 70.1, "pct": -0.2, "volume": 10000000.0, "market_cap": 302000000000.0},
+}
+
+
+@pytest.fixture
+def no_list(monkeypatch):
+    monkeypatch.setattr(screener, "_state", {"rows": [], "ts": 0.0, "enrich": {}, "enrich_ts": 0.0})
+    monkeypatch.setattr(screener, "_enrich_ttl", lambda: 1e18)          # no enrichment thread in tests
+    monkeypatch.setattr(screener, "_GICS", {"AAPL": "Information Technology", "KO": "Consumer Staples", "ZZZQ": "Energy"})
+
+
+def test_without_nasdaq_and_without_a_copy_the_gics_companies_stand_in(no_list, monkeypatch):
+    monkeypatch.setattr(screener, "_fetch_universe", lambda: [])                       # Nasdaq not reached
+    monkeypatch.setattr(us_market, "tencent_quotes", lambda codes: {c: TENCENT_GICS[c] for c in codes if c in TENCENT_GICS})
+    rows = screener._universe()
+    assert [r["symbol"] for r in rows] == ["AAPL", "KO"]                                # ZZZQ has no quote
+    assert rows[0]["sector"] == "Technology" and rows[1]["sector"] == "Consumer Staples"
+    assert rows[0]["market_cap"] == 4777164189000.0 and rows[0]["industry"] is None and rows[0]["name"] == "Apple Inc"
+    # Nasdaq's list is tried again in two minutes, not after the full quarter of an hour
+    assert time.time() - screener._state["ts"] > screener._UNIVERSE_TTL - screener._RETRY_OTHER_LIST - 5
+    assert not os.path.exists(screener._UNIVERSE_CACHE)                                  # the stand-in is not saved
+
+
+def test_nasdaqs_list_is_saved_and_read_back_after_a_restart_without_nasdaq(no_list, monkeypatch):
+    monkeypatch.setattr(sys.modules["requests"], "get", lambda *a, **kw: _Answer({"data": {"rows": NASDAQ_ROWS}}), raising=False)
+    monkeypatch.setattr(screener, "_full_names", {})
+    saved = [r["symbol"] for r in screener._universe()]
+    assert saved and os.path.exists(screener._UNIVERSE_CACHE)
+    # a restart: nothing in memory, Nasdaq out; the saved copy, never the stand-in
+    monkeypatch.setattr(screener, "_state", {"rows": [], "ts": 0.0, "enrich": {}, "enrich_ts": 0.0})
+    monkeypatch.setattr(screener, "_fetch_universe", lambda: [])
+    monkeypatch.setattr(us_market, "tencent_quotes", lambda codes: pytest.fail("stand-in built"))
+    assert [r["symbol"] for r in screener._universe()] == saved
+    # Nasdaq back: its list replaces the copy at the next try
+    monkeypatch.setattr(screener, "_fetch_universe", lambda: [{**screener._state["rows"][0], "symbol": "NEW"}])
+    screener._state["ts"] = 0.0
+    assert [r["symbol"] for r in screener._universe()] == ["NEW"]

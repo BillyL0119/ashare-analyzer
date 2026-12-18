@@ -16,33 +16,24 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-import requests
 from fastapi import APIRouter, HTTPException
 
 from routers.us_stocks import read_cache, write_cache
+from services import nasdaq as nq
 
 router = APIRouter()
 logger = logging.getLogger("fundamentals")
 
-_BASE = "https://api.nasdaq.com/api"
-_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/126 Safari/537.36",
-    "Accept": "application/json",
-}
 _pool = ThreadPoolExecutor(max_workers=16, thread_name_prefix="fundamentals")
 _CACHE_HOURS = 6
 _SYM_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 
 
 def _get(path: str, timeout: float = 8):
-    try:
-        r = requests.get(f"{_BASE}/{path}", headers=_HEADERS, timeout=timeout)
-        j = r.json()
-        return j.get("data") if isinstance(j, dict) else None
-    except Exception as exc:
-        logger.debug("nasdaq %s failed: %s", path, exc)
-        return None
+    """The "data" of one Nasdaq answer, None on any failure: through services/nasdaq.py's client and its breaker, so
+    nine requests do not each wait out their timeout while Nasdaq cannot be reached (2026-12-18: 17 s for a 404)."""
+    j = nq.get_answer(path, timeout=timeout)
+    return j.get("data") if isinstance(j, dict) else None
 
 
 def _num(v):
@@ -299,6 +290,8 @@ def get_fundamentals(symbol: str):
     }
     logger.info("fundamentals %s built in %.1fs", sym, time.time() - t0)
     if not (out["profile"].get("name") or out["annual"] or out["stats"].get("market_cap")):
+        if not nq.reachable():          # Nasdaq is out: not a stock without fundamentals (the pages offer a retry)
+            raise HTTPException(status_code=503, detail="Nasdaq did not answer")
         raise HTTPException(status_code=404, detail=f"No fundamentals for {sym}")
     write_cache(key, out)   # ETFs too (stats only), so they don't re-fetch every visit
     return out
