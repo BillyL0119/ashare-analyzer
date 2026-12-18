@@ -83,7 +83,7 @@ export function QuoteHeaderView({ d, lang }) {
           <WatchButton symbol={d.symbol} name={d.name} lang={lang} />
         </div>
       </div>
-      <div className="qs-exch">{fill(S.exchangeLine, { exchange: d.exchange || '', currency: d.currency || 'USD' })}</div>
+      <div className="qs-exch">{fill(d.exchange ? S.exchangeLine : S.currencyLine, { exchange: d.exchange, currency: d.currency || 'USD' })}</div>
       <div className="qs-price-row" ref={priceRef}>
         <span className="qs-price">{isNum(d.price) ? fmtPrice(d.price, lang, digits) : '—'}</span>
         {isNum(d.change_pct) && (
