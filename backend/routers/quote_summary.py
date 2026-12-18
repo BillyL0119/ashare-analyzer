@@ -44,6 +44,10 @@ def _symbol(symbol: str) -> str:
         # 404 only when Nasdaq said there is no such symbol: the page then tells the reader the stock was not found
         if nq.no_such_symbol(sym):
             raise HTTPException(status_code=404, detail=f"No quote for {sym}")
+        # Nasdaq could not be reached: a price from Tencent shows the ticker is real (the pages then answer from
+        # Tencent alone, see _tencent_live)
+        if tencent_shown_quote(_tencent_quote(sym)):
+            return sym
         raise HTTPException(status_code=502, detail="The quote source did not answer")
     return sym
 
@@ -365,26 +369,50 @@ def _next_earnings(sym):
     return e
 
 
-def build_live(sym: str, fast: bool = False) -> dict:
-    """The live quote. `fast` skips the figures that need ten years of prices or other slow calls (EPS and P/E,
-    beta, average volume, dividend, next earnings): the header, price, ranges, market cap and target are back
-    in about a second and `partial` is true, so a page can draw at once and fill the rest from the full answer."""
-    # Start every call at once: the first answer used to wait for the quote before the others began
-    jobs = {
-        "summary": _pool.submit(nq.summary, sym),
-        "tq": _pool.submit(_tencent_quote, sym),
+def _pos(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
+
+
+def tencent_shown_quote(tq, now=None):
+    """shown_quote's figures from Tencent's quote alone, for when Nasdaq cannot be reached, or None when the quote
+    has no price. Tencent's quote is of the regular session (no pre-market, after-hours or overnight trades, so
+    `ext` is None): outside the session its price is the close of the day in its stamp. The status is "open" when
+    the New York clock says the session is running and the quote is stamped today (not on a holiday), else
+    "closed"; the stamp is written like Nasdaq's ("Dec 17, 2026 4:00 PM ET")."""
+    if not isinstance(tq, dict) or _pos(tq.get("price")) is None:
+        return None
+    price, prev = tq["price"], _pos(tq.get("prev_close"))
+    change, pct = tq.get("change"), tq.get("pct")
+    if prev:
+        change = change if isinstance(change, (int, float)) else round(price - prev, 4)
+        pct = pct if isinstance(pct, (int, float)) else round((price / prev - 1) * 100, 2)
+    t = now or _now_et()
+    m = _TENCENT_STAMP.match(str(tq.get("time") or ""))
+    day = tm = as_of_text = None
+    if m:
+        day, hh, mm = m.group(1), int(m.group(2)), int(m.group(3))
+        tm = f"{hh % 12 or 12}:{mm:02d} {'AM' if hh < 12 else 'PM'} ET"
+        try:
+            d = date.fromisoformat(day)
+            as_of_text = f"{d.strftime('%b')} {d.day}, {d.year} {tm}"
+        except ValueError:
+            day = tm = None
+    status = "open" if _clock_session(t) == "open" and day == t.strftime("%Y-%m-%d") else "closed"
+    return {"price": price, "change": change, "change_pct": pct, "status": status, "day": day, "tm": tm,
+            "as_of_text": as_of_text, "ext": None}
+
+
+def _slow_jobs(sym):
+    return {
+        "eps": _pool.submit(nq.eps_ttm, sym),
+        "beta": _pool.submit(nq.beta_5y_monthly, sym),
+        "avgvol": _pool.submit(nq.avg_volume, sym, 63),
+        "earn": _pool.submit(_next_earnings, sym),
+        "divs": _pool.submit(nq.dividends, sym),
     }
-    info = nq.info(sym)
-    if not info:              # the symbol is known (_symbol): no quote now means the request failed
-        raise HTTPException(status_code=502, detail="The quote source did not answer")
-    if not fast:
-        jobs.update({
-            "eps": _pool.submit(nq.eps_ttm, sym),
-            "beta": _pool.submit(nq.beta_5y_monthly, sym),
-            "avgvol": _pool.submit(nq.avg_volume, sym, 63),
-            "earn": _pool.submit(_next_earnings, sym),
-            "divs": _pool.submit(nq.dividends, sym),
-        })
+
+
+def _results(sym, jobs) -> dict:
     got = {}
     for k, f in jobs.items():
         try:
@@ -392,6 +420,90 @@ def build_live(sym: str, fast: bool = False) -> dict:
         except Exception as exc:
             log.warning("live %s %s failed: %s", sym, k, exc)
             got[k] = None
+    return got
+
+
+def _tencent_live(sym: str, fast: bool, jobs: dict) -> dict:
+    """build_live's answer from Tencent's quote alone, for when Nasdaq cannot be reached (it stopped answering on
+    2026-12-17/18 and every US quote page stayed blank). The same fields: those only Nasdaq has (bid and ask, the
+    extended-hours line, the exchange, the one-year target, the next earnings date) are null and the page prints
+    a dash. Beta, average volume, EPS and the dividend come from the shared helpers as usual: they answer from
+    their caches, or not at all, while Nasdaq is out (the breaker in services/nasdaq.py keeps that quick)."""
+    try:
+        tq = jobs["tq"].result(timeout=15) or {}
+    except Exception:
+        tq = {}
+    q = tencent_shown_quote(tq)
+    if not q:
+        raise HTTPException(status_code=502, detail="The quote source did not answer")
+    got = _results(sym, {k: f for k, f in jobs.items() if k not in ("tq", "summary")}) if not fast else {}
+    price, day = q["price"], q["day"]
+    bar = session_bar(tq)
+    wk_high, wk_low = week52_range(_pos(tq.get("high52")), _pos(tq.get("low52")),
+                                   bar if bar and bar.get("date") == day else None)
+    vol = _pos(tq.get("volume"))
+    eps = got.get("eps")
+    fwd = ({"rate": None, "yield": None, "ex_date": None} if fast
+           else nq.forward_dividend({}, got.get("divs") or [], price))
+    out = {
+        "symbol": sym,
+        "name": _tidy_name(tq.get("name")),
+        "exchange": None,
+        "asset_class": nq.known_asset_class(sym) or "stocks",
+        "currency": "USD",
+        "price": price,
+        "change": q["change"],
+        "change_pct": q["change_pct"],
+        "prev_close": _pos(tq.get("prev_close")),
+        "open": _pos(tq.get("open")),
+        "day_low": _pos(tq.get("low")), "day_high": _pos(tq.get("high")),
+        "week52_low": wk_low, "week52_high": wk_high,
+        "volume": round(vol) if vol is not None else None,
+        "avg_volume_3m": got.get("avgvol"),
+        "bid": None, "bid_size": None,
+        "ask": None, "ask_size": None,
+        "market_cap": round(tq["market_cap"]) if _pos(tq.get("market_cap")) else None,    # in units of 100 million: 3306480000000.0005
+        "beta_5y_monthly": got.get("beta"),
+        "pe_ttm": nq.pe_ttm(price, eps),
+        "eps_ttm": eps,
+        "earnings": got.get("earn"),
+        "dividend_rate": fwd["rate"],
+        "dividend_yield": fwd["yield"],
+        "ex_dividend_date": fwd["ex_date"],
+        "target_1y": None,
+        "market_status": q["status"],
+        "as_of": _now_iso(),
+        "as_of_text": q["as_of_text"],
+        "trade_date": day,
+        "trade_time": q["tm"],
+        "extended": None,
+        "session_bar": bar,
+        "source": "Tencent",
+        "partial": fast,
+    }
+    if out["pe_ttm"] is not None and out["pe_ttm"] < 1:
+        out["eps_ttm"] = out["pe_ttm"] = None
+    if out["asset_class"] == "etf":
+        out["earnings"] = out["eps_ttm"] = out["pe_ttm"] = None
+    return out
+
+
+def build_live(sym: str, fast: bool = False) -> dict:
+    """The live quote. `fast` skips the figures that need ten years of prices or other slow calls (EPS and P/E,
+    beta, average volume, dividend, next earnings): the header, price, ranges, market cap and target are back
+    in about a second and `partial` is true, so a page can draw at once and fill the rest from the full answer.
+    When Nasdaq cannot be reached the answer comes from Tencent alone (_tencent_live)."""
+    # Start every call at once: the first answer used to wait for the quote before the others began
+    jobs = {
+        "summary": _pool.submit(nq.summary, sym),
+        "tq": _pool.submit(_tencent_quote, sym),
+    }
+    if not fast:
+        jobs.update(_slow_jobs(sym))
+    info = nq.info(sym)
+    if not info:              # the symbol is known (_symbol): no quote now means Nasdaq could not be reached
+        return _tencent_live(sym, fast, jobs)
+    got = _results(sym, jobs)
     summ = got["summary"] or {}
     tq = got["tq"] or {}
     p = info.get("primaryData") or {}             # the latest trade: bid / ask / volume
@@ -585,7 +697,10 @@ def info_open(info) -> bool:
 
 def _live_price(sym: str):
     info = nq.info(sym) or {}
-    q = shown_quote(info, _tencent_quote(sym))      # ranges measure the close the header shows, not after hours
+    tq = _tencent_quote(sym)
+    # ranges measure the close the header shows, not after hours; Tencent's own figures while Nasdaq cannot be
+    # reached, as in the header (_tencent_live)
+    q = shown_quote(info, tq) if info else (tencent_shown_quote(tq) or shown_quote(info, tq))
     return q["price"], q["change_pct"], q["day"], info
 
 
@@ -610,7 +725,7 @@ def build_ranges(sym: str, price, pct_1d, latest, prior, tdays) -> dict:
 def _prior_bars(sym: str, latest: str) -> list:
     """Completed sessions before the latest trade date (today's bar, if Nasdaq already has it, is replaced by
     the live price so the line ends exactly on the header price)."""
-    return [r for r in nq.daily_history(sym) if r["date"] < latest]
+    return [r for r in nq.page_history(sym) if r["date"] < latest]
 
 
 def _downsample_5m(days: list) -> list:
@@ -630,7 +745,7 @@ def build_chart(sym: str, rng: str):
         return None
     exchange = info.get("exchange") or ""
     tdays = _tencent_days(sym, exchange)
-    latest = last_day or (tdays[-1]["date"] if tdays else None) or (nq.daily_history(sym) or [{}])[-1].get("date")
+    latest = last_day or (tdays[-1]["date"] if tdays else None) or (nq.page_history(sym) or [{}])[-1].get("date")
     if not latest:
         return None
     prior = _prior_bars(sym, latest)
@@ -722,7 +837,7 @@ def performance(symbol: str):
     sym = _symbol(symbol)
 
     def build():
-        rows, as_of = performance_rows(nq.daily_history(sym), nq.daily_history(nq.BENCHMARK))
+        rows, as_of = performance_rows(nq.page_history(sym), nq.page_history(nq.BENCHMARK))
         if not rows:
             return None
         return {"symbol": sym, "benchmark": {"symbol": nq.BENCHMARK, "name": "S&P 500"}, "basis": "price",

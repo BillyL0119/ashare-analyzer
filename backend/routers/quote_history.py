@@ -169,7 +169,7 @@ def history(symbol: str, range: str = Query("1y"), interval: str = Query("1d")):
         raise HTTPException(400, "Invalid ticker")
     if range not in RANGES or interval not in INTERVALS:
         raise HTTPException(400, f"range must be one of {', '.join(RANGES)}; interval one of {', '.join(INTERVALS)}")
-    daily = nasdaq.daily_history(sym)
+    daily = nasdaq.page_history(sym)
     if not daily:
         raise HTTPException(404, "No price history for this ticker")
     source = nasdaq.history_source(daily)

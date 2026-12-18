@@ -51,14 +51,74 @@ def get(path: str, params: dict = None, timeout: float = 8):
     return j.get("data") if isinstance(j, dict) else None
 
 
+# When Nasdaq stops answering, every request waits for its whole timeout: on 2026-12-17/18 api.nasdaq.com reset
+# or left hanging every request (from the server and from a home connection alike) and each US quote page waited
+# 17 seconds for a 502. After DOWN_AFTER failures in a row nobody asks for DOWN_FOR seconds; then one request at
+# a time finds out whether it is back (any answer it can read closes the breaker again).
+DOWN_AFTER = 3
+DOWN_FOR = 90.0
+_breaker = {"fails": 0, "until": 0.0, "probing": False}
+_breaker_lock = threading.Lock()
+
+
+PROBE_TIMEOUT = 5.0
+
+
+def _may_ask():
+    """True to ask as usual, "probe" for the one request that finds out whether Nasdaq is back (it waits at most
+    PROBE_TIMEOUT), False to hold the request back."""
+    with _breaker_lock:
+        b = _breaker
+        if b["fails"] < DOWN_AFTER:
+            return True
+        if time.time() < b["until"] or b["probing"]:
+            return False
+        b["probing"] = True
+        return "probe"
+
+
+def _asked(ok: bool):
+    with _breaker_lock:
+        b = _breaker
+        b["probing"] = False
+        if ok:
+            b["fails"] = 0
+            return
+        b["fails"] += 1
+        if b["fails"] >= DOWN_AFTER:
+            if time.time() >= b["until"]:
+                log.warning("Nasdaq did not answer %d times in a row: not asked for %.0f s", b["fails"], DOWN_FOR)
+            b["until"] = time.time() + DOWN_FOR
+
+
+def reachable() -> bool:
+    """False while the breaker holds requests back (Nasdaq failed DOWN_AFTER times in a row lately)."""
+    with _breaker_lock:
+        return _breaker["fails"] < DOWN_AFTER or time.time() >= _breaker["until"]
+
+
+def reset_breaker():
+    with _breaker_lock:
+        _breaker.update(fails=0, until=0.0, probing=False)
+
+
 def get_answer(path: str, params: dict = None, timeout: float = 8):
-    """GET {BASE}/{path} and return the whole JSON answer, status included (None on any failure)."""
+    """GET {BASE}/{path} and return the whole JSON answer, status included (None on any failure, and at once
+    while the breaker above holds requests back)."""
+    ask = _may_ask()
+    if not ask:
+        return None
+    if ask == "probe":
+        timeout = min(timeout, PROBE_TIMEOUT)
     try:
         r = requests.get(f"{BASE}/{path}", params=params, headers=HEADERS, timeout=timeout)
-        return r.json()
+        j = r.json()
     except Exception as exc:
+        _asked(False)
         log.debug("nasdaq %s failed: %s", path, exc)
         return None
+    _asked(True)
+    return j
 
 
 def says_no_such_symbol(answer) -> bool:
@@ -264,6 +324,22 @@ def asset_class(sym: str):
     return cached(f"ac_{sym}", 7 * 86400, find, disk=True)
 
 
+def known_asset_class(sym: str):
+    """asset_class's last answer for the ticker from memory or disk, of any age (a ticker does not change class),
+    else None. Never asks Nasdaq: for the pages' Tencent-only answer while Nasdaq cannot be reached."""
+    with _lock:
+        hit = _mem.get(f"ac_{sym}")
+    if hit and hit[1] in ("stocks", "etf"):
+        return hit[1]
+    path = os.path.join(_CACHE_DIR, f"nq_{re.sub(r'[^A-Za-z0-9_.-]', '_', f'ac_{sym}')}.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            v = json.load(f)
+        return v if v in ("stocks", "etf") else None
+    except (OSError, ValueError):
+        return None
+
+
 def no_such_symbol(sym: str) -> bool:
     """True when Nasdaq answered in the last hour that it has no such symbol, neither as a stock nor as an ETF (a
     typo, an OTC ticker: Nasdaq lists none of those). False when it was not asked or could not be reached: a
@@ -356,7 +432,8 @@ def daily_history(sym: str) -> list:
     Split-adjusted (Nasdaq rewrites history on a split), not dividend-adjusted. Completed sessions only:
     today's bar appears after the close. Cached 6 h, on disk.
     For the few listed tickers whose table Nasdaq answers empty (BF.B and BF.A: "totalRecords": 0, while BRK.B
-    works) the bars come from Tencent on the same basis (tencent_daily) and carry "source": "Tencent"."""
+    works) the bars come from Tencent on the same basis (tencent_daily) and carry "source": "Tencent".
+    A failed request gives [] (retried next time); the quote pages read page_history, which has Tencent stand in."""
     def fetch():
         ac = asset_class(sym)
         if not ac:
@@ -379,6 +456,17 @@ def daily_history(sym: str) -> list:
             return tencent_daily(sym)           # Nasdaq answered and has no table for this ticker
         return out
     return cached(f"hist_{sym}", 6 * 3600, fetch, disk=True) or []
+
+
+def page_history(sym: str) -> list:
+    """daily_history for a quote page someone has open. While Nasdaq cannot be reached (the breaker is open: on
+    2026-12-17/18 it answered nothing for hours) Tencent's bars on the same basis stand in (tencent_daily, marked
+    "source": "Tencent"), kept an hour in memory only. They never go under daily_history's key or on disk: the
+    factor lab, the build tools and the price layers keep Nasdaq's table or nothing."""
+    rows = daily_history(sym)
+    if rows or reachable():
+        return rows
+    return cached(f"hist_tencent_{sym}", 3600, lambda: tencent_daily(sym)) or []
 
 
 def history_source(rows: list) -> str:

@@ -16,3 +16,17 @@ def _no_stored_market_history(tmp_path, monkeypatch):
     from services import market_history
     monkeypatch.setattr(market_history, "PATH", str(tmp_path / "no-market-history.csv"))
     monkeypatch.setattr(market_history, "_mem", {"mtime": None, "days": None, "returns": None})
+
+
+@pytest.fixture(autouse=True)
+def _nasdaq_breaker_closed():
+    """Every test starts with Nasdaq's breaker closed (services/nasdaq.py): a test that makes requests fail must not
+    hold back the requests of the tests after it."""
+    try:
+        from services import nasdaq
+    except Exception:           # a test environment without the module's dependencies
+        yield
+        return
+    nasdaq.reset_breaker()
+    yield
+    nasdaq.reset_breaker()

@@ -91,7 +91,7 @@ def kline(symbol: str, interval: str = Query("1d")):
         raise HTTPException(400, "Invalid ticker")
     if interval not in INTERVALS:
         raise HTTPException(400, f"interval must be one of {', '.join(INTERVALS)}")
-    daily = nasdaq.daily_history(sym)
+    daily = nasdaq.page_history(sym)
     rows = bars(daily, interval) if daily else []
     if not rows:
         raise HTTPException(404, "No price history for this ticker")
@@ -187,7 +187,7 @@ def ma(symbol: str):
     sym = nasdaq.clean_symbol(symbol)
     if not sym:
         raise HTTPException(400, "Invalid ticker")
-    daily = nasdaq.daily_history(sym)
+    daily = nasdaq.page_history(sym)
     latest = session_close(sym, daily)
     out = ma_summary(sym, daily, latest)
     if not out:

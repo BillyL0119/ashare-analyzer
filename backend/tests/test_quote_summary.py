@@ -597,8 +597,10 @@ def test_unknown_symbol(monkeypatch):
     with pytest.raises(HTTPException) as e:
         qs._symbol("ZZZZ")
     assert e.value.status_code == 404
-    # Nasdaq not reachable: not a 404, or the page would tell its reader that AAPL does not exist
+    # Nasdaq not reachable: not a 404, or the page would tell its reader that AAPL does not exist (and a 502 only
+    # when Tencent has no price either: see test_nasdaq_outage.py)
     monkeypatch.setattr(nq, "no_such_symbol", lambda s: False)
+    monkeypatch.setattr(qs, "_tencent_quote", lambda s: None)
     with pytest.raises(HTTPException) as e:
         qs._symbol("AAPL")
     assert e.value.status_code == 502
